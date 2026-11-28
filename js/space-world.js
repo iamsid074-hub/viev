@@ -2179,13 +2179,8 @@
     }
 
     // Cinema Gate 1 Attendant & Ticket Counter Staff
-    spaceNpcState.employees.length = 0;
-    const gateEmp = createVievEmployee(doorCenterX + 1.65, zEndWall + 0.85, 0);
-    gateEmp.roleLabel = 'Gate 1 Staff · Please keep your ticket ready';
-    spaceNpcState.employees.push(gateEmp);
-    const counterEmp = createVievEmployee(-18.75, -71.0, Math.PI / 2);
-    counterEmp.roleLabel = 'Box Office Staff · Welcome to VIEV Cinemas!';
-    spaceNpcState.employees.push(counterEmp);
+    createVievEmployee(doorCenterX + 1.65, zEndWall + 0.85, 0);
+    createVievEmployee(-18.75, -71.0, Math.PI / 2);
 
     // 5.0. LEFT WOOD WALL (z = -66m to -76m), AUTOMATIC GLASS DOUBLE DOOR & DARK CHOCOLATE ROOM
     const lrDoorZ = -71.0;
@@ -3941,26 +3936,12 @@
     rightScreenWing.position.set(hallMaxX - 0.25, 0, wingZStart);
     scene.add(rightScreenWing);
 
-    // Dynamic Live Screen Reflection Bounce Lights for Ceiling & Floor
-    const ceilBounceLight = new THREE.PointLight(0xffffff, 0, 40, 1.35);
-    ceilBounceLight.position.set(hallCenterX, 16.5, -96.5);
-    scene.add(ceilBounceLight);
-
-    const floorBounceLight = new THREE.PointLight(0xffffff, 0, 34, 1.4);
-    floorBounceLight.position.set(hallCenterX, 7.6, -98.5);
-    scene.add(floorBounceLight);
-
-    const reflectCanvas = document.createElement('canvas');
-    reflectCanvas.width = 4;
-    reflectCanvas.height = 4;
-    const reflectCtx = reflectCanvas.getContext('2d', { willReadFrequently: true });
-
-    // Synchronized Triple-Screen VideoTexture setup for ScreenX
+    // Synchronized Triple-Screen VideoTexture setup for ScreenX (Full-Screen Cover + Sharp LinearFilter)
     const sxVideo = document.createElement('video');
     sxVideo.src = 'song/mangal_rang.mp4';
     sxVideo.loop = false;
     sxVideo.playsInline = true;
-    sxVideo.preload = 'none';
+    sxVideo.preload = 'auto';
     sxVideo.crossOrigin = 'anonymous';
     sxVideo.muted = false;
     cinemaScreenXState.completedSlots = new Set();
@@ -3973,8 +3954,30 @@
     });
     const sxTex = new THREE.VideoTexture(sxVideo);
     sxTex.colorSpace = THREE.SRGBColorSpace;
+    sxTex.generateMipmaps = false;
     sxTex.minFilter = THREE.LinearFilter;
     sxTex.magFilter = THREE.LinearFilter;
+    if (renderer && renderer.capabilities) {
+      sxTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy() || 1);
+    }
+
+    // Crop/Cover video cleanly to fill 100% of the 22.8m x 10.6m Cinema Display
+    const screenAspect = displayW / displayH;
+    sxVideo.addEventListener('loadedmetadata', () => {
+      if (!sxVideo.videoWidth || !sxVideo.videoHeight) return;
+      const vidAspect = sxVideo.videoWidth / sxVideo.videoHeight;
+      if (vidAspect < screenAspect) {
+        // Video is taller than 2.15:1 -> crop top/bottom so it fills full display width & height
+        const scaleY = vidAspect / screenAspect;
+        sxTex.repeat.set(1, scaleY);
+        sxTex.offset.set(0, (1 - scaleY) / 2);
+      } else {
+        const scaleX = screenAspect / vidAspect;
+        sxTex.repeat.set(scaleX, 1);
+        sxTex.offset.set((1 - scaleX) / 2, 0);
+      }
+      sxTex.needsUpdate = true;
+    });
 
     cinemaScreenXState.video = sxVideo;
     cinemaScreenXState.tex = sxTex;
@@ -3985,46 +3988,6 @@
     cinemaScreenXState.videoMainMat = new THREE.MeshBasicMaterial({ map: sxTex, color: 0xffffff });
     // Side ScreenX wings subtly dimmed (~28%) so main front screen remains the 100% focal point
     cinemaScreenXState.videoWingMat = new THREE.MeshBasicMaterial({ map: sxTex, color: 0x454954, side: THREE.DoubleSide });
-    // Exxclusive-Style Blurred Video Bloom Ambilight Halo behind Main Display
-    const ambCanvas = document.createElement('canvas');
-    ambCanvas.width = 128;
-    ambCanvas.height = 64;
-    const ambCtx = ambCanvas.getContext('2d');
-    const ambTex = new THREE.CanvasTexture(ambCanvas);
-    ambTex.colorSpace = THREE.SRGBColorSpace;
-    const ambMat = new THREE.MeshBasicMaterial({
-      map: ambTex,
-      transparent: true,
-      opacity: 0,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false
-    });
-    const ambHalo = new THREE.Mesh(
-      new THREE.PlaneGeometry(displayW + 8.0, displayH + 6.8),
-      ambMat
-    );
-    ambHalo.position.set(hallCenterX, displayY, zEndWall - hallL + 0.03);
-    scene.add(ambHalo);
-
-    const ambLeftLight = new THREE.PointLight(0xffffff, 0, 18, 1.6);
-    ambLeftLight.position.set(hallCenterX - displayW / 2 - 0.3, displayY, zEndWall - hallL + 0.45);
-    scene.add(ambLeftLight);
-
-    const ambRightLight = new THREE.PointLight(0xffffff, 0, 18, 1.6);
-    ambRightLight.position.set(hallCenterX + displayW / 2 + 0.3, displayY, zEndWall - hallL + 0.45);
-    scene.add(ambRightLight);
-
-    const ambTopLight = new THREE.PointLight(0xffffff, 0, 20, 1.6);
-    ambTopLight.position.set(hallCenterX, displayY + displayH / 2 + 0.3, zEndWall - hallL + 0.45);
-    scene.add(ambTopLight);
-
-    cinemaScreenXState.ceilBounceLight = ceilBounceLight;
-    cinemaScreenXState.floorBounceLight = floorBounceLight;
-    cinemaScreenXState.reflectCtx = reflectCtx;
-    cinemaScreenXState.ambilightMat = ambMat;
-    cinemaScreenXState.ambilightTex = ambTex;
-    cinemaScreenXState.ambilightCtx = ambCtx;
-    cinemaScreenXState.ambilightLights = { left: ambLeftLight, right: ambRightLight, top: ambTopLight };
 
     // Warm spotlight illuminating the Premium Wood Wall & Double Doors from corridor
     const featureWallSpot = new THREE.PointLight(0xffedd1, 1.1, 16, 2.0);
@@ -4098,7 +4061,6 @@
 
     // 5. Build the Mall Promenade with Open Boutiques
     buildMallCorridor();
-    initSpaceNpcs();
 
     // 6. Setup Joystick, Keyboard & Look Controls
     setupJoystickControls();
@@ -5237,11 +5199,7 @@
       cinemaGateAccessState.wasInside = false;
       cinemaGateAccessState.allowedSeats = [];
     }
-    const npcAtGate = spaceNpcState.npcs.some(n =>
-      (n.state === 'gate_check' || n.state === 'enter_hall' || n.state === 'exit_hall') &&
-      Math.hypot(n.actor.group.position.x - cinemaDoorState.doorX, n.actor.group.position.z - cinemaDoorState.doorZ) < 3.4
-    );
-    cinemaDoorState.targetProgress = ((cinemaGateAccessState.unlocked && dist < 7.5) || npcAtGate) ? 1 : 0;
+    cinemaDoorState.targetProgress = (cinemaGateAccessState.unlocked && dist < 7.5) ? 1 : 0;
     const diff = cinemaDoorState.targetProgress - cinemaDoorState.openProgress;
     if (Math.abs(diff) > 0.001) {
       cinemaDoorState.openProgress += diff * 0.065;
@@ -6836,10 +6794,7 @@
   function updateLeftRoomDoors() {
     if (!leftRoomDoorState.frontLeaf || !leftRoomDoorState.backLeaf || !camera) return;
     const dist = Math.hypot(camera.position.x - leftRoomDoorState.doorX, camera.position.z - leftRoomDoorState.doorZ);
-    const npcNearDoor = spaceNpcState.npcs.some(n =>
-      Math.hypot(n.actor.group.position.x - leftRoomDoorState.doorX, n.actor.group.position.z - leftRoomDoorState.doorZ) < 4.5
-    );
-    leftRoomDoorState.targetProgress = (dist < 5.8 || npcNearDoor) ? 1 : 0;
+    leftRoomDoorState.targetProgress = dist < 5.8 ? 1 : 0;
     const diff = leftRoomDoorState.targetProgress - leftRoomDoorState.openProgress;
     if (Math.abs(diff) > 0.001) {
       leftRoomDoorState.openProgress += diff * 0.075;
@@ -6868,7 +6823,6 @@
     updateCorridorLedProximityAudio();
     updateCinemaDoors();
     updateLeftRoomDoors();
-    updateSpaceNpcs();
     updateCinemaScreenX();
     updateCinemaSeatPrompt();
     updateTicketCounterPrompt();
