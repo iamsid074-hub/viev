@@ -4098,6 +4098,7 @@
 
     // 5. Build the Mall Promenade with Open Boutiques
     buildMallCorridor();
+    initSpaceNpcs();
 
     // 6. Setup Joystick, Keyboard & Look Controls
     setupJoystickControls();
@@ -5040,6 +5041,7 @@
       sub: 'SCREENX 270° · DOLBY ATMOS',
       videoSrc: 'song/mangal_rang.mp4',
       slots: [
+        { label: '6:30 AM', startMin: 6 * 60 + 30, endMin: 6 * 60 + 55 },
         { label: '12:30 PM', startMin: 12 * 60 + 30, endMin: 12 * 60 + 55 },
         { label: '1:00 PM', startMin: 13 * 60, endMin: 13 * 60 + 25 },
         { label: '1:30 PM', startMin: 13 * 60 + 30, endMin: 13 * 60 + 55 },
@@ -5052,8 +5054,14 @@
       sub: 'MUSIC VIDEO · DOLBY ATMOS',
       videoSrc: 'song/main_singer_khaandani.mp4',
       slots: [
-        { label: '8:00 PM', startMin: 20 * 60, endMin: 20 * 60 + 25 },
-        { label: '11:00 PM', startMin: 23 * 60, endMin: 23 * 60 + 25 }
+        { label: '3:00 PM', startMin: 15 * 60, endMin: 15 * 60 + 25 },
+        { label: '3:30 PM', startMin: 15 * 60 + 30, endMin: 15 * 60 + 55 },
+        { label: '4:00 PM', startMin: 16 * 60, endMin: 16 * 60 + 25 },
+        { label: '4:30 PM', startMin: 16 * 60 + 30, endMin: 16 * 60 + 55 },
+        { label: '5:00 PM', startMin: 17 * 60, endMin: 17 * 60 + 25 },
+        { label: '5:30 PM', startMin: 17 * 60 + 30, endMin: 17 * 60 + 55 },
+        { label: '6:15 PM', startMin: 18 * 60 + 15, endMin: 18 * 60 + 40 },
+        { label: '7:00 PM', startMin: 19 * 60, endMin: 19 * 60 + 25 }
       ]
     }
   ];
@@ -5644,12 +5652,19 @@
   };
 
   const TICKET_TIMINGS = [
+    { time: '6:30 AM', startMin: 6 * 60 + 30, hasShow: true, showName: 'MANGAL RANG', format: 'SCREENX 270° · DOLBY ATMOS' },
     { time: '12:30 PM', startMin: 12 * 60 + 30, hasShow: true, showName: 'MANGAL RANG', format: 'SCREENX 270° · DOLBY ATMOS' },
     { time: '1:00 PM', startMin: 13 * 60, hasShow: true, showName: 'MANGAL RANG', format: 'SCREENX 270° · DOLBY ATMOS' },
     { time: '1:30 PM', startMin: 13 * 60 + 30, hasShow: true, showName: 'MANGAL RANG', format: 'SCREENX 270° · DOLBY ATMOS' },
     { time: '2:00 PM', startMin: 14 * 60, hasShow: true, showName: 'MANGAL RANG', format: 'SCREENX 270° · DOLBY ATMOS' },
-    { time: '8:00 PM', startMin: 20 * 60, hasShow: true, showName: 'MAIN SINGER KHAANDANI', format: 'MUSIC VIDEO · DOLBY ATMOS' },
-    { time: '11:00 PM', startMin: 23 * 60, hasShow: true, showName: 'MAIN SINGER KHAANDANI', format: 'MUSIC VIDEO · DOLBY ATMOS' }
+    { time: '3:00 PM', startMin: 15 * 60, hasShow: true, showName: 'MAIN SINGER KHAANDANI', format: 'MUSIC VIDEO · DOLBY ATMOS' },
+    { time: '3:30 PM', startMin: 15 * 60 + 30, hasShow: true, showName: 'MAIN SINGER KHAANDANI', format: 'MUSIC VIDEO · DOLBY ATMOS' },
+    { time: '4:00 PM', startMin: 16 * 60, hasShow: true, showName: 'MAIN SINGER KHAANDANI', format: 'MUSIC VIDEO · DOLBY ATMOS' },
+    { time: '4:30 PM', startMin: 16 * 60 + 30, hasShow: true, showName: 'MAIN SINGER KHAANDANI', format: 'MUSIC VIDEO · DOLBY ATMOS' },
+    { time: '5:00 PM', startMin: 17 * 60, hasShow: true, showName: 'MAIN SINGER KHAANDANI', format: 'MUSIC VIDEO · DOLBY ATMOS' },
+    { time: '5:30 PM', startMin: 17 * 60 + 30, hasShow: true, showName: 'MAIN SINGER KHAANDANI', format: 'MUSIC VIDEO · DOLBY ATMOS' },
+    { time: '6:15 PM', startMin: 18 * 60 + 15, hasShow: true, showName: 'MAIN SINGER KHAANDANI', format: 'MUSIC VIDEO · DOLBY ATMOS' },
+    { time: '7:00 PM', startMin: 19 * 60, hasShow: true, showName: 'MAIN SINGER KHAANDANI', format: 'MUSIC VIDEO · DOLBY ATMOS' }
   ];
 
   function getSeatTierInfo(seatId) {
@@ -6189,12 +6204,19 @@
 
   // Crowd profiles per showtime: ranges from Quiet (10) -> Medium (28-36) -> High Rush (58-66) -> HOUSEFULL (all 95 seats!)
   const SHOW_CROWD_PROFILES = {
+    '6:30 AM': 35,
     '12:30 PM': 45,
     '1:00 PM': 28,
-    '1:30 PM': 95,
-    '2:00 PM': 10,
-    '8:00 PM': 48,
-    '11:00 PM': 95
+    '1:30 PM': 95, // HOUSEFULL
+    '2:00 PM': 10, // Low crowd
+    '3:00 PM': 64, // High rush
+    '3:30 PM': 95, // HOUSEFULL
+    '4:00 PM': 12, // Low crowd
+    '4:30 PM': 36, // Medium
+    '5:00 PM': 60, // High rush
+    '5:30 PM': 95, // HOUSEFULL
+    '6:15 PM': 32, // Medium
+    '7:00 PM': 95  // HOUSEFULL
   };
 
   function getAnyFloorY(x, z, curY) {
@@ -6846,6 +6868,7 @@
     updateCorridorLedProximityAudio();
     updateCinemaDoors();
     updateLeftRoomDoors();
+    updateSpaceNpcs();
     updateCinemaScreenX();
     updateCinemaSeatPrompt();
     updateTicketCounterPrompt();
