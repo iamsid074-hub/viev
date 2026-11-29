@@ -128,6 +128,37 @@
     openProgress: 0,
     targetProgress: 0
   };
+  const gate2State = {
+    z: -72.0,
+    x: 6.0,
+    openProgress: 0,
+    leftDoor: null,
+    rightDoor: null
+  };
+  const sphereDomeState = {
+    centerX: 20.5,
+    centerY: 2.2,
+    centerZ: -72.0,
+    radius: 11.8,
+    video: null,
+    tex: null,
+    screenMesh: null,
+    idleMat: null,
+    videoMat: null,
+    isPlaying: false,
+    dimCur: 0,
+    lights: [],
+    rimMats: [],
+    podGroup: null,
+    particles: null,
+    particleVel: null,
+    analyser: null,
+    freqData: null,
+    audioCtx: null,
+    audioSrc: null,
+    panner: null,
+    shakeOffset: { x: 0, y: 0, pitch: 0, roll: 0 }
+  };
   const cinemaSeatColliders = [];
   const cinemaSeats = [];
   const seatedState = { active: false, seat: null };
@@ -1672,9 +1703,29 @@
       metalness: 0.01,
       side: THREE.FrontSide
     });
-    const rightWall = new THREE.Mesh(rightWallGeo, rightWallMat);
-    rightWall.position.set(halfW, halfH, -MALL_LENGTH / 2 + 8);
-    scene.add(rightWall);
+    // Split Right Wall cleanly around Gate 2 doorway (z = -73.3 to -70.7, y = 0..3.55)
+    const addRightWallPanel = (zMin, zMax, yMin, yMax) => {
+      const w = zMax - zMin;
+      const h = yMax - yMin;
+      const geo = new THREE.PlaneGeometry(w, h);
+      geo.rotateY(-Math.PI / 2);
+      const uv = geo.attributes.uv;
+      for (let i = 0; i < uv.count; i++) {
+        const u = uv.getX(i);
+        const v = uv.getY(i);
+        const worldZ = zMax - u * w;
+        const uWall = (8 - worldZ) / MALL_LENGTH;
+        const vWall = (yMin + v * h) / MALL_HEIGHT;
+        uv.setXY(i, uWall, vWall);
+      }
+      uv.needsUpdate = true;
+      const mesh = new THREE.Mesh(geo, rightWallMat);
+      mesh.position.set(halfW, (yMin + yMax) / 2, (zMin + zMax) / 2);
+      scene.add(mesh);
+    };
+    addRightWallPanel(-70.7, 8.0, 0, MALL_HEIGHT);
+    addRightWallPanel(-76.0, -73.3, 0, MALL_HEIGHT);
+    addRightWallPanel(-73.3, -70.7, 3.55, MALL_HEIGHT);
 
     // 4.1. Right Wall & Ceiling Junction: Glowing Yellow Architectural Cove & Sconce Lamps
     const corniceZ = -MALL_LENGTH / 2 + 8;
@@ -2102,38 +2153,42 @@
     gateSignMesh.position.set(doorCenterX, doorOpenH + 0.54, zEndWall + woodWallDepth / 2 + 0.04);
     scene.add(gateSignMesh);
 
-    // Architectural "GATE 2" on Right Gallery Wall (z = -72.0m, replacing removed planter)
+    // Architectural "GATE 2" Sliding Doors + Futuristic VIEV SPHERE 4DX Dome Hall (x > +6.0m, z = -72.0m)
+    gate2State.x = halfW;
     {
-      const g2Z = -72.0;
+      const g2Z = gate2State.z;
       const g2W = 2.6;
       const g2H = 3.55;
       const g2LeafTex = createPremiumDoorLeafTexture();
       const g2LeafMat = new THREE.MeshStandardMaterial({ map: g2LeafTex, roughness: 0.44, metalness: 0.14 });
-      const g2Backing = new THREE.Mesh(new THREE.BoxGeometry(0.14, g2H + 0.14, g2W + 0.24), woodWallMat);
-      g2Backing.position.set(halfW - 0.05, (g2H + 0.14) / 2, g2Z);
-      scene.add(g2Backing);
 
-      // Brushed brass perimeter frame
-      const g2TopTrim = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.10, g2W + 0.24), doorBrassTrimMat);
-      g2TopTrim.position.set(halfW - 0.07, g2H + 0.05, g2Z);
+      // Brushed brass perimeter frame around real doorway cutout
+      const g2TopTrim = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.10, g2W + 0.24), doorBrassTrimMat);
+      g2TopTrim.position.set(halfW - 0.04, g2H + 0.05, g2Z);
       scene.add(g2TopTrim);
       [-g2W / 2 - 0.06, g2W / 2 + 0.06].forEach((dz) => {
-        const jamb = new THREE.Mesh(new THREE.BoxGeometry(0.18, g2H, 0.12), doorBrassTrimMat);
-        jamb.position.set(halfW - 0.07, g2H / 2, g2Z + dz);
+        const jamb = new THREE.Mesh(new THREE.BoxGeometry(0.22, g2H, 0.12), doorBrassTrimMat);
+        jamb.position.set(halfW - 0.04, g2H / 2, g2Z + dz);
         scene.add(jamb);
       });
 
-      // Double luxury inlaid doors + vertical brass handles
-      [-g2W / 4, g2W / 4].forEach((dz, idx) => {
-        const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.06, g2H - 0.04, g2W / 2 - 0.03), g2LeafMat);
-        leaf.position.set(halfW - 0.12, (g2H - 0.04) / 2, g2Z + dz);
-        scene.add(leaf);
+      // Sliding Double Doors (slide along Z when approaching Gate 2)
+      const makeGate2Leaf = (dz, handleOffset) => {
+        const grp = new THREE.Group();
+        grp.position.set(halfW - 0.05, 0, g2Z + dz);
+        const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.06, g2H - 0.04, g2W / 2 - 0.02), g2LeafMat);
+        leaf.position.set(0, (g2H - 0.04) / 2, 0);
+        grp.add(leaf);
         const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.95, 14), doorBrassTrimMat);
-        handle.position.set(halfW - 0.17, 1.35, g2Z + (idx === 0 ? -0.14 : 0.14));
-        scene.add(handle);
-      });
+        handle.position.set(-0.05, 1.35, handleOffset);
+        grp.add(handle);
+        scene.add(grp);
+        return grp;
+      };
+      gate2State.leftDoor = makeGate2Leaf(-g2W / 4, 0.48);
+      gate2State.rightDoor = makeGate2Leaf(g2W / 4, -0.48);
 
-      // Illuminated "GATE 2" Plaque above doors
+      // Illuminated "GATE 2 · SPHERE 4DX" Plaque above doors
       const g2Canv = document.createElement('canvas');
       g2Canv.width = 512;
       g2Canv.height = 128;
@@ -2144,19 +2199,223 @@
       g2Ctx.lineWidth = 4;
       g2Ctx.strokeRect(8, 8, 496, 112);
       g2Ctx.fillStyle = '#f2cf74';
-      g2Ctx.font = '600 48px "Cinzel", Georgia, serif';
+      g2Ctx.font = '600 44px "Cinzel", Georgia, serif';
       g2Ctx.textAlign = 'center';
       g2Ctx.textBaseline = 'middle';
-      g2Ctx.fillText('GATE 2', 256, 66);
+      g2Ctx.fillText('GATE 2 · SPHERE 4DX', 256, 66);
       const g2SignTex = new THREE.CanvasTexture(g2Canv);
       g2SignTex.colorSpace = THREE.SRGBColorSpace;
       const g2SignMesh = new THREE.Mesh(
-        new THREE.PlaneGeometry(2.2, 0.55),
+        new THREE.PlaneGeometry(2.4, 0.55),
         new THREE.MeshStandardMaterial({ map: g2SignTex, emissiveMap: g2SignTex, emissive: new THREE.Color(0xffe08a), emissiveIntensity: 0.35, roughness: 0.35 })
       );
       g2SignMesh.rotation.y = -Math.PI / 2;
       g2SignMesh.position.set(halfW - 0.14, g2H + 0.50, g2Z);
       scene.add(g2SignMesh);
+
+      // Futuristic Sci-Fi Entry Tunnel (x = 6.0m to 10.6m)
+      const tunnelShellMat = new THREE.MeshStandardMaterial({ color: 0x090b10, roughness: 0.5, metalness: 0.4, side: THREE.DoubleSide });
+      const tunnelFloor = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 3.0), tunnelShellMat);
+      tunnelFloor.rotation.x = -Math.PI / 2;
+      tunnelFloor.position.set(8.4, 0.002, g2Z);
+      scene.add(tunnelFloor);
+
+      const tunnelCeil = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 3.0), tunnelShellMat);
+      tunnelCeil.rotation.x = Math.PI / 2;
+      tunnelCeil.position.set(8.4, 3.6, g2Z);
+      scene.add(tunnelCeil);
+
+      [-1.4, 1.4].forEach((dz) => {
+        const tWall = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 3.6), tunnelShellMat);
+        tWall.position.set(8.4, 1.8, g2Z + dz);
+        scene.add(tWall);
+      });
+
+      const cyanNeonMat = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        emissive: new THREE.Color(0x0ea5e9),
+        emissiveIntensity: 1.4,
+        roughness: 0.2
+      });
+      sphereDomeState.rimMats.push({ mat: cyanNeonMat, base: 1.4 });
+      [7.0, 8.2, 9.4, 10.5].forEach((rx) => {
+        const ribL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 3.5, 0.06), cyanNeonMat);
+        ribL.position.set(rx, 1.75, g2Z - 1.36);
+        scene.add(ribL);
+        const ribR = new THREE.Mesh(new THREE.BoxGeometry(0.06, 3.5, 0.06), cyanNeonMat);
+        ribR.position.set(rx, 1.75, g2Z + 1.36);
+        scene.add(ribR);
+        const ribTop = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 2.78), cyanNeonMat);
+        ribTop.position.set(rx, 3.52, g2Z);
+        scene.add(ribTop);
+      });
+
+      // Outer Dark Chamber Shell & Floor Platform (radius = 12.6m)
+      const domeChamberMat = new THREE.MeshStandardMaterial({ color: 0x050609, roughness: 0.92, metalness: 0.1, side: THREE.BackSide });
+      const domeChamber = new THREE.Mesh(new THREE.SphereGeometry(12.6, 36, 24), domeChamberMat);
+      domeChamber.position.set(sphereDomeState.centerX, sphereDomeState.centerY, sphereDomeState.centerZ);
+      scene.add(domeChamber);
+
+      const domeFloorMat = new THREE.MeshStandardMaterial({ color: 0x0a0c12, roughness: 0.35, metalness: 0.45 });
+      const domeFloor = new THREE.Mesh(new THREE.CircleGeometry(12.4, 48), domeFloorMat);
+      domeFloor.rotation.x = -Math.PI / 2;
+      domeFloor.position.set(sphereDomeState.centerX, 0.001, sphereDomeState.centerZ);
+      scene.add(domeFloor);
+
+      const floorRing = new THREE.Mesh(new THREE.RingGeometry(11.3, 11.45, 64), cyanNeonMat);
+      floorRing.rotation.x = -Math.PI / 2;
+      floorRing.position.set(sphereDomeState.centerX, 0.012, sphereDomeState.centerZ);
+      scene.add(floorRing);
+
+      // Close Wrap-Around 245° Spherical Dome Screen (front, left, right, AND overhead ceiling!)
+      const domeScreenGeo = new THREE.SphereGeometry(
+        sphereDomeState.radius, 48, 32,
+        Math.PI - Math.PI * 0.68, Math.PI * 1.36,
+        Math.PI * 0.06, Math.PI * 0.60
+      );
+      // Flip U horizontally so video reads correctly from inside the dome
+      const dUv = domeScreenGeo.attributes.uv;
+      for (let i = 0; i < dUv.count; i++) {
+        dUv.setX(i, 1 - dUv.getX(i));
+      }
+      dUv.needsUpdate = true;
+
+      const domeIdleMat = new THREE.MeshBasicMaterial({ color: 0x020204, fog: false, side: THREE.BackSide });
+      const domeScreenMesh = new THREE.Mesh(domeScreenGeo, domeIdleMat);
+      domeScreenMesh.position.set(sphereDomeState.centerX, sphereDomeState.centerY, sphereDomeState.centerZ);
+      scene.add(domeScreenMesh);
+      sphereDomeState.screenMesh = domeScreenMesh;
+      sphereDomeState.idleMat = domeIdleMat;
+
+      const domeLight1 = new THREE.PointLight(0x38bdf8, 0.85, 24, 1.7);
+      domeLight1.position.set(sphereDomeState.centerX - 3.0, 6.2, sphereDomeState.centerZ);
+      scene.add(domeLight1);
+      const domeLight2 = new THREE.PointLight(0xf5e6cc, 0.70, 22, 1.7);
+      domeLight2.position.set(sphereDomeState.centerX - 5.5, 4.0, sphereDomeState.centerZ);
+      scene.add(domeLight2);
+      sphereDomeState.lights.push(
+        { light: domeLight1, base: 0.85 },
+        { light: domeLight2, base: 0.70 }
+      );
+
+      // Futuristic Suspended 4DX Motion Pods (2 curved tiers facing +X into the close spherical dome)
+      const podGroup = new THREE.Group();
+      scene.add(podGroup);
+      sphereDomeState.podGroup = podGroup;
+
+      const podCarbonMat = new THREE.MeshStandardMaterial({ color: 0x0b0d13, roughness: 0.35, metalness: 0.65 });
+      const podSeatMat = new THREE.MeshStandardMaterial({ color: 0x181a22, roughness: 0.75, metalness: 0.08 });
+      const podRimMat = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        emissive: new THREE.Color(0x0ea5e9),
+        emissiveIntensity: 0.9,
+        roughness: 0.25
+      });
+      sphereDomeState.rimMats.push({ mat: podRimMat, base: 0.9 });
+
+      const podRows = [
+        { x: 16.4, y: 0.28, zs: [-75.6, -73.2, -70.8, -68.4], startNum: 1 },
+        { x: 13.8, y: 1.05, zs: [-75.6, -73.2, -70.8, -68.4], startNum: 5 }
+      ];
+      podRows.forEach((row) => {
+        const tierDeck = new THREE.Mesh(new THREE.BoxGeometry(2.3, row.y, 10.6), podCarbonMat);
+        tierDeck.position.set(row.x, row.y / 2, g2Z);
+        podGroup.add(tierDeck);
+
+        row.zs.forEach((pz, idx) => {
+          const label = `S${row.startNum + idx}`;
+          const pod = new THREE.Group();
+          pod.position.set(row.x, row.y, pz);
+          pod.rotation.y = Math.PI / 2; // Local +Z faces +X (into the spherical dome)
+
+          // Hydraulic 4DX base + glowing rim
+          const hydBase = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.50, 0.22, 16), podCarbonMat);
+          hydBase.position.set(0, 0.11, 0);
+          pod.add(hydBase);
+
+          const rimRing = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.02, 8, 24), podRimMat);
+          rimRing.rotation.x = Math.PI / 2;
+          rimRing.position.set(0, 0.22, 0);
+          pod.add(rimRing);
+
+          // Reclined futuristic pod shell + seat cushion + angled backrest
+          const seatCush = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.16, 0.72), podSeatMat);
+          seatCush.position.set(0, 0.34, 0.04);
+          seatCush.rotation.x = -0.10;
+          pod.add(seatCush);
+
+          const backRest = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.92, 0.16), podSeatMat);
+          backRest.position.set(0, 0.74, -0.32);
+          backRest.rotation.x = -0.32;
+          pod.add(backRest);
+
+          [-0.45, 0.45].forEach((ax) => {
+            const arm = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.26, 0.68), podCarbonMat);
+            arm.position.set(ax, 0.44, 0.02);
+            pod.add(arm);
+          });
+
+          podGroup.add(pod);
+          cinemaSeats.push({
+            label,
+            x: row.x,
+            floorY: row.y,
+            z: pz,
+            isVip: true,
+            isSphere: true,
+            lookYaw: -Math.PI / 2,
+            basePitch: 0.16
+          });
+        });
+      });
+
+      // 4DX Atmospheric Wind / Mist / Spark Particles inside the Dome
+      const pCount = 180;
+      const pPos = new Float32Array(pCount * 3);
+      const pVel = new Float32Array(pCount * 3);
+      for (let i = 0; i < pCount; i++) {
+        pPos[i * 3] = 11.5 + Math.random() * 19.0;
+        pPos[i * 3 + 1] = 0.5 + Math.random() * 11.0;
+        pPos[i * 3 + 2] = g2Z - 9.5 + Math.random() * 19.0;
+        pVel[i * 3] = -0.02 - Math.random() * 0.04;
+        pVel[i * 3 + 1] = (Math.random() - 0.5) * 0.015;
+        pVel[i * 3 + 2] = (Math.random() - 0.5) * 0.015;
+      }
+      const pGeo = new THREE.BufferGeometry();
+      pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+      const pMat = new THREE.PointsMaterial({
+        color: 0xa5e8ff,
+        size: 0.09,
+        transparent: true,
+        opacity: 0.0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const pMesh = new THREE.Points(pGeo, pMat);
+      scene.add(pMesh);
+      sphereDomeState.particles = pMesh;
+      sphereDomeState.particleVel = pVel;
+
+      // Sphere 4DX VideoTexture setup
+      const spVideo = document.createElement('video');
+      spVideo.src = 'song/cinema_feature.mp4';
+      spVideo.loop = false;
+      spVideo.playsInline = true;
+      spVideo.preload = 'auto';
+      spVideo.crossOrigin = 'anonymous';
+      spVideo.muted = false;
+      spVideo.addEventListener('ended', () => {
+        sphereDomeState.isPlaying = false;
+        lastSeatBarKey = '';
+      });
+      const spTex = new THREE.VideoTexture(spVideo);
+      spTex.colorSpace = THREE.SRGBColorSpace;
+      spTex.generateMipmaps = false;
+      spTex.minFilter = THREE.LinearFilter;
+      spTex.magFilter = THREE.LinearFilter;
+      sphereDomeState.video = spVideo;
+      sphereDomeState.tex = spTex;
+      sphereDomeState.videoMat = new THREE.MeshBasicMaterial({ map: spTex, color: 0xffffff, fog: false, side: THREE.BackSide });
     }
 
     // Live Digital Clock above "W E" on Right Wall (Site Time Engine: 10s real = 1m VIEV)
@@ -4649,8 +4908,14 @@
           nextX = Math.min(2.55, Math.max(-0.95, nextX));
         }
       } else if (camera.position.z < -66.0) {
-        // Corridor tail (-5.2m to +5.2m) + Expanded Ticket Room (-19.7m to -6.5m)
-        nextX = Math.min(5.2, Math.max(-19.7, nextX));
+        if (camera.position.x > 5.8) {
+          // Inside Gate 2 Sci-Fi Tunnel or VIEV Sphere 4DX Dome
+          nextX = Math.min(24.5, Math.max(5.0, nextX));
+        } else {
+          // Corridor tail (-5.2m to +5.2m) + Expanded Ticket Room (-19.7m to -6.5m)
+          const inGate2 = Math.abs(camera.position.z - gate2State.z) < 1.15 && gate2State.openProgress > 0.35;
+          nextX = Math.min(inGate2 ? 12.0 : 5.2, Math.max(-19.7, nextX));
+        }
         // Glass Double Doorway collision at x = -6.0m (passable only when open & aligned with doorway)
         if (Math.abs(nextX - leftRoomDoorState.doorX) < 0.55) {
           const inGlassDoor = Math.abs(camera.position.z - leftRoomDoorState.doorZ) < 1.35 && leftRoomDoorState.openProgress > 0.35;
@@ -4708,6 +4973,14 @@
 
       let nextZ = camera.position.z + deltaZ;
       nextZ = Math.min(6.0, Math.max(-104.0, nextZ));
+      // Keep player inside Gate 2 Tunnel or VIEV Sphere 4DX Dome along Z when x > 5.8
+      if (camera.position.x > 5.8) {
+        if (camera.position.x < 10.8) {
+          nextZ = Math.max(-73.0, Math.min(-71.0, nextZ));
+        } else {
+          nextZ = Math.max(-82.5, Math.min(-61.5, nextZ));
+        }
+      }
       // Keep player inside Left Dark Chocolate Room along Z (-75.2m to -66.8m)
       if (camera.position.x < -5.9 && camera.position.z >= -76.0 && camera.position.z <= -66.0) {
         nextZ = Math.max(-75.2, Math.min(-66.8, nextZ));
@@ -5405,6 +5678,17 @@
       const angle = cinemaDoorState.openProgress * (Math.PI * 0.48);
       cinemaDoorState.doorGroup.rotation.y = angle;
     }
+    if (gate2State.leftDoor && gate2State.rightDoor) {
+      const g2Dist = Math.hypot(camera.position.x - gate2State.x, camera.position.z - gate2State.z);
+      const g2Target = g2Dist < 5.5 ? 1 : 0;
+      const g2Diff = g2Target - gate2State.openProgress;
+      if (Math.abs(g2Diff) > 0.001) {
+        gate2State.openProgress += g2Diff * 0.08;
+        const slide = gate2State.openProgress * 1.18;
+        gate2State.leftDoor.position.z = gate2State.z - 0.65 - slide;
+        gate2State.rightDoor.position.z = gate2State.z + 0.65 + slide;
+      }
+    }
   }
 
   let lastGatePromptKey = '';
@@ -5698,8 +5982,8 @@
     if (!s || !camera) return;
     seatedState.active = true;
     seatedState.seat = s;
-    targetYaw = 0; // Face directly toward the Giant Cinema Screen (-Z)
-    targetPitch = s.isVip ? 0.11 : 0.04; // VIP recliner slight lean-back angle
+    targetYaw = typeof s.lookYaw === 'number' ? s.lookYaw : 0;
+    targetPitch = typeof s.basePitch === 'number' ? s.basePitch : (s.isVip ? 0.11 : 0.04);
     lastSeatBarKey = '';
     updateSeatSnacksMesh();
   }
@@ -5712,10 +5996,146 @@
     seatFocusZoom = false;
     updateSeatSnacksMesh();
     // Step out cleanly into the aisle/legroom in front of the seat
-    camera.position.x = s.x;
-    camera.position.z = s.z - (s.isVip ? 1.05 : 0.72);
+    camera.position.x = s.isSphere ? (s.x + 1.05) : s.x;
+    camera.position.z = s.isSphere ? s.z : (s.z - (s.isVip ? 1.05 : 0.72));
     camera.position.y = s.floorY + cameraY;
     lastSeatBarKey = '';
+  }
+
+  function ensureSphereAudioGraph() {
+    const sp = sphereDomeState;
+    if (!sp.video) return;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    if (!sp.audioCtx) {
+      try {
+        const ctx = new AudioCtx();
+        const src = ctx.createMediaElementSource(sp.video);
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 256;
+        const panner = ctx.createPanner();
+        panner.panningModel = 'HRTF';
+        panner.distanceModel = 'inverse';
+        panner.refDistance = 12;
+        panner.positionX.value = sp.centerX + 8.5;
+        panner.positionY.value = 4.2;
+        panner.positionZ.value = sp.centerZ;
+        src.connect(analyser);
+        analyser.connect(panner);
+        panner.connect(ctx.destination);
+        sp.audioCtx = ctx;
+        sp.audioSrc = src;
+        sp.analyser = analyser;
+        sp.freqData = new Uint8Array(analyser.frequencyBinCount);
+        sp.panner = panner;
+      } catch (_) { }
+    }
+    if (sp.audioCtx && sp.audioCtx.state === 'suspended') {
+      sp.audioCtx.resume().catch(() => { });
+    }
+  }
+
+  function toggleSpherePlayback() {
+    const sp = sphereDomeState;
+    if (!sp.video) return;
+    ensureSphereAudioGraph();
+    if (sp.isPlaying) {
+      sp.video.pause();
+      sp.isPlaying = false;
+    } else {
+      sp.video.play().then(() => {
+        sp.isPlaying = true;
+        lastSeatBarKey = '';
+      }).catch(() => { });
+      sp.isPlaying = true;
+    }
+    lastSeatBarKey = '';
+  }
+
+  function updateSphereDome() {
+    const sp = sphereDomeState;
+    if (!sp.screenMesh || !camera) return;
+    const insideSphere = camera.position.x > 6.5;
+    if (!insideSphere && sp.isPlaying && sp.video) {
+      sp.video.pause();
+      sp.isPlaying = false;
+      lastSeatBarKey = '';
+    }
+    const wantMat = (sp.isPlaying && sp.videoMat) ? sp.videoMat : sp.idleMat;
+    if (sp.screenMesh.material !== wantMat) {
+      sp.screenMesh.material = wantMat;
+    }
+
+    // 4DX Sub-bass energy from AnalyserNode
+    let bass = 0;
+    if (sp.isPlaying && sp.analyser && sp.freqData) {
+      sp.analyser.getByteFrequencyData(sp.freqData);
+      let sum = 0;
+      for (let i = 0; i < 6; i++) sum += sp.freqData[i];
+      bass = (sum / 6) / 255;
+    }
+
+    // Update 3D spatial listener inside Sphere Dome
+    if (sp.audioCtx && sp.audioCtx.listener && insideSphere) {
+      const l = sp.audioCtx.listener;
+      const fwdX = -Math.sin(currentYaw);
+      const fwdZ = -Math.cos(currentYaw);
+      if (l.positionX) {
+        l.positionX.value = camera.position.x;
+        l.positionY.value = camera.position.y;
+        l.positionZ.value = camera.position.z;
+        l.forwardX.value = fwdX;
+        l.forwardY.value = 0;
+        l.forwardZ.value = fwdZ;
+      }
+    }
+
+    // Smooth Dome dimming + audio-reactive rim pulse
+    const dimTarget = sp.isPlaying ? 1 : 0;
+    const diff = dimTarget - sp.dimCur;
+    if (Math.abs(diff) > 0.001) {
+      sp.dimCur += diff * 0.05;
+    }
+    const mult = Math.max(0, 1 - sp.dimCur);
+    for (let i = 0; i < sp.lights.length; i++) {
+      sp.lights[i].light.intensity = sp.lights[i].base * mult;
+    }
+    const pulse = sp.isPlaying ? (0.04 + Math.pow(bass, 2) * 0.45) : mult;
+    for (let i = 0; i < sp.rimMats.length; i++) {
+      sp.rimMats[i].mat.emissiveIntensity = sp.rimMats[i].base * pulse;
+    }
+
+    // 4DX Wind / Mist / Spark Particles inside Dome
+    if (sp.particles) {
+      const pMat = sp.particles.material;
+      const targetOp = sp.isPlaying ? (0.28 + bass * 0.55) : 0;
+      pMat.opacity += (targetOp - pMat.opacity) * 0.08;
+      if (pMat.opacity > 0.01) {
+        const pos = sp.particles.geometry.attributes.position;
+        const speed = 1 + bass * 3.8;
+        for (let i = 0; i < pos.count; i++) {
+          let x = pos.getX(i) + sp.particleVel[i * 3] * speed;
+          let y = pos.getY(i) + sp.particleVel[i * 3 + 1] * speed;
+          let z = pos.getZ(i) + sp.particleVel[i * 3 + 2] * speed;
+          if (x < 11.2) x = 30.0;
+          if (y < 0.4 || y > 11.5) y = 1.0 + Math.random() * 9.0;
+          if (z < sp.centerZ - 9.5 || z > sp.centerZ + 9.5) z = sp.centerZ + (Math.random() - 0.5) * 16.0;
+          pos.setXYZ(i, x, y, z);
+        }
+        pos.needsUpdate = true;
+      }
+    }
+
+    // 4DX Sub-Bass Seat Vibration & Tilt when seated in a Sphere Pod
+    if (seatedState.active && seatedState.seat && seatedState.seat.isSphere && sp.isPlaying && bass > 0.25) {
+      const t = performance.now() * 0.025;
+      const amp = (bass - 0.25) * 0.045;
+      camera.position.y = seatedState.seat.floorY + cameraY + Math.sin(t) * amp;
+      camera.rotation.z = Math.sin(t * 0.7) * amp * 0.35;
+    } else if (camera.rotation.z !== 0) {
+      camera.rotation.z *= 0.82;
+      if (Math.abs(camera.rotation.z) < 0.0005) camera.rotation.z = 0;
+    }
   }
 
   function toggleCinemaPlayback() {
@@ -5938,10 +6358,11 @@
     if (!bar) return;
 
     if (seatedState.active && seatedState.seat) {
-      const sx = cinemaScreenXState;
-      const active = getActiveScheduledShow();
-      const showLabel = active ? active.show.name : 'VIEV FEATURE';
-      const key = `seated:${seatedState.seat.label}:${sx.isPlaying}:${sx.inIntermission}`;
+      const isSphereSeat = !!seatedState.seat.isSphere;
+      const sx = isSphereSeat ? sphereDomeState : cinemaScreenXState;
+      const active = isSphereSeat ? null : getActiveScheduledShow();
+      const showLabel = isSphereSeat ? 'VIEV SPHERE 4DX' : (active ? active.show.name : 'VIEV FEATURE');
+      const key = `seated:${seatedState.seat.label}:${sx.isPlaying}:${!!sx.inIntermission}:${isSphereSeat}`;
       if (lastSeatBarKey === key) return;
       lastSeatBarKey = key;
       bar.innerHTML = '';
@@ -5954,11 +6375,12 @@
 
       const playBtn = document.createElement('button');
       playBtn.type = 'button';
-      playBtn.textContent = sx.isPlaying ? '⏸ Pause' : (sx.inIntermission ? '▶ Resume' : '▶ Play Show');
+      playBtn.textContent = sx.isPlaying ? '⏸ Pause' : (sx.inIntermission ? '▶ Resume' : (isSphereSeat ? '▶ Play 4DX' : '▶ Play Show'));
       playBtn.style.cssText = 'padding:3px 8px;border-radius:999px;border:1px solid #f0c966;background:rgba(240,201,102,0.24);color:#ffe49e;font-size:10px;font-weight:700;cursor:pointer;';
       playBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        toggleCinemaPlayback();
+        if (isSphereSeat) toggleSpherePlayback();
+        else toggleCinemaPlayback();
       });
       bar.appendChild(playBtn);
 
@@ -5974,7 +6396,7 @@
       return;
     }
 
-    if (camera.position.z >= -76.0) {
+    if (camera.position.z >= -76.0 && camera.position.x <= 6.5) {
       if (lastSeatBarKey !== 'hidden') {
         lastSeatBarKey = 'hidden';
         bar.style.display = 'none';
@@ -6665,6 +7087,7 @@
     updateCinemaDoors();
     updateLeftRoomDoors();
     updateCinemaScreenX();
+    updateSphereDome();
     updateCinemaSeatPrompt();
     updateTicketCounterPrompt();
     updateLoungeSofaPrompt();
