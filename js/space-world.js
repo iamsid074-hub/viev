@@ -2342,11 +2342,10 @@
       domeChamber.position.set(sphereDomeState.centerX, sphereDomeState.centerY, sphereDomeState.centerZ);
       scene.add(domeChamber);
 
-      // Dark matte floor inside the massive white sphere
+      // Solid matte floor slab inside the massive white sphere (top surface at y = -3.50)
       const domeFloorMat = new THREE.MeshStandardMaterial({ color: 0x0c0f17, roughness: 0.42, metalness: 0.35 });
-      const domeFloor = new THREE.Mesh(new THREE.CircleGeometry(sphereDomeState.radius, 72), domeFloorMat);
-      domeFloor.rotation.x = -Math.PI / 2;
-      domeFloor.position.set(sphereDomeState.centerX, sphereDomeState.floorY, sphereDomeState.centerZ);
+      const domeFloor = new THREE.Mesh(new THREE.CylinderGeometry(sphereDomeState.radius + 0.4, sphereDomeState.radius + 0.4, 0.5, 72), domeFloorMat);
+      domeFloor.position.set(sphereDomeState.centerX, sphereDomeState.floorY - 0.25, sphereDomeState.centerZ);
       scene.add(domeFloor);
 
       const floorRing = new THREE.Mesh(new THREE.RingGeometry(24.8, 25.1, 80), cyanNeonMat);
@@ -4873,13 +4872,16 @@
         if (isValidCinema2Pos(camera.position.x, nextZ)) {
           camera.position.z = nextZ;
         }
-        // Smooth floor height down the 14 stairs (x = 15.0 -> 26.2: y = 0 -> -3.50)
+        // Smooth solid floor height: Seg 1 & Seg 2 (x <= 15.0) = 0, Stairs (15.0..26.2) = 0 -> -3.50, Sphere Room = -3.50
         let floorY = 0;
-        if (camera.position.x >= 26.2 || camera.position.z < -63.5) floorY = sphereDomeState.floorY;
-        else if (camera.position.x > 15.0 && camera.position.z > -64.0) {
+        if (camera.position.x >= 26.2 || (camera.position.x >= 18.0 && camera.position.z < -63.5)) {
+          floorY = sphereDomeState.floorY;
+        } else if (camera.position.x > 15.0 && camera.position.z >= -63.5) {
           floorY = -3.50 * ((camera.position.x - 15.0) / 11.2);
         }
-        camera.position.y += ((floorY + cameraY) - camera.position.y) * 0.22;
+        const targetEyeY = floorY + cameraY;
+        camera.position.y += (targetEyeY - camera.position.y) * 0.35;
+        if (camera.position.y < targetEyeY) camera.position.y = targetEyeY;
         return;
       }
 
