@@ -2615,8 +2615,8 @@
     logoBackGlow.position.set(trBackX + 0.55, 3.25, lrCenterZ);
     scene.add(logoBackGlow);
 
-    // 1 Tall Bezelless Vertical LED Display on EACH Side Wall with "300 DAYS" Poster
-    const poster300Tex = textureLoader.load('assets/300-days-poster.jpg');
+    // 1 Tall Bezelless Vertical LED Display on EACH Side Wall with "DRISHYAM: THE CONCLUSION" Poster
+    const poster300Tex = textureLoader.load('assets/drishyam-poster.jpg');
     poster300Tex.colorSpace = THREE.SRGBColorSpace;
     const poster300Mat = new THREE.MeshBasicMaterial({ map: poster300Tex });
     [
@@ -5052,7 +5052,17 @@
     allowedSeats: []
   };
 
-  const VIEV_SHOW_SCHEDULE = [];
+  const VIEV_SHOW_SCHEDULE = [
+    {
+      id: 'drishyam_conclusion',
+      name: 'DRISHYAM: THE CONCLUSION',
+      sub: 'SCREENX 270° · DOLBY ATMOS',
+      videoSrc: 'shows/drishyam_conclusion.mp4',
+      slots: [
+        { label: '30 NOV · 10:00 PM', date: '2026-11-30', startMin: 22 * 60, endMin: 27 * 60 }
+      ]
+    }
+  ];
 
   const siteTimeEngine = {
     lastSec: -1,
@@ -5071,14 +5081,32 @@
     const m = now.getMinutes();
     const s = now.getSeconds();
     const totalSec = h24 * 3600 + m * 60 + s;
-    return { elapsedVievSec: totalSec, totalSec, totalMin: h24 * 60 + m, h24, m, s };
+    const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const prevDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+    const prevDateStr = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}-${String(prevDate.getDate()).padStart(2, '0')}`;
+    return { elapsedVievSec: totalSec, totalSec, totalMin: h24 * 60 + m, h24, m, s, dateStr, prevDateStr };
+  }
+
+  function isSlotPast(slot, dateStr, totalMin) {
+    if (slot.date) {
+      if (dateStr < slot.date) return false;
+      if (dateStr > slot.date) return true;
+    }
+    return totalMin >= slot.startMin;
   }
 
   function getActiveScheduledShow() {
-    const { totalMin } = getVievClockParts();
+    const { totalMin, dateStr, prevDateStr } = getVievClockParts();
     for (const show of VIEV_SHOW_SCHEDULE) {
       for (const slot of show.slots) {
-        if (totalMin >= slot.startMin && totalMin < slot.endMin) {
+        if (slot.date) {
+          if (dateStr === slot.date && totalMin >= slot.startMin && totalMin < slot.endMin) {
+            return { show, slot };
+          }
+          if (slot.endMin > 1440 && prevDateStr === slot.date && totalMin < (slot.endMin - 1440)) {
+            return { show, slot };
+          }
+        } else if (totalMin >= slot.startMin && totalMin < slot.endMin) {
           return { show, slot };
         }
       }
@@ -5165,7 +5193,7 @@
 
       let px = 68;
       const py = yTop + 124;
-      const bw = show.slots.length > 6 ? 104 : 132;
+      const bw = show.slots.length === 1 ? 260 : (show.slots.length > 6 ? 104 : 132);
       const gap = show.slots.length > 6 ? 8 : 14;
       show.slots.forEach((sl) => {
         const slotLive = isLive && active.slot.label === sl.label;
@@ -5942,7 +5970,16 @@
     bookedSeatIds: new Set(['C4', 'C5', 'D6', 'D7', 'E5', 'V6'])
   };
 
-  const TICKET_TIMINGS = [];
+  const TICKET_TIMINGS = [
+    {
+      time: '30 NOV · 10:00 PM',
+      date: '2026-11-30',
+      startMin: 22 * 60,
+      hasShow: true,
+      showName: 'DRISHYAM: THE CONCLUSION',
+      format: 'SCREENX 270° · DOLBY ATMOS'
+    }
+  ];
 
   function getSeatTierInfo(seatId) {
     if (seatId.startsWith('V')) return { tier: 'VIP RECLINER', price: 850, color: '#f0c966' };
@@ -6112,8 +6149,8 @@
 
   function openTicketIpad() {
     if (document.pointerLockElement) document.exitPointerLock?.();
-    const { totalMin } = getVievClockParts();
-    const nextSlot = TICKET_TIMINGS.find(s => s.startMin > totalMin);
+    const { totalMin, dateStr } = getVievClockParts();
+    const nextSlot = TICKET_TIMINGS.find(s => !isSlotPast(s, dateStr, totalMin));
     if (nextSlot) ticketBookingState.selectedTime = nextSlot.time;
     ticketBookingState.isOpen = true;
     ticketBookingState.step = 'timings';
@@ -6140,9 +6177,9 @@
     }
     ov.style.display = 'flex';
 
-    const { totalMin } = getVievClockParts();
+    const { totalMin, dateStr } = getVievClockParts();
     const slot = TICKET_TIMINGS.find(s => s.time === ticketBookingState.selectedTime) || TICKET_TIMINGS[0] || { time: '--', startMin: 0, hasShow: false, showName: '' };
-    const isSlotExpired = totalMin >= slot.startMin;
+    const isSlotExpired = isSlotPast(slot, dateStr, totalMin);
     const totalAmount = ticketBookingState.selectedSeats.reduce((sum, sid) => sum + getSeatTierInfo(sid).price, 0);
 
     let bodyHtml = '';
@@ -6157,17 +6194,21 @@
     } else if (ticketBookingState.step === 'timings') {
       const timingPills = TICKET_TIMINGS.map(s => {
         const active = s.time === ticketBookingState.selectedTime;
-        const expired = totalMin >= s.startMin;
+        const expired = isSlotPast(s, dateStr, totalMin);
         const crowd = SHOW_CROWD_PROFILES[s.time] || 28;
         const dot = expired ? '⚪' : (crowd >= 95 ? '🔴' : (crowd >= 55 ? '🟠' : '🟢'));
         const tag = expired ? '' : (crowd >= 95 ? ' · FULL' : (crowd >= 55 ? ' · FAST' : ''));
         return `<button type="button" data-time="${s.time}" style="flex:0 0 auto;padding:8px 14px;border-radius:999px;border:1px solid ${active ? '#f2cf74' : 'rgba(255,255,255,0.18)'};background:${active ? 'linear-gradient(135deg,#f2cf74,#c89d42)' : 'rgba(255,255,255,0.06)'};color:${active ? '#160e08' : '#fff'};opacity:${expired ? '0.42' : '1'};text-decoration:${expired ? 'line-through' : 'none'};font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">${dot} ${s.time}${tag}</button>`;
       }).join('');
 
-      const posterSrc = slot.showName === 'MANGAL RANG' ? 'assets/ramayana_logo.png' : 'assets/video/shop3_poster.jpg';
-      const showDesc = slot.showName === 'MANGAL RANG'
-        ? 'Divine orchestral epic from VIEV Exxclusive · Experience in 270° panoramic ScreenX & Dolby Atmos.'
-        : 'High-energy live music video premiere · Experience in VIEV Luxe Hall 1 with Dolby Atmos sound.';
+      const posterSrc = slot.showName.includes('DRISHYAM')
+        ? 'assets/drishyam-poster.jpg'
+        : (slot.showName === 'MANGAL RANG' ? 'assets/ramayana_logo.png' : 'assets/video/shop3_poster.jpg');
+      const showDesc = slot.showName.includes('DRISHYAM')
+        ? 'The thrilling finale · Vijay Salgaonkar returns in 270° panoramic ScreenX & Dolby Atmos.'
+        : (slot.showName === 'MANGAL RANG'
+          ? 'Divine orchestral epic from VIEV Exxclusive · Experience in 270° panoramic ScreenX & Dolby Atmos.'
+          : 'High-energy live music video premiere · Experience in VIEV Luxe Hall 1 with Dolby Atmos sound.');
       const showContent = (slot.hasShow && !isSlotExpired)
         ? `
           <div style="display:flex;gap:20px;align-items:center;background:rgba(255,255,255,0.04);border:1px solid rgba(242,207,116,0.28);border-radius:18px;padding:16px;margin-top:16px;flex-wrap:wrap;">
