@@ -142,6 +142,11 @@
     videoMainMat: null,
     videoWingMat: null,
     isPlaying: false,
+    bumperActive: false,
+    bumperStartMs: 0,
+    inIntermission: false,
+    intermissionDone: false,
+    intermissionStartMs: 0,
     screenXEnabled: true,
     dimCur: 0,
     lights: [],
@@ -3960,6 +3965,9 @@
         cinemaScreenXState.completedSlots.add(cinemaScreenXState.activeSlotKey);
       }
       cinemaScreenXState.isPlaying = false;
+      cinemaScreenXState.bumperActive = false;
+      cinemaScreenXState.inIntermission = false;
+      cinemaScreenXState.intermissionDone = false;
       lastSeatBarKey = '';
     });
     const sxTex = new THREE.VideoTexture(sxVideo);
@@ -5546,9 +5554,24 @@
     const sx = cinemaScreenXState;
     if (!sx.video) return;
     ensureCinemaAudioGraph();
+    if (sx.bumperActive) {
+      sx.bumperActive = false;
+      lastSeatBarKey = '';
+      return;
+    }
+    if (sx.inIntermission) {
+      sx.inIntermission = false;
+      sx.isPlaying = true;
+      sx.video.play().catch(() => { });
+      lastSeatBarKey = '';
+      return;
+    }
     if (sx.isPlaying) {
       sx.video.pause();
       sx.isPlaying = false;
+    } else if (sx.video.currentTime < 1.0 && !sx.video.ended) {
+      sx.bumperActive = true;
+      sx.bumperStartMs = performance.now();
     } else {
       sx.video.play().then(() => {
         sx.isPlaying = true;
@@ -5557,6 +5580,62 @@
       sx.isPlaying = true;
     }
     lastSeatBarKey = '';
+  }
+
+  function renderTheatreBumper(elapsedSec) {
+    const ctx = cinemaScreenXState.preShowCtx;
+    const tex = cinemaScreenXState.preShowTex;
+    if (!ctx || !tex) return;
+    const t = Math.min(1, elapsedSec / 3.5);
+    const alpha = t < 0.2 ? t / 0.2 : (t > 0.85 ? (1 - t) / 0.15 : 1);
+    ctx.fillStyle = '#030306';
+    ctx.fillRect(0, 0, 1024, 512);
+
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+    const grad = ctx.createRadialGradient(512, 256, 20, 512, 256, 360);
+    grad.addColorStop(0, 'rgba(240, 201, 102, 0.18)');
+    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 1024, 512);
+
+    ctx.strokeStyle = 'rgba(240, 201, 102, 0.45)';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(48, 48, 928, 416);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#f3d27a';
+    ctx.font = 'bold 54px Georgia, serif';
+    ctx.fillText('VIEV CINEMAS', 512, 210);
+
+    ctx.fillStyle = '#bfe6ff';
+    ctx.font = 'bold 24px Arial, sans-serif';
+    ctx.fillText('SCREENX 270°  ·  DOLBY ATMOS', 512, 270);
+
+    ctx.fillStyle = 'rgba(255,255,255,0.68)';
+    ctx.font = '18px Arial, sans-serif';
+    ctx.fillText('LIGHTS DIMMING  ·  ENJOY THE SHOW', 512, 340);
+    ctx.restore();
+    tex.needsUpdate = true;
+  }
+
+  function renderIntermissionCard(secsLeft) {
+    const ctx = cinemaScreenXState.preShowCtx;
+    const tex = cinemaScreenXState.preShowTex;
+    if (!ctx || !tex) return;
+    ctx.fillStyle = '#07060a';
+    ctx.fillRect(0, 0, 1024, 512);
+    ctx.strokeStyle = 'rgba(240, 201, 102, 0.42)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(48, 48, 928, 416);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#f3d27a';
+    ctx.font = 'bold 52px Georgia, serif';
+    ctx.fillText('INTERMISSION', 512, 215);
+    ctx.fillStyle = 'rgba(255,255,255,0.78)';
+    ctx.font = '22px Arial, sans-serif';
+    ctx.fillText(`SHOW RESUMES IN ${Math.max(1, Math.ceil(secsLeft))}s  ·  PRESS PLAY TO RESUME`, 512, 295);
+    tex.needsUpdate = true;
   }
 
   function toggleScreenXMode() {
@@ -5641,7 +5720,43 @@
       lastSeatBarKey = '';
     }
 
-    const wantMainMat = showingPreIntro ? sx.preShowMat : (sx.isPlaying && sx.videoMainMat ? sx.videoMainMat : sx.idleMat);
+    // Handle 3.5s VIEV · ScreenX · Atmos Bumper before starting feature
+    let showingBumper = false;
+    if (sx.bumperActive && sx.video) {
+      const bElapsed = (performance.now() - (sx.bumperStartMs || 0)) / 1000;
+      if (bElapsed < 3.5) {
+        showingBumper = true;
+        renderTheatreBumper(bElapsed);
+      } else {
+        sx.bumperActive = false;
+        sx.isPlaying = true;
+        sx.video.play().catch(() => { });
+        lastSeatBarKey = '';
+      }
+    }
+
+    // Auto Intermission at 50% for feature-length movies (>= 30 min)
+    if (!sx.intermissionDone && sx.isPlaying && sx.video && sx.video.duration >= 1800 && sx.video.currentTime >= sx.video.duration * 0.5) {
+      sx.video.pause();
+      sx.isPlaying = false;
+      sx.inIntermission = true;
+      sx.intermissionDone = true;
+      sx.intermissionStartMs = performance.now();
+      lastSeatBarKey = '';
+    }
+    if (sx.inIntermission && sx.video) {
+      const iElapsed = (performance.now() - (sx.intermissionStartMs || 0)) / 1000;
+      if (iElapsed < 12.0) {
+        renderIntermissionCard(12.0 - iElapsed);
+      } else {
+        sx.inIntermission = false;
+        sx.isPlaying = true;
+        sx.video.play().catch(() => { });
+        lastSeatBarKey = '';
+      }
+    }
+
+    const wantMainMat = (showingPreIntro || showingBumper || sx.inIntermission) ? sx.preShowMat : (sx.isPlaying && sx.videoMainMat ? sx.videoMainMat : sx.idleMat);
     if (sx.mainMesh.material !== wantMainMat) {
       sx.mainMesh.material = wantMainMat;
     }
@@ -5659,25 +5774,32 @@
       sx.videoRightWingMat.opacity = sx.videoLeftWingMat.opacity;
     }
 
-    // Smooth True Pitch-Black Theatre Darkness when movie or pre-show plays
-    const dimTarget = (sx.isPlaying || showingPreIntro) ? 1 : 0;
+    // Staged Theatre Dimming + Intermission (35% house lights) + End-Credits (20% house lights)
+    const nearEndCredits = sx.isPlaying && sx.video && sx.video.duration >= 60 && sx.video.currentTime >= sx.video.duration - 12;
+    let dimTarget = 0;
+    if (sx.inIntermission) dimTarget = 0.65;
+    else if (nearEndCredits) dimTarget = 0.80;
+    else if (sx.isPlaying || showingPreIntro || showingBumper) dimTarget = 1;
+
     const diff = dimTarget - sx.dimCur;
     if (Math.abs(diff) > 0.0005) {
-      sx.dimCur = Math.abs(diff) <= 0.003 ? dimTarget : sx.dimCur + diff * 0.08;
-      const mult = Math.max(0, 1 - sx.dimCur); // 100% OFF when movie plays
+      sx.dimCur = Math.abs(diff) <= 0.002 ? dimTarget : sx.dimCur + diff * 0.032;
+      const mult1 = Math.max(0, 1 - Math.min(1, sx.dimCur / 0.45));
+      const mult2 = Math.max(0, 1 - Math.max(0, Math.min(1, (sx.dimCur - 0.25) / 0.50)));
+      const mult3 = Math.max(0, 1 - Math.max(0, Math.min(1, (sx.dimCur - 0.45) / 0.55)));
       for (let i = 0; i < sx.lights.length; i++) {
-        sx.lights[i].light.intensity = sx.lights[i].base * mult;
+        sx.lights[i].light.intensity = sx.lights[i].base * mult2;
       }
-      if (sx.coveMat) sx.coveMat.emissiveIntensity = 1.55 * mult;
-      if (sx.downlightMat) sx.downlightMat.emissiveIntensity = 1.8 * mult;
-      if (sx.ceilPanelMat) sx.ceilPanelMat.emissiveIntensity = 0.55 * mult;
-      if (sx.stepLedMat) sx.stepLedMat.emissiveIntensity = 0.95 * (1 - sx.dimCur * 0.99);
-      if (sx.seatArmLedMat) sx.seatArmLedMat.emissiveIntensity = 0.50 * (1 - sx.dimCur * 0.99);
-      if (sx.projGlassMat) sx.projGlassMat.emissiveIntensity = 0.45 * mult;
-      if (sx.globalAmbient) sx.globalAmbient.intensity = 0.02 + 0.70 * mult;
-      if (sx.globalDir) sx.globalDir.intensity = 0.85 * mult;
+      if (sx.ceilPanelMat) sx.ceilPanelMat.emissiveIntensity = 0.55 * mult1;
+      if (sx.globalDir) sx.globalDir.intensity = 0.85 * mult1;
+      if (sx.coveMat) sx.coveMat.emissiveIntensity = 1.55 * mult2;
+      if (sx.downlightMat) sx.downlightMat.emissiveIntensity = 1.8 * mult2;
+      if (sx.projGlassMat) sx.projGlassMat.emissiveIntensity = 0.45 * mult2;
+      if (sx.stepLedMat) sx.stepLedMat.emissiveIntensity = 0.95 * (0.01 + 0.99 * mult3);
+      if (sx.seatArmLedMat) sx.seatArmLedMat.emissiveIntensity = 0.50 * (0.01 + 0.99 * mult3);
+      if (sx.globalAmbient) sx.globalAmbient.intensity = 0.02 + 0.70 * mult3;
     }
-    const bleedMult = insideHall ? Math.max(0, 1 - sx.dimCur) : 1;
+    const bleedMult = insideHall ? Math.max(0, 1 - Math.max(0, Math.min(1, (sx.dimCur - 0.45) / 0.55))) : 1;
     for (let i = 0; i < sx.hallBleedLights.length; i++) {
       sx.hallBleedLights[i].light.intensity = sx.hallBleedLights[i].base * bleedMult;
     }
@@ -5692,7 +5814,7 @@
       const sx = cinemaScreenXState;
       const active = getActiveScheduledShow();
       const showLabel = active ? active.show.name : 'VIEV FEATURE';
-      const key = `seated:${seatedState.seat.label}:${sx.isPlaying}`;
+      const key = `seated:${seatedState.seat.label}:${sx.isPlaying}:${sx.bumperActive}:${sx.inIntermission}`;
       if (lastSeatBarKey === key) return;
       lastSeatBarKey = key;
       bar.innerHTML = '';
@@ -5705,7 +5827,7 @@
 
       const playBtn = document.createElement('button');
       playBtn.type = 'button';
-      playBtn.textContent = sx.isPlaying ? '⏸ Pause' : '▶ Play Show';
+      playBtn.textContent = (sx.isPlaying || sx.bumperActive) ? '⏸ Pause' : (sx.inIntermission ? '▶ Resume' : '▶ Play Show');
       playBtn.style.cssText = 'padding:3px 8px;border-radius:999px;border:1px solid #f0c966;background:rgba(240,201,102,0.24);color:#ffe49e;font-size:10px;font-weight:700;cursor:pointer;';
       playBtn.addEventListener('click', (e) => {
         e.stopPropagation();
