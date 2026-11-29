@@ -3941,6 +3941,23 @@
     rightScreenWing.position.set(hallMaxX - 0.25, 0, wingZStart);
     scene.add(rightScreenWing);
 
+    // Subtle Volumetric Projector Beam Cone from Rear Booth (z=-77.2) to Main Screen (z=-104.85)
+    const beamLen = 27.6;
+    const beamGeo = new THREE.ConeGeometry(6.2, beamLen, 20, 1, true);
+    beamGeo.rotateX(Math.PI / 2);
+    const beamMat = new THREE.MeshBasicMaterial({
+      color: 0xe2ecff,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    const projectorBeamMesh = new THREE.Mesh(beamGeo, beamMat);
+    projectorBeamMesh.position.set(hallCenterX, 13.4, -77.2 - beamLen / 2);
+    scene.add(projectorBeamMesh);
+    cinemaScreenXState.projectorBeamMat = beamMat;
+
     // Synchronized Triple-Screen VideoTexture setup for ScreenX (Full-Screen Cover + Sharp LinearFilter)
     const sxVideo = document.createElement('video');
     sxVideo.src = 'shows/drishyam_conclusion.mp4';
@@ -5483,11 +5500,15 @@
       sx.rightWing.material = wantWingVideo ? sx.videoRightWingMat : sx.idleMat;
     }
 
-    // Smooth 1.5s ScreenX Side-Wall Fade-In
+    // Smooth 1.5s ScreenX Side-Wall Fade-In + Subtle Volumetric Projector Beam
     const wingTargetOp = wantWingVideo ? 1.0 : 0.0;
     if (sx.videoLeftWingMat && sx.videoRightWingMat) {
       sx.videoLeftWingMat.opacity += (wingTargetOp - sx.videoLeftWingMat.opacity) * 0.035;
       sx.videoRightWingMat.opacity = sx.videoLeftWingMat.opacity;
+    }
+    if (sx.projectorBeamMat) {
+      const beamTarget = (sx.isPlaying || showingPreIntro) ? (0.036 + Math.sin(performance.now() * 0.003) * 0.004) : 0;
+      sx.projectorBeamMat.opacity += (beamTarget - sx.projectorBeamMat.opacity) * 0.06;
     }
 
     // Smooth True Pitch-Black Theatre Darkness when movie or pre-show plays
@@ -5501,9 +5522,9 @@
       }
       if (sx.coveMat) sx.coveMat.emissiveIntensity = 1.55 * mult;
       if (sx.downlightMat) sx.downlightMat.emissiveIntensity = 1.8 * mult;
-      if (sx.ceilPanelMat) sx.ceilPanelMat.emissiveIntensity = 0.55 * (1 - sx.dimCur * 0.85);
-      if (sx.stepLedMat) sx.stepLedMat.emissiveIntensity = 0.95 * (1 - sx.dimCur * 0.88);
-      if (sx.seatArmLedMat) sx.seatArmLedMat.emissiveIntensity = 0.50 * (1 - sx.dimCur * 0.88);
+      if (sx.ceilPanelMat) sx.ceilPanelMat.emissiveIntensity = 0.55 * mult;
+      if (sx.stepLedMat) sx.stepLedMat.emissiveIntensity = 0.95 * (1 - sx.dimCur * 0.98);
+      if (sx.seatArmLedMat) sx.seatArmLedMat.emissiveIntensity = 0.50 * (1 - sx.dimCur * 0.985);
       if (sx.projGlassMat) sx.projGlassMat.emissiveIntensity = 0.45 * mult;
       if (sx.globalAmbient) sx.globalAmbient.intensity = 0.72 * mult;
       if (sx.globalDir) sx.globalDir.intensity = 0.85 * mult;
