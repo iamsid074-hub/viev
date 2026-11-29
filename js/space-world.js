@@ -3960,7 +3960,7 @@
 
     // Synchronized Triple-Screen VideoTexture setup for ScreenX (Full-Screen Cover + Sharp LinearFilter)
     const sxVideo = document.createElement('video');
-    sxVideo.src = 'song/mangal_rang.mp4';
+    sxVideo.src = 'shows/drishyam_conclusion.mp4';
     sxVideo.loop = false;
     sxVideo.playsInline = true;
     sxVideo.preload = 'auto';
@@ -5042,7 +5042,7 @@
   }
 
   const cinemaGateAccessState = {
-    unlocked: false,
+    unlocked: true, // Testing mode: Gate 1 open for testing
     wasInside: false,
     deniedMsgUntil: 0,
     allowedSeats: []
@@ -5225,15 +5225,8 @@
   function updateCinemaDoors() {
     if (!cinemaDoorState.doorGroup || !camera) return;
     const dist = Math.hypot(camera.position.x - cinemaDoorState.doorX, camera.position.z - cinemaDoorState.doorZ);
-    // 1 ticket = 1 entry: once player enters hall and later exits, lock gate again
-    if (camera.position.z < -77.2) {
-      cinemaGateAccessState.wasInside = true;
-    } else if (cinemaGateAccessState.wasInside && camera.position.z > -75.0) {
-      cinemaGateAccessState.unlocked = false;
-      cinemaGateAccessState.wasInside = false;
-      cinemaGateAccessState.allowedSeats = [];
-    }
-    cinemaDoorState.targetProgress = (cinemaGateAccessState.unlocked && dist < 7.5) ? 1 : 0;
+    // Testing mode: Gate 1 opens automatically when approaching
+    cinemaDoorState.targetProgress = dist < 7.5 ? 1 : 0;
     const diff = cinemaDoorState.targetProgress - cinemaDoorState.openProgress;
     if (Math.abs(diff) > 0.001) {
       cinemaDoorState.openProgress += diff * 0.065;
@@ -5490,7 +5483,7 @@
           lastSeatBarKey = '';
         }
       }
-    } else if (sx.isPlaying && sx.video) {
+    } else if (!insideHall && sx.isPlaying && sx.video) {
       sx.video.pause();
       sx.isPlaying = false;
       lastSeatBarKey = '';
@@ -5546,8 +5539,8 @@
     if (seatedState.active && seatedState.seat) {
       const sx = cinemaScreenXState;
       const active = getActiveScheduledShow();
-      const showLabel = active ? active.show.name : (sx.isPlaying ? 'PLAYING' : 'STANDBY');
-      const key = `seated:${seatedState.seat.label}:${showLabel}:${seatFocusZoom}:${seatSnacksActive}`;
+      const showLabel = active ? active.show.name : 'DRISHYAM: THE CONCLUSION';
+      const key = `seated:${seatedState.seat.label}:${sx.isPlaying}:${seatFocusZoom}:${seatSnacksActive}`;
       if (lastSeatBarKey === key) return;
       lastSeatBarKey = key;
       bar.innerHTML = '';
@@ -5557,6 +5550,16 @@
       lbl.textContent = `${seatedState.seat.label} · ${showLabel}`;
       lbl.style.cssText = 'color:#f3d27a;font-size:10px;font-weight:600;letter-spacing:0.04em;margin-right:3px;';
       bar.appendChild(lbl);
+
+      const playBtn = document.createElement('button');
+      playBtn.type = 'button';
+      playBtn.textContent = sx.isPlaying ? '⏸ Pause' : '▶ Play Show';
+      playBtn.style.cssText = 'padding:3px 8px;border-radius:999px;border:1px solid #f0c966;background:rgba(240,201,102,0.24);color:#ffe49e;font-size:10px;font-weight:700;cursor:pointer;';
+      playBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleCinemaPlayback();
+      });
+      bar.appendChild(playBtn);
 
       const zoomBtn = document.createElement('button');
       zoomBtn.type = 'button';
@@ -5630,7 +5633,8 @@
       .slice(0, 5);
 
     const allowed = cinemaGateAccessState.allowedSeats || [];
-    const key = `near:${nearest.label}:${nearbySet.map((s) => s.label).join(',')}:allow:${allowed.join(',')}`;
+    const testingOpen = allowed.length === 0 && cinemaGateAccessState.unlocked;
+    const key = `near:${nearest.label}:${nearbySet.map((s) => s.label).join(',')}:allow:${allowed.join(',')}:${testingOpen}`;
     if (lastSeatBarKey === key) return;
     lastSeatBarKey = key;
 
@@ -5638,12 +5642,12 @@
     bar.style.display = 'flex';
 
     const title = document.createElement('span');
-    title.textContent = allowed.length ? `Seat (${allowed.join(', ')}):` : 'No Ticket:';
+    title.textContent = allowed.length ? `Seat (${allowed.join(', ')}):` : 'Sit:';
     title.style.cssText = 'color:rgba(255,255,255,0.72);font-size:10px;font-weight:600;letter-spacing:0.03em;';
     bar.appendChild(title);
 
     nearbySet.forEach((seat) => {
-      const isAllowed = allowed.includes(seat.label);
+      const isAllowed = testingOpen || allowed.includes(seat.label);
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.textContent = isAllowed ? seat.label : `🔒${seat.label}`;
