@@ -3988,8 +3988,8 @@
     scene.add(rightScreenWing);
 
     const CINEMA_PRE_SHOW_ADS = [
-      'shows/109411-684053763_medium.mp4',
-      'shows/204652-925146264_medium.mp4'
+      'assets/ads/ad1.mp4',
+      'assets/ads/ad2.mp4'
     ];
     cinemaScreenXState.adsList = CINEMA_PRE_SHOW_ADS;
 
@@ -4002,24 +4002,43 @@
     sxVideo.crossOrigin = 'anonymous';
     sxVideo.muted = false;
     cinemaScreenXState.completedSlots = new Set();
+
+    const advanceAdOrStartFeature = () => {
+      const sx = cinemaScreenXState;
+      sx.adIndex += 1;
+      if (sx.adIndex < CINEMA_PRE_SHOW_ADS.length) {
+        sxVideo.src = CINEMA_PRE_SHOW_ADS[sx.adIndex];
+        sxVideo.load();
+        sxVideo.play().catch(() => { });
+        return;
+      }
+      sx.adIndex = -1;
+      sx.adsDone = true;
+      sxVideo.src = sx.featureSrc || 'song/cinema_feature.mp4';
+      sxVideo.load();
+      sx.isPlaying = true;
+      sxVideo.play().catch(() => { });
+      lastSeatBarKey = '';
+    };
+
+    sxVideo.addEventListener('error', () => {
+      const sx = cinemaScreenXState;
+      if (sx.adIndex >= 0) {
+        advanceAdOrStartFeature();
+        return;
+      }
+      if (sx.featureSrc && sx.featureSrc !== 'song/cinema_feature.mp4') {
+        sx.featureSrc = 'song/cinema_feature.mp4';
+        sxVideo.src = 'song/cinema_feature.mp4';
+        sxVideo.load();
+        if (sx.isPlaying) sxVideo.play().catch(() => { });
+      }
+    });
+
     sxVideo.addEventListener('ended', () => {
       const sx = cinemaScreenXState;
       if (sx.adIndex >= 0) {
-        sx.adIndex += 1;
-        if (sx.adIndex < CINEMA_PRE_SHOW_ADS.length) {
-          sxVideo.src = CINEMA_PRE_SHOW_ADS[sx.adIndex];
-          sxVideo.load();
-          sxVideo.play().catch(() => { });
-          return;
-        }
-        // Ads finished -> restore feature src & start feature immediately
-        sx.adIndex = -1;
-        sx.adsDone = true;
-        sxVideo.src = sx.featureSrc || 'song/cinema_feature.mp4';
-        sxVideo.load();
-        sx.isPlaying = true;
-        sxVideo.play().catch(() => { });
-        lastSeatBarKey = '';
+        advanceAdOrStartFeature();
         return;
       }
       if (sx.activeSlotKey) {
