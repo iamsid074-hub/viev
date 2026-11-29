@@ -145,6 +145,7 @@
     screenXEnabled: true,
     dimCur: 0,
     lights: [],
+    hallBleedLights: [],
     coveMat: null,
     downlightMat: null,
     globalAmbient: null,
@@ -2857,6 +2858,10 @@
     const lrLight2 = new THREE.PointLight(0xffddb0, 0.90, 22, 1.7);
     lrLight2.position.set(-halfW - lrW * 0.72, MALL_HEIGHT - 0.6, lrCenterZ);
     scene.add(lrLight2);
+    cinemaScreenXState.hallBleedLights.push(
+      { light: lrLight, base: 0.90 },
+      { light: lrLight2, base: 0.90 }
+    );
 
     // Architectural "TICKETS · BOX OFFICE" Gold Plaque above Glass Double Door
     const tSignCanvas = document.createElement('canvas');
@@ -3857,7 +3862,7 @@
     scene.add(wallSlopeCap);
 
     // Giant True-Black Cinema Display + Full-Length Sloped 270-Degree ScreenX Panoramic Side Wings
-    const displayW = 22.8;
+    const displayW = 23.3;
     const displayH = 10.6;
     const displayY = 13.0; // Spans y = 7.7m to 18.3m under the 19.5m ceiling
     const microBezelMat = new THREE.MeshStandardMaterial({
@@ -3926,37 +3931,20 @@
     const rightWingScreenGeo = makeSlopedWingGeo(0.0, 'right');
 
     const leftWingBezel = new THREE.Mesh(wingBezelGeo, microBezelMat);
-    leftWingBezel.position.set(hallMinX + 0.21, 0, wingZStart);
+    leftWingBezel.position.set(hallMinX + 0.12, 0, wingZStart);
     scene.add(leftWingBezel);
 
     const leftScreenWing = new THREE.Mesh(leftWingScreenGeo, screenMat);
-    leftScreenWing.position.set(hallMinX + 0.25, 0, wingZStart);
+    leftScreenWing.position.set(hallMinX + 0.16, 0, wingZStart);
     scene.add(leftScreenWing);
 
     const rightWingBezel = new THREE.Mesh(wingBezelGeo, microBezelMat);
-    rightWingBezel.position.set(hallMaxX - 0.21, 0, wingZStart);
+    rightWingBezel.position.set(hallMaxX - 0.12, 0, wingZStart);
     scene.add(rightWingBezel);
 
     const rightScreenWing = new THREE.Mesh(rightWingScreenGeo, screenMat);
-    rightScreenWing.position.set(hallMaxX - 0.25, 0, wingZStart);
+    rightScreenWing.position.set(hallMaxX - 0.16, 0, wingZStart);
     scene.add(rightScreenWing);
-
-    // Subtle Volumetric Projector Beam Cone from Rear Booth (z=-77.2) to Main Screen (z=-104.85)
-    const beamLen = 27.6;
-    const beamGeo = new THREE.ConeGeometry(6.2, beamLen, 20, 1, true);
-    beamGeo.rotateX(Math.PI / 2);
-    const beamMat = new THREE.MeshBasicMaterial({
-      color: 0xe2ecff,
-      transparent: true,
-      opacity: 0,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      side: THREE.DoubleSide
-    });
-    const projectorBeamMesh = new THREE.Mesh(beamGeo, beamMat);
-    projectorBeamMesh.position.set(hallCenterX, 13.4, -77.2 - beamLen / 2);
-    scene.add(projectorBeamMesh);
-    cinemaScreenXState.projectorBeamMat = beamMat;
 
     // Synchronized Triple-Screen VideoTexture setup for ScreenX (Full-Screen Cover + Sharp LinearFilter)
     const sxVideo = document.createElement('video');
@@ -4047,6 +4035,7 @@
     const featureWallSpot = new THREE.PointLight(0xffedd1, 1.1, 16, 2.0);
     featureWallSpot.position.set(0, 3.8, zEndWall + 6);
     scene.add(featureWallSpot);
+    cinemaScreenXState.hallBleedLights.push({ light: featureWallSpot, base: 1.1 });
 
     // 6. Warm Interior Point Lights along Main Promenade (Refined minimal ambient illumination)
     const lightSpacing = 12;
@@ -4063,6 +4052,13 @@
       const rightLight = new THREE.PointLight(0xf6e2bc, 0.22, 12, 2.0);
       rightLight.position.set(halfW - 1.5, 3.2, zPos);
       scene.add(rightLight);
+
+      if (zPos <= -50) {
+        cinemaScreenXState.hallBleedLights.push(
+          { light: spotLight, base: 0.58 },
+          { light: rightLight, base: 0.22 }
+        );
+      }
     }
   }
 
@@ -5656,22 +5652,18 @@
       sx.rightWing.material = wantWingVideo ? sx.videoRightWingMat : sx.idleMat;
     }
 
-    // Smooth 1.5s ScreenX Side-Wall Fade-In + Subtle Volumetric Projector Beam
+    // Smooth 1.5s ScreenX Side-Wall Fade-In
     const wingTargetOp = wantWingVideo ? 1.0 : 0.0;
     if (sx.videoLeftWingMat && sx.videoRightWingMat) {
       sx.videoLeftWingMat.opacity += (wingTargetOp - sx.videoLeftWingMat.opacity) * 0.035;
       sx.videoRightWingMat.opacity = sx.videoLeftWingMat.opacity;
     }
-    if (sx.projectorBeamMat) {
-      const beamTarget = (sx.isPlaying || showingPreIntro) ? (0.036 + Math.sin(performance.now() * 0.003) * 0.004) : 0;
-      sx.projectorBeamMat.opacity += (beamTarget - sx.projectorBeamMat.opacity) * 0.06;
-    }
 
     // Smooth True Pitch-Black Theatre Darkness when movie or pre-show plays
     const dimTarget = (sx.isPlaying || showingPreIntro) ? 1 : 0;
     const diff = dimTarget - sx.dimCur;
-    if (Math.abs(diff) > 0.002) {
-      sx.dimCur += diff * 0.06;
+    if (Math.abs(diff) > 0.0005) {
+      sx.dimCur = Math.abs(diff) <= 0.003 ? dimTarget : sx.dimCur + diff * 0.08;
       const mult = Math.max(0, 1 - sx.dimCur); // 100% OFF when movie plays
       for (let i = 0; i < sx.lights.length; i++) {
         sx.lights[i].light.intensity = sx.lights[i].base * mult;
@@ -5679,11 +5671,15 @@
       if (sx.coveMat) sx.coveMat.emissiveIntensity = 1.55 * mult;
       if (sx.downlightMat) sx.downlightMat.emissiveIntensity = 1.8 * mult;
       if (sx.ceilPanelMat) sx.ceilPanelMat.emissiveIntensity = 0.55 * mult;
-      if (sx.stepLedMat) sx.stepLedMat.emissiveIntensity = 0.95 * (1 - sx.dimCur * 0.98);
-      if (sx.seatArmLedMat) sx.seatArmLedMat.emissiveIntensity = 0.50 * (1 - sx.dimCur * 0.985);
+      if (sx.stepLedMat) sx.stepLedMat.emissiveIntensity = 0.95 * (1 - sx.dimCur * 0.99);
+      if (sx.seatArmLedMat) sx.seatArmLedMat.emissiveIntensity = 0.50 * (1 - sx.dimCur * 0.99);
       if (sx.projGlassMat) sx.projGlassMat.emissiveIntensity = 0.45 * mult;
-      if (sx.globalAmbient) sx.globalAmbient.intensity = 0.72 * mult;
+      if (sx.globalAmbient) sx.globalAmbient.intensity = 0.02 + 0.70 * mult;
       if (sx.globalDir) sx.globalDir.intensity = 0.85 * mult;
+    }
+    const bleedMult = insideHall ? Math.max(0, 1 - sx.dimCur) : 1;
+    for (let i = 0; i < sx.hallBleedLights.length; i++) {
+      sx.hallBleedLights[i].light.intensity = sx.hallBleedLights[i].base * bleedMult;
     }
   }
 
@@ -5696,8 +5692,7 @@
       const sx = cinemaScreenXState;
       const active = getActiveScheduledShow();
       const showLabel = active ? active.show.name : 'VIEV FEATURE';
-      const soundMode = cinemaAudioEngine.modes[cinemaAudioEngine.modeIdx];
-      const key = `seated:${seatedState.seat.label}:${sx.isPlaying}:${seatFocusZoom}:${seatSnacksActive}:${soundMode}`;
+      const key = `seated:${seatedState.seat.label}:${sx.isPlaying}`;
       if (lastSeatBarKey === key) return;
       lastSeatBarKey = key;
       bar.innerHTML = '';
@@ -5717,39 +5712,6 @@
         toggleCinemaPlayback();
       });
       bar.appendChild(playBtn);
-
-      const sndBtn = document.createElement('button');
-      sndBtn.type = 'button';
-      sndBtn.textContent = `🔊 ${soundMode}`;
-      sndBtn.style.cssText = 'padding:3px 7px;border-radius:999px;border:1px solid rgba(110,210,255,0.55);background:rgba(70,165,245,0.18);color:#bfe6ff;font-size:10px;font-weight:600;cursor:pointer;';
-      sndBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        cycleCinemaSoundMode();
-      });
-      bar.appendChild(sndBtn);
-
-      const zoomBtn = document.createElement('button');
-      zoomBtn.type = 'button';
-      zoomBtn.textContent = seatFocusZoom ? '🔭 Normal' : '🔭 Focus';
-      zoomBtn.style.cssText = `padding:3px 7px;border-radius:999px;border:1px solid ${seatFocusZoom ? '#f0c966' : 'rgba(255,255,255,0.22)'};background:${seatFocusZoom ? 'rgba(240,201,102,0.25)' : 'rgba(255,255,255,0.1)'};color:#fff;font-size:10px;font-weight:600;cursor:pointer;`;
-      zoomBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        seatFocusZoom = !seatFocusZoom;
-        lastSeatBarKey = '';
-      });
-      bar.appendChild(zoomBtn);
-
-      const snackBtn = document.createElement('button');
-      snackBtn.type = 'button';
-      snackBtn.textContent = seatSnacksActive ? '🍿 Hide' : '🍿 Snacks';
-      snackBtn.style.cssText = `padding:3px 7px;border-radius:999px;border:1px solid ${seatSnacksActive ? '#f0c966' : 'rgba(255,255,255,0.22)'};background:${seatSnacksActive ? 'rgba(240,201,102,0.25)' : 'rgba(255,255,255,0.1)'};color:#fff;font-size:10px;font-weight:600;cursor:pointer;`;
-      snackBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        seatSnacksActive = !seatSnacksActive;
-        updateSeatSnacksMesh();
-        lastSeatBarKey = '';
-      });
-      bar.appendChild(snackBtn);
 
       const standBtn = document.createElement('button');
       standBtn.type = 'button';
