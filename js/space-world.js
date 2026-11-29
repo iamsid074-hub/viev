@@ -3919,10 +3919,9 @@
     screenBezel.position.set(hallCenterX, displayY, zEndWall - hallL + 0.06);
     scene.add(screenBezel);
 
-    const screenMat = new THREE.MeshStandardMaterial({
-      color: 0x030304,
-      roughness: 0.96,
-      metalness: 0.0,
+    const screenMat = new THREE.MeshBasicMaterial({
+      color: 0x020203,
+      fog: false,
       side: THREE.DoubleSide
     });
     const screenSurface = new THREE.Mesh(
@@ -4084,7 +4083,7 @@
     cinemaScreenXState.leftWing = leftScreenWing;
     cinemaScreenXState.rightWing = rightScreenWing;
     cinemaScreenXState.idleMat = screenMat;
-    cinemaScreenXState.videoMainMat = new THREE.MeshBasicMaterial({ map: sxTex, color: 0xffffff });
+    cinemaScreenXState.videoMainMat = new THREE.MeshBasicMaterial({ map: sxTex, color: 0xffffff, fog: false });
 
     // Soft Acoustic Wall Feather AlphaMap for Realistic ScreenX Side-Wall Projection
     const featherCanv = document.createElement('canvas');
@@ -4101,10 +4100,10 @@
 
     // Side ScreenX wings subtly dimmed (~36%) + feathered into rear darkness + smooth fade-in
     cinemaScreenXState.videoLeftWingMat = new THREE.MeshBasicMaterial({
-      map: sxTex, color: 0x626875, alphaMap: featherTex, transparent: true, opacity: 0, side: THREE.DoubleSide
+      map: sxTex, color: 0x626875, alphaMap: featherTex, transparent: true, opacity: 0, fog: false, side: THREE.DoubleSide
     });
     cinemaScreenXState.videoRightWingMat = new THREE.MeshBasicMaterial({
-      map: sxTex, color: 0x626875, alphaMap: featherTex, transparent: true, opacity: 0, side: THREE.DoubleSide
+      map: sxTex, color: 0x626875, alphaMap: featherTex, transparent: true, opacity: 0, fog: false, side: THREE.DoubleSide
     });
     cinemaScreenXState.videoWingMat = cinemaScreenXState.videoLeftWingMat;
 
@@ -4117,7 +4116,7 @@
     preTex.colorSpace = THREE.SRGBColorSpace;
     cinemaScreenXState.preShowCtx = preCtx;
     cinemaScreenXState.preShowTex = preTex;
-    cinemaScreenXState.preShowMat = new THREE.MeshBasicMaterial({ map: preTex });
+    cinemaScreenXState.preShowMat = new THREE.MeshBasicMaterial({ map: preTex, fog: false });
     cinemaScreenXState.preShowDoneSlots = new Set();
 
     // Warm spotlight illuminating the Premium Wood Wall & Double Doors from corridor
