@@ -4994,42 +4994,9 @@
     allowedSeats: []
   };
 
-  const VIEV_EPOCH_MS = 1795759828843; // Persistent epoch anchor: starts at 12:00 PM & never resets on reload/commit/deploy
-
-  const VIEV_SHOW_SCHEDULE = [
-    {
-      id: 'mangal_rang',
-      name: 'MANGAL RANG',
-      sub: 'SCREENX 270° · DOLBY ATMOS',
-      videoSrc: 'song/mangal_rang.mp4',
-      slots: [
-        { label: '6:30 AM', startMin: 6 * 60 + 30, endMin: 6 * 60 + 55 },
-        { label: '12:30 PM', startMin: 12 * 60 + 30, endMin: 12 * 60 + 55 },
-        { label: '1:00 PM', startMin: 13 * 60, endMin: 13 * 60 + 25 },
-        { label: '1:30 PM', startMin: 13 * 60 + 30, endMin: 13 * 60 + 55 },
-        { label: '2:00 PM', startMin: 14 * 60, endMin: 14 * 60 + 25 }
-      ]
-    },
-    {
-      id: 'main_singer_khaandani',
-      name: 'MAIN SINGER KHAANDANI',
-      sub: 'MUSIC VIDEO · DOLBY ATMOS',
-      videoSrc: 'song/main_singer_khaandani.mp4',
-      slots: [
-        { label: '3:00 PM', startMin: 15 * 60, endMin: 15 * 60 + 25 },
-        { label: '3:30 PM', startMin: 15 * 60 + 30, endMin: 15 * 60 + 55 },
-        { label: '4:00 PM', startMin: 16 * 60, endMin: 16 * 60 + 25 },
-        { label: '4:30 PM', startMin: 16 * 60 + 30, endMin: 16 * 60 + 55 },
-        { label: '5:00 PM', startMin: 17 * 60, endMin: 17 * 60 + 25 },
-        { label: '5:30 PM', startMin: 17 * 60 + 30, endMin: 17 * 60 + 55 },
-        { label: '6:15 PM', startMin: 18 * 60 + 15, endMin: 18 * 60 + 40 },
-        { label: '7:00 PM', startMin: 19 * 60, endMin: 19 * 60 + 25 }
-      ]
-    }
-  ];
+  const VIEV_SHOW_SCHEDULE = [];
 
   const siteTimeEngine = {
-    baseSeconds: 12 * 3600,
     lastSec: -1,
     lastSchedMin: -1,
     clockCanvas: null,
@@ -5040,13 +5007,13 @@
   };
 
   function getVievClockParts() {
-    // 10 real seconds = 1 VIEV minute (6x speed), persistent across reloads/deploys
-    const elapsedVievSec = Math.max(0, Math.floor(((Date.now() - VIEV_EPOCH_MS) / 1000) * 6));
-    const totalSec = (siteTimeEngine.baseSeconds + elapsedVievSec) % 86400;
-    const h24 = Math.floor(totalSec / 3600);
-    const m = Math.floor((totalSec % 3600) / 60);
-    const s = totalSec % 60;
-    return { elapsedVievSec, totalSec, totalMin: h24 * 60 + m, h24, m, s };
+    // Live Real-World Local Time
+    const now = new Date();
+    const h24 = now.getHours();
+    const m = now.getMinutes();
+    const s = now.getSeconds();
+    const totalSec = h24 * 3600 + m * 60 + s;
+    return { elapsedVievSec: totalSec, totalSec, totalMin: h24 * 60 + m, h24, m, s };
   }
 
   function getActiveScheduledShow() {
@@ -5100,7 +5067,20 @@
     ctx.fillStyle = '#38bdf8';
     ctx.fillText(getSiteTimeFormatted(false), 982, 54);
 
-    // Show 1: MANGAL RANG & Show 2: OS 4.0 AD
+    if (VIEV_SHOW_SCHEDULE.length === 0) {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.035)';
+      ctx.fillRect(60, 170, 904, 340);
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(60, 170, 904, 340);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = 'bold 42px Arial, sans-serif';
+      ctx.fillText('NO SHOWS SCHEDULED', 512, 320);
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = 'bold 24px Arial, sans-serif';
+      ctx.fillText('VIEV LUXE HALL 1 · CHECK BACK SOON', 512, 378);
+    }
     VIEV_SHOW_SCHEDULE.forEach((show, idx) => {
       const yTop = 118 + idx * 234;
       const isLive = active && active.show.id === show.id;
@@ -5527,21 +5507,7 @@
     bookedSeatIds: new Set(['C4', 'C5', 'D6', 'D7', 'E5', 'V6'])
   };
 
-  const TICKET_TIMINGS = [
-    { time: '6:30 AM', startMin: 6 * 60 + 30, hasShow: true, showName: 'MANGAL RANG', format: 'SCREENX 270° · DOLBY ATMOS' },
-    { time: '12:30 PM', startMin: 12 * 60 + 30, hasShow: true, showName: 'MANGAL RANG', format: 'SCREENX 270° · DOLBY ATMOS' },
-    { time: '1:00 PM', startMin: 13 * 60, hasShow: true, showName: 'MANGAL RANG', format: 'SCREENX 270° · DOLBY ATMOS' },
-    { time: '1:30 PM', startMin: 13 * 60 + 30, hasShow: true, showName: 'MANGAL RANG', format: 'SCREENX 270° · DOLBY ATMOS' },
-    { time: '2:00 PM', startMin: 14 * 60, hasShow: true, showName: 'MANGAL RANG', format: 'SCREENX 270° · DOLBY ATMOS' },
-    { time: '3:00 PM', startMin: 15 * 60, hasShow: true, showName: 'MAIN SINGER KHAANDANI', format: 'MUSIC VIDEO · DOLBY ATMOS' },
-    { time: '3:30 PM', startMin: 15 * 60 + 30, hasShow: true, showName: 'MAIN SINGER KHAANDANI', format: 'MUSIC VIDEO · DOLBY ATMOS' },
-    { time: '4:00 PM', startMin: 16 * 60, hasShow: true, showName: 'MAIN SINGER KHAANDANI', format: 'MUSIC VIDEO · DOLBY ATMOS' },
-    { time: '4:30 PM', startMin: 16 * 60 + 30, hasShow: true, showName: 'MAIN SINGER KHAANDANI', format: 'MUSIC VIDEO · DOLBY ATMOS' },
-    { time: '5:00 PM', startMin: 17 * 60, hasShow: true, showName: 'MAIN SINGER KHAANDANI', format: 'MUSIC VIDEO · DOLBY ATMOS' },
-    { time: '5:30 PM', startMin: 17 * 60 + 30, hasShow: true, showName: 'MAIN SINGER KHAANDANI', format: 'MUSIC VIDEO · DOLBY ATMOS' },
-    { time: '6:15 PM', startMin: 18 * 60 + 15, hasShow: true, showName: 'MAIN SINGER KHAANDANI', format: 'MUSIC VIDEO · DOLBY ATMOS' },
-    { time: '7:00 PM', startMin: 19 * 60, hasShow: true, showName: 'MAIN SINGER KHAANDANI', format: 'MUSIC VIDEO · DOLBY ATMOS' }
-  ];
+  const TICKET_TIMINGS = [];
 
   function getSeatTierInfo(seatId) {
     if (seatId.startsWith('V')) return { tier: 'VIP RECLINER', price: 850, color: '#f0c966' };
@@ -5740,12 +5706,20 @@
     ov.style.display = 'flex';
 
     const { totalMin } = getVievClockParts();
-    const slot = TICKET_TIMINGS.find(s => s.time === ticketBookingState.selectedTime) || TICKET_TIMINGS[0];
+    const slot = TICKET_TIMINGS.find(s => s.time === ticketBookingState.selectedTime) || TICKET_TIMINGS[0] || { time: '--', startMin: 0, hasShow: false, showName: '' };
     const isSlotExpired = totalMin >= slot.startMin;
     const totalAmount = ticketBookingState.selectedSeats.reduce((sum, sid) => sum + getSeatTierInfo(sid).price, 0);
 
     let bodyHtml = '';
-    if (ticketBookingState.step === 'timings') {
+    if (TICKET_TIMINGS.length === 0) {
+      bodyHtml = `
+        <div style="text-align:center;padding:56px 20px;background:rgba(255,255,255,0.03);border:1px dashed rgba(242,207,116,0.28);border-radius:18px;">
+          <div style="font-size:32px;margin-bottom:10px;">🎬</div>
+          <div style="font-size:18px;font-weight:800;color:#fff;">No Shows Scheduled Right Now</div>
+          <div style="font-size:12.5px;color:rgba(255,255,255,0.62);margin-top:6px;">All shows are currently cleared. Please check back later for upcoming showtimes.</div>
+        </div>
+      `;
+    } else if (ticketBookingState.step === 'timings') {
       const timingPills = TICKET_TIMINGS.map(s => {
         const active = s.time === ticketBookingState.selectedTime;
         const expired = totalMin >= s.startMin;
