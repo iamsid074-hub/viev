@@ -3895,7 +3895,7 @@
     const wingYBotBack = 11.2;
     const wingYTop = displayY + displayH / 2; // 18.3m
 
-    const makeSlopedWingGeo = (pad) => {
+    const makeSlopedWingGeo = (pad, sideMode) => {
       const s = new THREE.Shape();
       s.moveTo(-pad, wingYBotFlat - pad);
       s.lineTo(wingZSlopeStart - wingZStart, wingYBotFlat - pad);
@@ -3904,27 +3904,32 @@
       s.lineTo(-pad, wingYTop + pad);
       s.closePath();
       const geo = new THREE.ShapeGeometry(s);
-      // Normalize UVs across full sloped wing so video maps cleanly without distortion
+      // True ScreenX 270 peripheral UV mapping: left wing extends left 28%, right wing extends right 28%
       const posAttr = geo.attributes.position;
       const uvAttr = geo.attributes.uv;
       for (let i = 0; i < posAttr.count; i++) {
         const lx = posAttr.getX(i);
         const ly = posAttr.getY(i);
-        uvAttr.setXY(i, lx / wingTotalLen, (ly - wingYBotFlat) / displayH);
+        const t = Math.max(0, Math.min(1, lx / wingTotalLen));
+        let u = t;
+        if (sideMode === 'left') u = 0.28 * (1 - t);
+        else if (sideMode === 'right') u = 0.72 + 0.28 * t;
+        uvAttr.setXY(i, u, (ly - wingYBotFlat) / displayH);
       }
       uvAttr.needsUpdate = true;
       geo.rotateY(-Math.PI / 2); // Maps shape X (0..28.7) -> +Z
       return geo;
     };
 
-    const wingBezelGeo = makeSlopedWingGeo(0.04);
-    const wingScreenGeo = makeSlopedWingGeo(0.0);
+    const wingBezelGeo = makeSlopedWingGeo(0.04, 'full');
+    const leftWingScreenGeo = makeSlopedWingGeo(0.0, 'left');
+    const rightWingScreenGeo = makeSlopedWingGeo(0.0, 'right');
 
     const leftWingBezel = new THREE.Mesh(wingBezelGeo, microBezelMat);
     leftWingBezel.position.set(hallMinX + 0.21, 0, wingZStart);
     scene.add(leftWingBezel);
 
-    const leftScreenWing = new THREE.Mesh(wingScreenGeo, screenMat);
+    const leftScreenWing = new THREE.Mesh(leftWingScreenGeo, screenMat);
     leftScreenWing.position.set(hallMinX + 0.25, 0, wingZStart);
     scene.add(leftScreenWing);
 
@@ -3932,9 +3937,26 @@
     rightWingBezel.position.set(hallMaxX - 0.21, 0, wingZStart);
     scene.add(rightWingBezel);
 
-    const rightScreenWing = new THREE.Mesh(wingScreenGeo, screenMat);
+    const rightScreenWing = new THREE.Mesh(rightWingScreenGeo, screenMat);
     rightScreenWing.position.set(hallMaxX - 0.25, 0, wingZStart);
     scene.add(rightScreenWing);
+
+    // Subtle Volumetric Projector Beam Cone from Rear Booth (z=-77.2) to Main Screen (z=-104.85)
+    const beamLen = 27.6;
+    const beamGeo = new THREE.ConeGeometry(6.2, beamLen, 20, 1, true);
+    beamGeo.rotateX(Math.PI / 2);
+    const beamMat = new THREE.MeshBasicMaterial({
+      color: 0xe2ecff,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    const projectorBeamMesh = new THREE.Mesh(beamGeo, beamMat);
+    projectorBeamMesh.position.set(hallCenterX, 13.4, -77.2 - beamLen / 2);
+    scene.add(projectorBeamMesh);
+    cinemaScreenXState.projectorBeamMat = beamMat;
 
     // Synchronized Triple-Screen VideoTexture setup for ScreenX (Full-Screen Cover + Sharp LinearFilter)
     const sxVideo = document.createElement('video');
@@ -3986,8 +4008,40 @@
     cinemaScreenXState.rightWing = rightScreenWing;
     cinemaScreenXState.idleMat = screenMat;
     cinemaScreenXState.videoMainMat = new THREE.MeshBasicMaterial({ map: sxTex, color: 0xffffff });
-    // Side ScreenX wings subtly dimmed (~28%) so main front screen remains the 100% focal point
-    cinemaScreenXState.videoWingMat = new THREE.MeshBasicMaterial({ map: sxTex, color: 0x454954, side: THREE.DoubleSide });
+
+    // Soft Acoustic Wall Feather AlphaMap for Realistic ScreenX Side-Wall Projection
+    const featherCanv = document.createElement('canvas');
+    featherCanv.width = 128;
+    featherCanv.height = 32;
+    const fCtx = featherCanv.getContext('2d');
+    const fGrad = fCtx.createLinearGradient(0, 0, 128, 0);
+    fGrad.addColorStop(0, '#ffffff');
+    fGrad.addColorStop(0.55, '#9e9e9e');
+    fGrad.addColorStop(1, '#121212');
+    fCtx.fillStyle = fGrad;
+    fCtx.fillRect(0, 0, 128, 32);
+    const featherTex = new THREE.CanvasTexture(featherCanv);
+
+    // Side ScreenX wings subtly dimmed (~36%) + feathered into rear darkness + smooth fade-in
+    cinemaScreenXState.videoLeftWingMat = new THREE.MeshBasicMaterial({
+      map: sxTex, color: 0x626875, alphaMap: featherTex, transparent: true, opacity: 0, side: THREE.DoubleSide
+    });
+    cinemaScreenXState.videoRightWingMat = new THREE.MeshBasicMaterial({
+      map: sxTex, color: 0x626875, alphaMap: featherTex, transparent: true, opacity: 0, side: THREE.DoubleSide
+    });
+    cinemaScreenXState.videoWingMat = cinemaScreenXState.videoLeftWingMat;
+
+    // Pre-Show "Silence Your Phones · VIEV Dolby Atmos" Intro Canvas Material
+    const preCanv = document.createElement('canvas');
+    preCanv.width = 1024;
+    preCanv.height = 512;
+    const preCtx = preCanv.getContext('2d');
+    const preTex = new THREE.CanvasTexture(preCanv);
+    preTex.colorSpace = THREE.SRGBColorSpace;
+    cinemaScreenXState.preShowCtx = preCtx;
+    cinemaScreenXState.preShowTex = preTex;
+    cinemaScreenXState.preShowMat = new THREE.MeshBasicMaterial({ map: preTex });
+    cinemaScreenXState.preShowDoneSlots = new Set();
 
     // Warm spotlight illuminating the Premium Wood Wall & Double Doors from corridor
     const featureWallSpot = new THREE.PointLight(0xffedd1, 1.1, 16, 2.0);
@@ -5278,13 +5332,57 @@
     return bar;
   }
 
-  function sitInSeat(seat) {
-    if (!seat || !camera) return;
+  let seatSnackGroup = null;
+  let seatSnacksActive = false;
+  let seatFocusZoom = false;
+
+  function updateSeatSnacksMesh() {
+    if (!scene) return;
+    if (!seatedState.active || !seatedState.seat || !seatSnacksActive) {
+      if (seatSnackGroup) seatSnackGroup.visible = false;
+      return;
+    }
+    if (!seatSnackGroup) {
+      seatSnackGroup = new THREE.Group();
+      const tubMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.55 });
+      const goldBandMat = new THREE.MeshStandardMaterial({ color: 0xf2cf74, roughness: 0.35, metalness: 0.6 });
+      const cornMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.85 });
+      const cupMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.35 });
+      const strawMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+
+      const tub = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.08, 0.20, 14), tubMat);
+      tub.position.set(-0.18, 0.10, 0);
+      seatSnackGroup.add(tub);
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.104, 0.035, 14), goldBandMat);
+      band.position.set(-0.18, 0.16, 0);
+      seatSnackGroup.add(band);
+      for (let k = 0; k < 5; k++) {
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 6), cornMat);
+        puff.position.set(-0.18 + Math.cos(k * 1.25) * 0.045, 0.205 + (k % 2) * 0.015, Math.sin(k * 1.25) * 0.045);
+        seatSnackGroup.add(puff);
+      }
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.042, 0.18, 12), cupMat);
+      cup.position.set(0.02, 0.09, 0.06);
+      seatSnackGroup.add(cup);
+      const straw = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.12, 6), strawMat);
+      straw.position.set(0.02, 0.21, 0.06);
+      straw.rotation.z = -0.18;
+      seatSnackGroup.add(straw);
+      scene.add(seatSnackGroup);
+    }
+    const s = seatedState.seat;
+    seatSnackGroup.visible = true;
+    seatSnackGroup.position.set(s.x - (s.isVip ? 0.42 : 0.36), s.floorY + (s.isVip ? 0.56 : 0.52), s.z - 0.18);
+  }
+
+  function sitInSeat(s) {
+    if (!s || !camera) return;
     seatedState.active = true;
-    seatedState.seat = seat;
-    targetYaw = 0; // Smoothly face the Giant Cinema Display (-Z)
-    targetPitch = 0.06;
+    seatedState.seat = s;
+    targetYaw = 0; // Face directly toward the Giant Cinema Screen (-Z)
+    targetPitch = s.isVip ? 0.11 : 0.04; // VIP recliner slight lean-back angle
     lastSeatBarKey = '';
+    updateSeatSnacksMesh();
   }
 
   function standUpFromSeat() {
@@ -5292,6 +5390,8 @@
     const s = seatedState.seat;
     seatedState.active = false;
     seatedState.seat = null;
+    seatFocusZoom = false;
+    updateSeatSnacksMesh();
     // Step out cleanly into the aisle/legroom in front of the seat
     camera.position.x = s.x;
     camera.position.z = s.z - (s.isVip ? 1.05 : 0.72);
@@ -5320,18 +5420,55 @@
     lastSeatBarKey = '';
   }
 
+  function renderPreShowIntro(showName, secsLeft) {
+    const ctx = cinemaScreenXState.preShowCtx;
+    const tex = cinemaScreenXState.preShowTex;
+    if (!ctx || !tex) return;
+    ctx.fillStyle = '#040407';
+    ctx.fillRect(0, 0, 1024, 512);
+    ctx.strokeStyle = 'rgba(242, 207, 116, 0.35)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(36, 36, 952, 440);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#f2cf74';
+    ctx.font = 'bold 24px Arial, sans-serif';
+    ctx.fillText('VIEV CINEMAS  ·  DOLBY ATMOS  ·  SCREENX 270°', 512, 130);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 48px Georgia, serif';
+    ctx.fillText(showName || 'FEATURE PRESENTATION', 512, 235);
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    ctx.font = '24px Arial, sans-serif';
+    ctx.fillText('PLEASE SILENCE YOUR PHONES · SHOW STARTING IN', 512, 315);
+    ctx.fillStyle = '#4ade80';
+    ctx.font = 'bold 64px "Courier New", monospace';
+    ctx.fillText(String(Math.max(1, Math.ceil(secsLeft))), 512, 405);
+    tex.needsUpdate = true;
+  }
+
   function updateCinemaScreenX() {
     const sx = cinemaScreenXState;
     if (!sx.mainMesh || !sx.leftWing || !sx.rightWing) return;
 
-    // Auto-start & auto-stop Cinema playback strictly once per scheduled slot (no repeat)
+    // Smooth camera FOV zoom when Focus Screen is active
+    if (camera) {
+      const targetFov = (seatedState.active && seatFocusZoom) ? 46 : 65;
+      if (Math.abs(camera.fov - targetFov) > 0.08) {
+        camera.fov += (targetFov - camera.fov) * 0.12;
+        camera.updateProjectionMatrix();
+      }
+    }
+
+    // Auto-start & auto-stop Cinema playback strictly once per scheduled slot (with 4s Pre-Show Intro)
     const active = getActiveScheduledShow();
     const insideHall = camera && camera.position.z < -76.2;
     const slotKey = active ? `${active.show.id}_${active.slot.label}` : null;
     const alreadyPlayed = slotKey && sx.completedSlots && sx.completedSlots.has(slotKey);
+    let showingPreIntro = false;
+
     if (active && insideHall && sx.video && !alreadyPlayed) {
       if (sx.activeSlotKey !== slotKey) {
         sx.activeSlotKey = slotKey;
+        sx.preShowStartMs = performance.now();
         if (sx.activeShowId !== active.show.id) {
           sx.activeShowId = active.show.id;
           sx.video.src = active.show.videoSrc;
@@ -5340,10 +5477,18 @@
           sx.video.currentTime = 0;
         }
       }
-      if (!sx.isPlaying && !sx.video.ended) {
-        sx.isPlaying = true;
-        sx.video.play().catch(() => { });
-        lastSeatBarKey = '';
+      const preDone = sx.preShowDoneSlots && sx.preShowDoneSlots.has(slotKey);
+      const preElapsed = (performance.now() - (sx.preShowStartMs || 0)) / 1000;
+      if (!preDone && preElapsed < 4.0) {
+        showingPreIntro = true;
+        renderPreShowIntro(active.show.name, 4.0 - preElapsed);
+      } else {
+        if (sx.preShowDoneSlots) sx.preShowDoneSlots.add(slotKey);
+        if (!sx.isPlaying && !sx.video.ended) {
+          sx.isPlaying = true;
+          sx.video.play().catch(() => { });
+          lastSeatBarKey = '';
+        }
       }
     } else if (sx.isPlaying && sx.video) {
       sx.video.pause();
@@ -5351,18 +5496,30 @@
       lastSeatBarKey = '';
     }
 
-    const wantMainVideo = sx.isPlaying && sx.videoMainMat;
-    const wantWingVideo = sx.isPlaying && sx.screenXEnabled && sx.videoWingMat;
-    if (sx.mainMesh.material !== (wantMainVideo ? sx.videoMainMat : sx.idleMat)) {
-      sx.mainMesh.material = wantMainVideo ? sx.videoMainMat : sx.idleMat;
-    }
-    if (sx.leftWing.material !== (wantWingVideo ? sx.videoWingMat : sx.idleMat)) {
-      sx.leftWing.material = wantWingVideo ? sx.videoWingMat : sx.idleMat;
-      sx.rightWing.material = wantWingVideo ? sx.videoWingMat : sx.idleMat;
+    const wantMainMat = showingPreIntro ? sx.preShowMat : (sx.isPlaying && sx.videoMainMat ? sx.videoMainMat : sx.idleMat);
+    if (sx.mainMesh.material !== wantMainMat) {
+      sx.mainMesh.material = wantMainMat;
     }
 
-    // Smooth True Pitch-Black Theatre Darkness when movie plays + live screen color reflections on ceiling & floor
-    const dimTarget = sx.isPlaying ? 1 : 0;
+    const wantWingVideo = sx.isPlaying && sx.screenXEnabled && sx.videoLeftWingMat && sx.videoRightWingMat;
+    if (sx.leftWing.material !== (wantWingVideo ? sx.videoLeftWingMat : sx.idleMat)) {
+      sx.leftWing.material = wantWingVideo ? sx.videoLeftWingMat : sx.idleMat;
+      sx.rightWing.material = wantWingVideo ? sx.videoRightWingMat : sx.idleMat;
+    }
+
+    // Smooth 1.5s ScreenX Side-Wall Fade-In + Subtle Volumetric Projector Beam
+    const wingTargetOp = wantWingVideo ? 1.0 : 0.0;
+    if (sx.videoLeftWingMat && sx.videoRightWingMat) {
+      sx.videoLeftWingMat.opacity += (wingTargetOp - sx.videoLeftWingMat.opacity) * 0.035;
+      sx.videoRightWingMat.opacity = sx.videoLeftWingMat.opacity;
+    }
+    if (sx.projectorBeamMat) {
+      const beamTarget = (sx.isPlaying || showingPreIntro) ? (0.036 + Math.sin(performance.now() * 0.003) * 0.004) : 0;
+      sx.projectorBeamMat.opacity += (beamTarget - sx.projectorBeamMat.opacity) * 0.06;
+    }
+
+    // Smooth True Pitch-Black Theatre Darkness when movie or pre-show plays
+    const dimTarget = (sx.isPlaying || showingPreIntro) ? 1 : 0;
     const diff = dimTarget - sx.dimCur;
     if (Math.abs(diff) > 0.002) {
       sx.dimCur += diff * 0.06;
@@ -5390,16 +5547,39 @@
       const sx = cinemaScreenXState;
       const active = getActiveScheduledShow();
       const showLabel = active ? active.show.name : (sx.isPlaying ? 'PLAYING' : 'STANDBY');
-      const key = `seated:${seatedState.seat.label}:${showLabel}`;
+      const key = `seated:${seatedState.seat.label}:${showLabel}:${seatFocusZoom}:${seatSnacksActive}`;
       if (lastSeatBarKey === key) return;
       lastSeatBarKey = key;
       bar.innerHTML = '';
       bar.style.display = 'flex';
 
       const lbl = document.createElement('span');
-      lbl.textContent = `Seated · ${seatedState.seat.label} · ${showLabel}`;
-      lbl.style.cssText = 'color:#f3d27a;font-size:10px;font-weight:600;letter-spacing:0.04em;margin-right:4px;';
+      lbl.textContent = `${seatedState.seat.label} · ${showLabel}`;
+      lbl.style.cssText = 'color:#f3d27a;font-size:10px;font-weight:600;letter-spacing:0.04em;margin-right:3px;';
       bar.appendChild(lbl);
+
+      const zoomBtn = document.createElement('button');
+      zoomBtn.type = 'button';
+      zoomBtn.textContent = seatFocusZoom ? '🔭 Normal' : '🔭 Focus';
+      zoomBtn.style.cssText = `padding:3px 7px;border-radius:999px;border:1px solid ${seatFocusZoom ? '#f0c966' : 'rgba(255,255,255,0.22)'};background:${seatFocusZoom ? 'rgba(240,201,102,0.25)' : 'rgba(255,255,255,0.1)'};color:#fff;font-size:10px;font-weight:600;cursor:pointer;`;
+      zoomBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        seatFocusZoom = !seatFocusZoom;
+        lastSeatBarKey = '';
+      });
+      bar.appendChild(zoomBtn);
+
+      const snackBtn = document.createElement('button');
+      snackBtn.type = 'button';
+      snackBtn.textContent = seatSnacksActive ? '🍿 Hide' : '🍿 Snacks';
+      snackBtn.style.cssText = `padding:3px 7px;border-radius:999px;border:1px solid ${seatSnacksActive ? '#f0c966' : 'rgba(255,255,255,0.22)'};background:${seatSnacksActive ? 'rgba(240,201,102,0.25)' : 'rgba(255,255,255,0.1)'};color:#fff;font-size:10px;font-weight:600;cursor:pointer;`;
+      snackBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        seatSnacksActive = !seatSnacksActive;
+        updateSeatSnacksMesh();
+        lastSeatBarKey = '';
+      });
+      bar.appendChild(snackBtn);
 
       const standBtn = document.createElement('button');
       standBtn.type = 'button';
