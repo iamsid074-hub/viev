@@ -144,6 +144,9 @@
     isPlaying: false,
     bumperActive: false,
     bumperStartMs: 0,
+    adIndex: -1,
+    adsDone: false,
+    featureSrc: 'song/cinema_feature.mp4',
     inIntermission: false,
     intermissionDone: false,
     intermissionStartMs: 0,
@@ -3951,6 +3954,12 @@
     rightScreenWing.position.set(hallMaxX - 0.25, 0, wingZStart);
     scene.add(rightScreenWing);
 
+    const CINEMA_PRE_SHOW_ADS = [
+      'shows/109411-684053763_medium.mp4',
+      'shows/204652-925146264_medium.mp4'
+    ];
+    cinemaScreenXState.adsList = CINEMA_PRE_SHOW_ADS;
+
     // Synchronized Triple-Screen VideoTexture setup for ScreenX (Full-Screen Cover + Sharp LinearFilter)
     const sxVideo = document.createElement('video');
     sxVideo.src = 'song/cinema_feature.mp4';
@@ -3961,13 +3970,34 @@
     sxVideo.muted = false;
     cinemaScreenXState.completedSlots = new Set();
     sxVideo.addEventListener('ended', () => {
-      if (cinemaScreenXState.activeSlotKey) {
-        cinemaScreenXState.completedSlots.add(cinemaScreenXState.activeSlotKey);
+      const sx = cinemaScreenXState;
+      if (sx.adIndex >= 0) {
+        sx.adIndex += 1;
+        if (sx.adIndex < CINEMA_PRE_SHOW_ADS.length) {
+          sxVideo.src = CINEMA_PRE_SHOW_ADS[sx.adIndex];
+          sxVideo.load();
+          sxVideo.play().catch(() => { });
+          return;
+        }
+        // Ads finished -> restore feature src & launch 3.5s VIEV Atmos Bumper
+        sx.adIndex = -1;
+        sx.adsDone = true;
+        sx.isPlaying = false;
+        sxVideo.src = sx.featureSrc || 'song/cinema_feature.mp4';
+        sxVideo.load();
+        sx.bumperActive = true;
+        sx.bumperStartMs = performance.now();
+        lastSeatBarKey = '';
+        return;
       }
-      cinemaScreenXState.isPlaying = false;
-      cinemaScreenXState.bumperActive = false;
-      cinemaScreenXState.inIntermission = false;
-      cinemaScreenXState.intermissionDone = false;
+      if (sx.activeSlotKey) {
+        sx.completedSlots.add(sx.activeSlotKey);
+      }
+      sx.isPlaying = false;
+      sx.bumperActive = false;
+      sx.adsDone = false;
+      sx.inIntermission = false;
+      sx.intermissionDone = false;
       lastSeatBarKey = '';
     });
     const sxTex = new THREE.VideoTexture(sxVideo);
@@ -5375,140 +5405,9 @@
     dryGain: null,
     comp: null,
     panner: null,
-    demoNodes: [],
     modeIdx: 0,
     modes: ['Atmos', 'Bass', 'Dialogue', 'Pure']
   };
-
-  function stopCinemaDolbyDemoSound() {
-    const ae = cinemaAudioEngine;
-    if (!ae.demoNodes || ae.demoNodes.length === 0) return;
-    ae.demoNodes.forEach((n) => {
-      try { if (n.stop) n.stop(); } catch (_) { }
-      try { if (n.disconnect) n.disconnect(); } catch (_) { }
-    });
-    ae.demoNodes = [];
-  }
-
-  function playCinemaDolbyAtmosDemoSound() {
-    ensureCinemaAudioGraph();
-    const ae = cinemaAudioEngine;
-    if (!ae.ctx || !ae.comp) return;
-    if (ae.ctx.state === 'suspended') ae.ctx.resume().catch(() => { });
-    stopCinemaDolbyDemoSound();
-
-    const ctx = ae.ctx;
-    const t0 = ctx.currentTime + 0.03;
-    const master = ctx.createGain();
-    master.gain.setValueAtTime(0.48, t0);
-    master.connect(ae.comp);
-    if (ae.convolver) {
-      const revSend = ctx.createGain();
-      revSend.gain.setValueAtTime(0.28, t0);
-      master.connect(revSend);
-      revSend.connect(ae.convolver);
-      ae.demoNodes.push(revSend);
-    }
-    ae.demoNodes.push(master);
-
-    // Act 1 (0.0s - 3.5s): Warm Luxury Pad Chord
-    [110, 164.81, 220].forEach((freq) => {
-      const osc = ctx.createOscillator();
-      const lpf = ctx.createBiquadFilter();
-      const g = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(freq, t0);
-      lpf.type = 'lowpass';
-      lpf.frequency.setValueAtTime(420, t0);
-      g.gain.setValueAtTime(0.0001, t0);
-      g.gain.linearRampToValueAtTime(0.11, t0 + 0.8);
-      g.gain.setValueAtTime(0.11, t0 + 2.6);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 3.6);
-      osc.connect(lpf);
-      lpf.connect(g);
-      g.connect(master);
-      osc.start(t0);
-      osc.stop(t0 + 3.65);
-      ae.demoNodes.push(osc, lpf, g);
-    });
-
-    // Act 2 (3.5s - 8.0s): 3D HRTF Spatial Sweep (Left -> Center -> Right)
-    const sweepPan = ctx.createPanner();
-    sweepPan.panningModel = 'HRTF';
-    sweepPan.distanceModel = 'inverse';
-    sweepPan.refDistance = 12;
-    sweepPan.positionX.setValueAtTime(-28, t0 + 3.5);
-    sweepPan.positionY.setValueAtTime(13, t0 + 3.5);
-    sweepPan.positionZ.setValueAtTime(-88, t0 + 3.5);
-    sweepPan.positionX.linearRampToValueAtTime(-8.8, t0 + 5.75);
-    sweepPan.positionZ.linearRampToValueAtTime(-105, t0 + 5.75);
-    sweepPan.positionX.linearRampToValueAtTime(10, t0 + 8.0);
-    sweepPan.positionZ.linearRampToValueAtTime(-88, t0 + 8.0);
-    sweepPan.connect(master);
-    ae.demoNodes.push(sweepPan);
-
-    const sweepOsc = ctx.createOscillator();
-    const sweepFilter = ctx.createBiquadFilter();
-    const sweepGain = ctx.createGain();
-    sweepOsc.type = 'sawtooth';
-    sweepOsc.frequency.setValueAtTime(95, t0 + 3.5);
-    sweepOsc.frequency.exponentialRampToValueAtTime(190, t0 + 5.8);
-    sweepOsc.frequency.exponentialRampToValueAtTime(110, t0 + 8.0);
-    sweepFilter.type = 'bandpass';
-    sweepFilter.Q.setValueAtTime(2.5, t0 + 3.5);
-    sweepFilter.frequency.setValueAtTime(260, t0 + 3.5);
-    sweepFilter.frequency.exponentialRampToValueAtTime(1200, t0 + 5.8);
-    sweepFilter.frequency.exponentialRampToValueAtTime(320, t0 + 8.0);
-    sweepGain.gain.setValueAtTime(0.0001, t0 + 3.5);
-    sweepGain.gain.linearRampToValueAtTime(0.24, t0 + 4.3);
-    sweepGain.gain.setValueAtTime(0.24, t0 + 7.1);
-    sweepGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 8.05);
-    sweepOsc.connect(sweepFilter);
-    sweepFilter.connect(sweepGain);
-    sweepGain.connect(sweepPan);
-    sweepOsc.start(t0 + 3.5);
-    sweepOsc.stop(t0 + 8.1);
-    ae.demoNodes.push(sweepOsc, sweepFilter, sweepGain);
-
-    // Act 3 (8.0s - 11.8s): Dolby Atmos Sub-Bass Drop + Overhead Spatial Chime
-    const subOsc = ctx.createOscillator();
-    const subGain = ctx.createGain();
-    subOsc.type = 'sine';
-    subOsc.frequency.setValueAtTime(64, t0 + 8.0);
-    subOsc.frequency.exponentialRampToValueAtTime(31, t0 + 11.4);
-    subGain.gain.setValueAtTime(0.0001, t0 + 8.0);
-    subGain.gain.linearRampToValueAtTime(0.46, t0 + 8.45);
-    subGain.gain.setValueAtTime(0.42, t0 + 10.4);
-    subGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 11.8);
-    subOsc.connect(subGain);
-    subGain.connect(master);
-    subOsc.start(t0 + 8.0);
-    subOsc.stop(t0 + 11.85);
-    ae.demoNodes.push(subOsc, subGain);
-
-    const overPan = ctx.createPanner();
-    overPan.panningModel = 'HRTF';
-    overPan.positionX.setValueAtTime(-8.8, t0 + 8.2);
-    overPan.positionY.setValueAtTime(22.0, t0 + 8.2);
-    overPan.positionZ.setValueAtTime(-92.0, t0 + 8.2);
-    overPan.connect(master);
-    ae.demoNodes.push(overPan);
-
-    [440, 659.25, 880].forEach((freq, idx) => {
-      const cOsc = ctx.createOscillator();
-      const cGain = ctx.createGain();
-      cOsc.type = 'sine';
-      cOsc.frequency.setValueAtTime(freq, t0 + 8.2 + idx * 0.14);
-      cGain.gain.setValueAtTime(0.0001, t0 + 8.2 + idx * 0.14);
-      cGain.gain.linearRampToValueAtTime(0.10, t0 + 8.5 + idx * 0.14);
-      cGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 11.7);
-      cOsc.connect(cGain);
-      cGain.connect(overPan);
-      cOsc.start(t0 + 8.2 + idx * 0.14);
-      cOsc.stop(t0 + 11.75);
-      ae.demoNodes.push(cOsc, cGain);
-    });
-  }
 
   function buildHallImpulseResponse(ctx, durationSec = 0.38) {
     const rate = ctx.sampleRate;
@@ -5715,7 +5614,6 @@
     ensureCinemaAudioGraph();
     if (sx.bumperActive) {
       sx.bumperActive = false;
-      stopCinemaDolbyDemoSound();
       lastSeatBarKey = '';
       return;
     }
@@ -5729,10 +5627,19 @@
     if (sx.isPlaying) {
       sx.video.pause();
       sx.isPlaying = false;
-    } else if (sx.video.currentTime < 1.0 && !sx.video.ended) {
+    } else if (!sx.adsDone && sx.adIndex === -1 && sx.video.currentTime < 1.0 && !sx.video.ended && sx.adsList && sx.adsList.length > 0) {
+      sx.featureSrc = sx.featureSrc || sx.video.getAttribute('src') || 'song/cinema_feature.mp4';
+      sx.adIndex = 0;
+      sx.video.src = sx.adsList[0];
+      sx.video.load();
+      sx.video.play().then(() => {
+        sx.isPlaying = true;
+        lastSeatBarKey = '';
+      }).catch(() => { });
+      sx.isPlaying = true;
+    } else if (sx.adsDone && sx.video.currentTime < 1.0 && !sx.video.ended) {
       sx.bumperActive = true;
       sx.bumperStartMs = performance.now();
-      playCinemaDolbyAtmosDemoSound();
     } else {
       sx.video.play().then(() => {
         sx.isPlaying = true;
@@ -5747,84 +5654,35 @@
     const ctx = cinemaScreenXState.preShowCtx;
     const tex = cinemaScreenXState.preShowTex;
     if (!ctx || !tex) return;
+    const t = Math.min(1, elapsedSec / 3.5);
+    const alpha = t < 0.2 ? t / 0.2 : (t > 0.85 ? (1 - t) / 0.15 : 1);
     ctx.fillStyle = '#030306';
     ctx.fillRect(0, 0, 1024, 512);
+
     ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+    const grad = ctx.createRadialGradient(512, 256, 20, 512, 256, 360);
+    grad.addColorStop(0, 'rgba(240, 201, 102, 0.18)');
+    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 1024, 512);
+
+    ctx.strokeStyle = 'rgba(240, 201, 102, 0.45)';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(48, 48, 928, 416);
+
     ctx.textAlign = 'center';
+    ctx.fillStyle = '#f3d27a';
+    ctx.font = 'bold 54px Georgia, serif';
+    ctx.fillText('VIEV CINEMAS', 512, 210);
 
-    if (elapsedSec < 3.5) {
-      // Act 1: VIEV Mall Brand & Theatre Etiquette Ad
-      const p = elapsedSec / 3.5;
-      const a = p < 0.18 ? p / 0.18 : (p > 0.85 ? (1 - p) / 0.15 : 1);
-      ctx.globalAlpha = Math.max(0, Math.min(1, a));
-      const grad = ctx.createRadialGradient(512, 256, 30, 512, 256, 420);
-      grad.addColorStop(0, 'rgba(240, 201, 102, 0.22)');
-      grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, 1024, 512);
-      ctx.strokeStyle = 'rgba(240, 201, 102, 0.45)';
-      ctx.lineWidth = 2.5;
-      ctx.strokeRect(48, 48, 928, 416);
+    ctx.fillStyle = '#bfe6ff';
+    ctx.font = 'bold 24px Arial, sans-serif';
+    ctx.fillText('SCREENX 270°  ·  DOLBY ATMOS', 512, 270);
 
-      ctx.fillStyle = '#f3d27a';
-      ctx.font = 'bold 48px Georgia, serif';
-      ctx.fillText('VIEV LUXE  ·  EXXCLUSIVE', 512, 198);
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 23px Arial, sans-serif';
-      ctx.fillText('SHOP  ·  LOUNGE  ·  270° CINEMA EXPERIENCE', 512, 258);
-      ctx.fillStyle = 'rgba(255,255,255,0.68)';
-      ctx.font = '19px Arial, sans-serif';
-      ctx.fillText('PLEASE SILENCE YOUR PHONES  ·  LIGHTS DIMMING', 512, 336);
-    } else if (elapsedSec < 8.0) {
-      // Act 2: ScreenX 270° Panoramic Expansion Ad (All 3 Screens Light Up)
-      const p = (elapsedSec - 3.5) / 4.5;
-      const a = p < 0.12 ? p / 0.12 : (p > 0.88 ? (1 - p) / 0.12 : 1);
-      ctx.globalAlpha = Math.max(0, Math.min(1, a));
-
-      const sweepX = -180 + p * 1384;
-      const beam = ctx.createLinearGradient(sweepX - 180, 0, sweepX + 180, 0);
-      beam.addColorStop(0, 'rgba(56, 189, 248, 0)');
-      beam.addColorStop(0.5, 'rgba(56, 189, 248, 0.34)');
-      beam.addColorStop(1, 'rgba(56, 189, 248, 0)');
-      ctx.fillStyle = beam;
-      ctx.fillRect(0, 0, 1024, 512);
-
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(0, 118); ctx.lineTo(1024, 118);
-      ctx.moveTo(0, 394); ctx.lineTo(1024, 394);
-      ctx.stroke();
-
-      ctx.fillStyle = '#7dd3fc';
-      ctx.font = 'bold 54px Arial, sans-serif';
-      ctx.fillText('SCREENX  270°', 512, 236);
-      ctx.fillStyle = '#f3d27a';
-      ctx.font = 'bold 22px Arial, sans-serif';
-      ctx.fillText('BEYOND THE FRAME  ·  TRIPLE-WALL IMMERSION', 512, 298);
-    } else {
-      // Act 3: Dolby Atmos Deep-Bass & 3D Surround Demo
-      const p = (elapsedSec - 8.0) / 4.0;
-      const a = p < 0.15 ? p / 0.15 : (p > 0.86 ? (1 - p) / 0.14 : 1);
-      ctx.globalAlpha = Math.max(0, Math.min(1, a));
-
-      for (let r = 0; r < 3; r++) {
-        const radius = ((p * 2.2 + r * 0.33) % 1) * 340 + 40;
-        ctx.strokeStyle = `rgba(96, 165, 250, ${Math.max(0, 0.55 - radius / 700)})`;
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(512, 256, radius, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 56px Georgia, serif';
-      ctx.fillText('DOLBY ATMOS', 512, 232);
-      ctx.fillStyle = '#93c5fd';
-      ctx.font = 'bold 23px Arial, sans-serif';
-      ctx.fillText('SOUND ALL AROUND YOU  ·  FEATURE STARTING', 512, 296);
-    }
-
+    ctx.fillStyle = 'rgba(255,255,255,0.68)';
+    ctx.font = '18px Arial, sans-serif';
+    ctx.fillText('LIGHTS DIMMING  ·  ENJOY THE SHOW', 512, 340);
     ctx.restore();
     tex.needsUpdate = true;
   }
@@ -5903,6 +5761,9 @@
       if (sx.activeSlotKey !== slotKey) {
         sx.activeSlotKey = slotKey;
         sx.preShowStartMs = performance.now();
+        sx.adsDone = false;
+        sx.adIndex = -1;
+        sx.featureSrc = active.show.videoSrc;
         if (sx.activeShowId !== active.show.id) {
           sx.activeShowId = active.show.id;
           sx.video.src = active.show.videoSrc;
@@ -5918,7 +5779,12 @@
         renderPreShowIntro(active.show.name, 4.0 - preElapsed);
       } else {
         if (sx.preShowDoneSlots) sx.preShowDoneSlots.add(slotKey);
-        if (!sx.isPlaying && !sx.video.ended) {
+        if (!sx.isPlaying && !sx.bumperActive && !sx.inIntermission && !sx.video.ended) {
+          if (!sx.adsDone && sx.adIndex === -1 && sx.adsList && sx.adsList.length > 0) {
+            sx.adIndex = 0;
+            sx.video.src = sx.adsList[0];
+            sx.video.load();
+          }
           sx.isPlaying = true;
           sx.video.play().catch(() => { });
           lastSeatBarKey = '';
@@ -5930,26 +5796,18 @@
       lastSeatBarKey = '';
     }
 
-    // Handle 12s 3-Act VIEV · ScreenX 270° · Dolby Atmos Pre-Show Ad Sequence
+    // Handle 3.5s VIEV · ScreenX · Atmos Bumper before starting feature
     let showingBumper = false;
-    let bumperElapsed = 0;
     if (sx.bumperActive && sx.video) {
-      if (!insideHall) {
-        sx.bumperActive = false;
-        stopCinemaDolbyDemoSound();
-        lastSeatBarKey = '';
+      const bElapsed = (performance.now() - (sx.bumperStartMs || 0)) / 1000;
+      if (bElapsed < 3.5) {
+        showingBumper = true;
+        renderTheatreBumper(bElapsed);
       } else {
-        bumperElapsed = (performance.now() - (sx.bumperStartMs || 0)) / 1000;
-        if (bumperElapsed < 12.0) {
-          showingBumper = true;
-          renderTheatreBumper(bumperElapsed);
-        } else {
-          sx.bumperActive = false;
-          stopCinemaDolbyDemoSound();
-          sx.isPlaying = true;
-          sx.video.play().catch(() => { });
-          lastSeatBarKey = '';
-        }
+        sx.bumperActive = false;
+        sx.isPlaying = true;
+        sx.video.play().catch(() => { });
+        lastSeatBarKey = '';
       }
     }
 
@@ -5980,12 +5838,9 @@
     }
 
     const wantWingVideo = sx.isPlaying && sx.screenXEnabled && sx.videoLeftWingMat && sx.videoRightWingMat;
-    const wantWingBumper = showingBumper && sx.screenXEnabled && bumperElapsed >= 3.5 && sx.preShowMat;
-    const wantLeftMat = wantWingBumper ? sx.preShowMat : (wantWingVideo ? sx.videoLeftWingMat : sx.idleMat);
-    const wantRightMat = wantWingBumper ? sx.preShowMat : (wantWingVideo ? sx.videoRightWingMat : sx.idleMat);
-    if (sx.leftWing.material !== wantLeftMat || sx.rightWing.material !== wantRightMat) {
-      sx.leftWing.material = wantLeftMat;
-      sx.rightWing.material = wantRightMat;
+    if (sx.leftWing.material !== (wantWingVideo ? sx.videoLeftWingMat : sx.idleMat)) {
+      sx.leftWing.material = wantWingVideo ? sx.videoLeftWingMat : sx.idleMat;
+      sx.rightWing.material = wantWingVideo ? sx.videoRightWingMat : sx.idleMat;
     }
 
     // Smooth 1.5s ScreenX Side-Wall Fade-In
@@ -5995,13 +5850,13 @@
       sx.videoRightWingMat.opacity = sx.videoLeftWingMat.opacity;
     }
 
-    // Staged Theatre Dimming + Pre-Show Ad Dimming + Intermission (35%) + End-Credits (20%)
-    const nearEndCredits = sx.isPlaying && sx.video && sx.video.duration >= 60 && sx.video.currentTime >= sx.video.duration - 12;
+    // Staged Theatre Dimming + Ads (45% lights) + Intermission (35% lights) + End-Credits (20% lights)
+    const nearEndCredits = sx.adIndex === -1 && sx.isPlaying && sx.video && sx.video.duration >= 60 && sx.video.currentTime >= sx.video.duration - 12;
     let dimTarget = 0;
-    if (sx.inIntermission) dimTarget = 0.65;
+    if (sx.adIndex >= 0 && sx.isPlaying) dimTarget = 0.55;
+    else if (sx.inIntermission) dimTarget = 0.65;
     else if (nearEndCredits) dimTarget = 0.80;
-    else if (showingBumper) dimTarget = bumperElapsed < 3.5 ? 0.55 : (bumperElapsed < 8.0 ? 0.85 : 1);
-    else if (sx.isPlaying || showingPreIntro) dimTarget = 1;
+    else if (sx.isPlaying || showingPreIntro || showingBumper) dimTarget = 1;
 
     const diff = dimTarget - sx.dimCur;
     if (Math.abs(diff) > 0.0005) {
