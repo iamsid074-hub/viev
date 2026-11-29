@@ -1857,7 +1857,7 @@
     });
 
     // Luxury Planters placed rhythmically along the Right Gallery Wall
-    const rightPlanterZList = [4, -16, -36, -56, -72];
+    const rightPlanterZList = [4, -16, -36, -56];
     rightPlanterZList.forEach(pz => {
       const p = createLuxuryPlanter(halfW - 0.7, pz);
       scene.add(p);
@@ -2101,6 +2101,63 @@
     );
     gateSignMesh.position.set(doorCenterX, doorOpenH + 0.54, zEndWall + woodWallDepth / 2 + 0.04);
     scene.add(gateSignMesh);
+
+    // Architectural "GATE 2" on Right Gallery Wall (z = -72.0m, replacing removed planter)
+    {
+      const g2Z = -72.0;
+      const g2W = 2.6;
+      const g2H = 3.55;
+      const g2LeafTex = createPremiumDoorLeafTexture();
+      const g2LeafMat = new THREE.MeshStandardMaterial({ map: g2LeafTex, roughness: 0.44, metalness: 0.14 });
+      const g2Backing = new THREE.Mesh(new THREE.BoxGeometry(0.14, g2H + 0.14, g2W + 0.24), woodWallMat);
+      g2Backing.position.set(halfW - 0.05, (g2H + 0.14) / 2, g2Z);
+      scene.add(g2Backing);
+
+      // Brushed brass perimeter frame
+      const g2TopTrim = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.10, g2W + 0.24), doorBrassTrimMat);
+      g2TopTrim.position.set(halfW - 0.07, g2H + 0.05, g2Z);
+      scene.add(g2TopTrim);
+      [-g2W / 2 - 0.06, g2W / 2 + 0.06].forEach((dz) => {
+        const jamb = new THREE.Mesh(new THREE.BoxGeometry(0.18, g2H, 0.12), doorBrassTrimMat);
+        jamb.position.set(halfW - 0.07, g2H / 2, g2Z + dz);
+        scene.add(jamb);
+      });
+
+      // Double luxury inlaid doors + vertical brass handles
+      [-g2W / 4, g2W / 4].forEach((dz, idx) => {
+        const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.06, g2H - 0.04, g2W / 2 - 0.03), g2LeafMat);
+        leaf.position.set(halfW - 0.12, (g2H - 0.04) / 2, g2Z + dz);
+        scene.add(leaf);
+        const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.95, 14), doorBrassTrimMat);
+        handle.position.set(halfW - 0.17, 1.35, g2Z + (idx === 0 ? -0.14 : 0.14));
+        scene.add(handle);
+      });
+
+      // Illuminated "GATE 2" Plaque above doors
+      const g2Canv = document.createElement('canvas');
+      g2Canv.width = 512;
+      g2Canv.height = 128;
+      const g2Ctx = g2Canv.getContext('2d');
+      g2Ctx.fillStyle = '#140c08';
+      g2Ctx.fillRect(0, 0, 512, 128);
+      g2Ctx.strokeStyle = '#d4af37';
+      g2Ctx.lineWidth = 4;
+      g2Ctx.strokeRect(8, 8, 496, 112);
+      g2Ctx.fillStyle = '#f2cf74';
+      g2Ctx.font = '600 48px "Cinzel", Georgia, serif';
+      g2Ctx.textAlign = 'center';
+      g2Ctx.textBaseline = 'middle';
+      g2Ctx.fillText('GATE 2', 256, 66);
+      const g2SignTex = new THREE.CanvasTexture(g2Canv);
+      g2SignTex.colorSpace = THREE.SRGBColorSpace;
+      const g2SignMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.2, 0.55),
+        new THREE.MeshStandardMaterial({ map: g2SignTex, emissiveMap: g2SignTex, emissive: new THREE.Color(0xffe08a), emissiveIntensity: 0.35, roughness: 0.35 })
+      );
+      g2SignMesh.rotation.y = -Math.PI / 2;
+      g2SignMesh.position.set(halfW - 0.14, g2H + 0.50, g2Z);
+      scene.add(g2SignMesh);
+    }
 
     // Live Digital Clock above "W E" on Right Wall (Site Time Engine: 10s real = 1m VIEV)
     const clockBezel = new THREE.Mesh(
