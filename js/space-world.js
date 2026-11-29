@@ -3862,7 +3862,7 @@
     scene.add(wallSlopeCap);
 
     // Giant True-Black Cinema Display + Full-Length Sloped 270-Degree ScreenX Panoramic Side Wings
-    const displayW = 23.3;
+    const displayW = 23.2;
     const displayH = 10.6;
     const displayY = 13.0; // Spans y = 7.7m to 18.3m under the 19.5m ceiling
     const microBezelMat = new THREE.MeshStandardMaterial({
@@ -3931,19 +3931,19 @@
     const rightWingScreenGeo = makeSlopedWingGeo(0.0, 'right');
 
     const leftWingBezel = new THREE.Mesh(wingBezelGeo, microBezelMat);
-    leftWingBezel.position.set(hallMinX + 0.12, 0, wingZStart);
+    leftWingBezel.position.set(hallMinX + 0.21, 0, wingZStart);
     scene.add(leftWingBezel);
 
     const leftScreenWing = new THREE.Mesh(leftWingScreenGeo, screenMat);
-    leftScreenWing.position.set(hallMinX + 0.16, 0, wingZStart);
+    leftScreenWing.position.set(hallMinX + 0.25, 0, wingZStart);
     scene.add(leftScreenWing);
 
     const rightWingBezel = new THREE.Mesh(wingBezelGeo, microBezelMat);
-    rightWingBezel.position.set(hallMaxX - 0.12, 0, wingZStart);
+    rightWingBezel.position.set(hallMaxX - 0.21, 0, wingZStart);
     scene.add(rightWingBezel);
 
     const rightScreenWing = new THREE.Mesh(rightWingScreenGeo, screenMat);
-    rightScreenWing.position.set(hallMaxX - 0.16, 0, wingZStart);
+    rightScreenWing.position.set(hallMaxX - 0.25, 0, wingZStart);
     scene.add(rightScreenWing);
 
     // Synchronized Triple-Screen VideoTexture setup for ScreenX (Full-Screen Cover + Sharp LinearFilter)
