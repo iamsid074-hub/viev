@@ -2618,25 +2618,58 @@
     logoBackGlow.position.set(trBackX + 0.55, 3.25, lrCenterZ);
     scene.add(logoBackGlow);
 
-    // 1 Tall Bezelless Vertical LED Display on EACH Side Wall with "DRISHYAM: THE CONCLUSION" Poster
+    // Right Wall Vertical LED Poster ("DRISHYAM: THE CONCLUSION") + Left Wall Big Widescreen Muted LED Video Screen
     const poster300Tex = textureLoader.load('assets/drishyam-poster.jpg');
     poster300Tex.colorSpace = THREE.SRGBColorSpace;
     const poster300Mat = new THREE.MeshBasicMaterial({ map: poster300Tex });
-    [
-      { zPos: -66.04, nz: -1, rotY: Math.PI },
-      { zPos: -75.96, nz: 1, rotY: 0 }
-    ].forEach((m) => {
+    {
       const ledX = -12.8;
       const ledY = 2.65;
       const ledFrame = new THREE.Mesh(new THREE.BoxGeometry(1.36, 2.58, 0.05), tcTopMat);
-      ledFrame.position.set(ledX, ledY, m.zPos + m.nz * 0.045);
+      ledFrame.position.set(ledX, ledY, -66.04 - 0.045);
       scene.add(ledFrame);
 
       const bScreen = new THREE.Mesh(new THREE.PlaneGeometry(1.30, 2.48), poster300Mat);
-      bScreen.rotation.y = m.rotY;
-      bScreen.position.set(ledX, ledY, m.zPos + m.nz * 0.075);
+      bScreen.rotation.y = Math.PI;
+      bScreen.position.set(ledX, ledY, -66.04 - 0.075);
       scene.add(bScreen);
-    });
+    }
+
+    // Big Widescreen Bezelless LED Screen on Lounge Left Wall (z = -75.96) playing muted looping feature video
+    {
+      const loungeVid = document.createElement('video');
+      loungeVid.src = 'song/lounge_screen.mp4';
+      loungeVid.loop = true;
+      loungeVid.muted = true;
+      loungeVid.playsInline = true;
+      loungeVid.autoplay = true;
+      loungeVid.preload = 'auto';
+      loungeVid.crossOrigin = 'anonymous';
+      loungeVid.play().catch(() => { });
+      const ensureLoungePlay = () => {
+        if (loungeVid.paused) loungeVid.play().catch(() => { });
+      };
+      window.addEventListener('pointerdown', ensureLoungePlay, { once: true });
+      window.addEventListener('keydown', ensureLoungePlay, { once: true });
+
+      const loungeVidTex = new THREE.VideoTexture(loungeVid);
+      loungeVidTex.colorSpace = THREE.SRGBColorSpace;
+      loungeVidTex.minFilter = THREE.LinearFilter;
+      loungeVidTex.magFilter = THREE.LinearFilter;
+      const loungeVidMat = new THREE.MeshBasicMaterial({ map: loungeVidTex });
+
+      const bigX = -12.8;
+      const bigY = 3.05;
+      const bigW = 6.4;
+      const bigH = 3.6;
+      const bigFrame = new THREE.Mesh(new THREE.BoxGeometry(bigW + 0.14, bigH + 0.14, 0.06), tcTopMat);
+      bigFrame.position.set(bigX, bigY, -75.96 + 0.045);
+      scene.add(bigFrame);
+
+      const bigScreen = new THREE.Mesh(new THREE.PlaneGeometry(bigW, bigH), loungeVidMat);
+      bigScreen.position.set(bigX, bigY, -75.96 + 0.085);
+      scene.add(bigScreen);
+    }
 
     // Two Brushed-Gold Luxury Planters (Left & Right of Ticket Counter)
     const plantGoldMat = new THREE.MeshStandardMaterial({ color: 0xc8a45a, roughness: 0.28, metalness: 0.85 });
