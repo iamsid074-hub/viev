@@ -4986,8 +4986,9 @@
       if (isBlockedBySeat(nextX, camera.position.z, camera.position.y)) {
         nextX = camera.position.x;
       }
-      // Circular Sphere Dome boundary guard (radius 10.8m from dome center)
-      if (nextX >= 11.0 && Math.hypot(nextX - sphereDomeState.centerX, camera.position.z - sphereDomeState.centerZ) > 10.8) {
+      // Circular Sphere Dome boundary guard (radius 10.8m from dome center, keeping tunnel entry throat open)
+      const inSphereThroat = nextX < 13.0 && Math.abs(camera.position.z - gate2State.z) < 1.1;
+      if (nextX >= 11.0 && !inSphereThroat && Math.hypot(nextX - sphereDomeState.centerX, camera.position.z - sphereDomeState.centerZ) > 10.8) {
         nextX = camera.position.x;
       }
       camera.position.x = nextX;
@@ -4996,7 +4997,7 @@
       nextZ = Math.min(6.0, Math.max(-104.0, nextZ));
       // Keep player inside Gate 2 Tunnel or VIEV Sphere 4DX Dome along Z when x > 5.8
       if (camera.position.x > 5.8) {
-        if (camera.position.x < 10.8) {
+        if (camera.position.x < 12.8) {
           nextZ = Math.max(-72.95, Math.min(-71.05, nextZ));
         } else {
           nextZ = Math.max(-82.2, Math.min(-61.8, nextZ));
