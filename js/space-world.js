@@ -3960,7 +3960,7 @@
 
     // Synchronized Triple-Screen VideoTexture setup for ScreenX (Full-Screen Cover + Sharp LinearFilter)
     const sxVideo = document.createElement('video');
-    sxVideo.src = 'shows/drishyam_conclusion.mp4';
+    sxVideo.src = 'song/cinema_feature.mp4';
     sxVideo.loop = false;
     sxVideo.playsInline = true;
     sxVideo.preload = 'auto';
@@ -5329,6 +5329,160 @@
   let seatSnacksActive = false;
   let seatFocusZoom = false;
 
+  // =========================================================================
+  // CINEMA WEB AUDIO ENGINE (DOLBY ATMOS EQ, 3D SPATIAL PANNER, REVERB, COMP)
+  // =========================================================================
+  const cinemaAudioEngine = {
+    ctx: null,
+    src: null,
+    lowShelf: null,
+    midPeak: null,
+    highShelf: null,
+    convolver: null,
+    wetGain: null,
+    dryGain: null,
+    comp: null,
+    panner: null,
+    modeIdx: 0,
+    modes: ['Atmos', 'Bass', 'Dialogue', 'Pure']
+  };
+
+  function buildHallImpulseResponse(ctx, durationSec = 0.38) {
+    const rate = ctx.sampleRate;
+    const len = Math.floor(rate * durationSec);
+    const buf = ctx.createBuffer(2, len, rate);
+    for (let ch = 0; ch < 2; ch++) {
+      const data = buf.getChannelData(ch);
+      for (let i = 0; i < len; i++) {
+        const decay = Math.pow(1 - i / len, 2.8);
+        data[i] = (Math.random() * 2 - 1) * decay * 0.45;
+      }
+    }
+    return buf;
+  }
+
+  function applyCinemaSoundMode() {
+    const ae = cinemaAudioEngine;
+    if (!ae.ctx) return;
+    const mode = ae.modes[ae.modeIdx];
+    const t = ae.ctx.currentTime;
+    if (mode === 'Atmos') {
+      ae.lowShelf.gain.setTargetAtTime(4.2, t, 0.08);
+      ae.midPeak.gain.setTargetAtTime(1.2, t, 0.08);
+      ae.highShelf.gain.setTargetAtTime(3.2, t, 0.08);
+      ae.wetGain.gain.setTargetAtTime(0.18, t, 0.08);
+      ae.dryGain.gain.setTargetAtTime(0.95, t, 0.08);
+    } else if (mode === 'Bass') {
+      ae.lowShelf.gain.setTargetAtTime(9.5, t, 0.08);
+      ae.midPeak.gain.setTargetAtTime(-1.0, t, 0.08);
+      ae.highShelf.gain.setTargetAtTime(1.5, t, 0.08);
+      ae.wetGain.gain.setTargetAtTime(0.14, t, 0.08);
+      ae.dryGain.gain.setTargetAtTime(0.95, t, 0.08);
+    } else if (mode === 'Dialogue') {
+      ae.lowShelf.gain.setTargetAtTime(-3.0, t, 0.08);
+      ae.midPeak.gain.setTargetAtTime(5.8, t, 0.08);
+      ae.highShelf.gain.setTargetAtTime(2.0, t, 0.08);
+      ae.wetGain.gain.setTargetAtTime(0.05, t, 0.08);
+      ae.dryGain.gain.setTargetAtTime(1.0, t, 0.08);
+    } else {
+      ae.lowShelf.gain.setTargetAtTime(0, t, 0.08);
+      ae.midPeak.gain.setTargetAtTime(0, t, 0.08);
+      ae.highShelf.gain.setTargetAtTime(0, t, 0.08);
+      ae.wetGain.gain.setTargetAtTime(0, t, 0.08);
+      ae.dryGain.gain.setTargetAtTime(1.0, t, 0.08);
+    }
+  }
+
+  function ensureCinemaAudioGraph() {
+    const ae = cinemaAudioEngine;
+    const vid = cinemaScreenXState.video;
+    if (!vid) return;
+    if (!ae.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      const ctx = new AC();
+      ae.ctx = ctx;
+      ae.src = ctx.createMediaElementSource(vid);
+
+      ae.lowShelf = ctx.createBiquadFilter();
+      ae.lowShelf.type = 'lowshelf';
+      ae.lowShelf.frequency.value = 72;
+
+      ae.midPeak = ctx.createBiquadFilter();
+      ae.midPeak.type = 'peaking';
+      ae.midPeak.frequency.value = 2500;
+      ae.midPeak.Q.value = 1.1;
+
+      ae.highShelf = ctx.createBiquadFilter();
+      ae.highShelf.type = 'highshelf';
+      ae.highShelf.frequency.value = 6000;
+
+      ae.comp = ctx.createDynamicsCompressor();
+      ae.comp.threshold.value = -16;
+      ae.comp.knee.value = 18;
+      ae.comp.ratio.value = 4;
+      ae.comp.attack.value = 0.005;
+      ae.comp.release.value = 0.22;
+
+      ae.convolver = ctx.createConvolver();
+      ae.convolver.buffer = buildHallImpulseResponse(ctx, 0.38);
+      ae.wetGain = ctx.createGain();
+      ae.dryGain = ctx.createGain();
+
+      ae.panner = ctx.createPanner();
+      ae.panner.panningModel = 'HRTF';
+      ae.panner.distanceModel = 'inverse';
+      ae.panner.refDistance = 12;
+      ae.panner.maxDistance = 60;
+      ae.panner.rolloffFactor = 0.65;
+      ae.panner.positionX.value = -8.8;
+      ae.panner.positionY.value = 13.0;
+      ae.panner.positionZ.value = -104.8;
+
+      // Chain: src -> lowShelf -> midPeak -> highShelf -> (dry + convolver->wet) -> comp -> panner -> destination
+      ae.src.connect(ae.lowShelf);
+      ae.lowShelf.connect(ae.midPeak);
+      ae.midPeak.connect(ae.highShelf);
+      ae.highShelf.connect(ae.dryGain);
+      ae.highShelf.connect(ae.convolver);
+      ae.convolver.connect(ae.wetGain);
+      ae.dryGain.connect(ae.comp);
+      ae.wetGain.connect(ae.comp);
+      ae.comp.connect(ae.panner);
+      ae.panner.connect(ctx.destination);
+
+      applyCinemaSoundMode();
+    }
+    if (ae.ctx.state === 'suspended') {
+      ae.ctx.resume().catch(() => { });
+    }
+  }
+
+  function updateCinemaSpatialAudioListener() {
+    const ae = cinemaAudioEngine;
+    if (!ae.ctx || !camera || ae.ctx.state !== 'running') return;
+    const listener = ae.ctx.listener;
+    if (listener.positionX) {
+      listener.positionX.value = camera.position.x;
+      listener.positionY.value = camera.position.y;
+      listener.positionZ.value = camera.position.z;
+      const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+      listener.forwardX.value = fwd.x;
+      listener.forwardY.value = fwd.y;
+      listener.forwardZ.value = fwd.z;
+      listener.upX.value = 0;
+      listener.upY.value = 1;
+      listener.upZ.value = 0;
+    }
+  }
+
+  function cycleCinemaSoundMode() {
+    cinemaAudioEngine.modeIdx = (cinemaAudioEngine.modeIdx + 1) % cinemaAudioEngine.modes.length;
+    ensureCinemaAudioGraph();
+    applyCinemaSoundMode();
+    lastSeatBarKey = '';
+  }
+
   function updateSeatSnacksMesh() {
     if (!scene) return;
     if (!seatedState.active || !seatedState.seat || !seatSnacksActive) {
@@ -5395,6 +5549,7 @@
   function toggleCinemaPlayback() {
     const sx = cinemaScreenXState;
     if (!sx.video) return;
+    ensureCinemaAudioGraph();
     if (sx.isPlaying) {
       sx.video.pause();
       sx.isPlaying = false;
@@ -5442,7 +5597,8 @@
     const sx = cinemaScreenXState;
     if (!sx.mainMesh || !sx.leftWing || !sx.rightWing) return;
 
-    // Smooth camera FOV zoom when Focus Screen is active
+    // Smooth camera FOV zoom when Focus Screen is active + 3D spatial audio listener tracking
+    updateCinemaSpatialAudioListener();
     if (camera) {
       const targetFov = (seatedState.active && seatFocusZoom) ? 46 : 65;
       if (Math.abs(camera.fov - targetFov) > 0.08) {
@@ -5539,8 +5695,9 @@
     if (seatedState.active && seatedState.seat) {
       const sx = cinemaScreenXState;
       const active = getActiveScheduledShow();
-      const showLabel = active ? active.show.name : 'DRISHYAM: THE CONCLUSION';
-      const key = `seated:${seatedState.seat.label}:${sx.isPlaying}:${seatFocusZoom}:${seatSnacksActive}`;
+      const showLabel = active ? active.show.name : 'VIEV FEATURE';
+      const soundMode = cinemaAudioEngine.modes[cinemaAudioEngine.modeIdx];
+      const key = `seated:${seatedState.seat.label}:${sx.isPlaying}:${seatFocusZoom}:${seatSnacksActive}:${soundMode}`;
       if (lastSeatBarKey === key) return;
       lastSeatBarKey = key;
       bar.innerHTML = '';
@@ -5560,6 +5717,16 @@
         toggleCinemaPlayback();
       });
       bar.appendChild(playBtn);
+
+      const sndBtn = document.createElement('button');
+      sndBtn.type = 'button';
+      sndBtn.textContent = `🔊 ${soundMode}`;
+      sndBtn.style.cssText = 'padding:3px 7px;border-radius:999px;border:1px solid rgba(110,210,255,0.55);background:rgba(70,165,245,0.18);color:#bfe6ff;font-size:10px;font-weight:600;cursor:pointer;';
+      sndBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        cycleCinemaSoundMode();
+      });
+      bar.appendChild(sndBtn);
 
       const zoomBtn = document.createElement('button');
       zoomBtn.type = 'button';
