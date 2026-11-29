@@ -4085,17 +4085,20 @@
     cinemaScreenXState.idleMat = screenMat;
     cinemaScreenXState.videoMainMat = new THREE.MeshBasicMaterial({ map: sxTex, color: 0xffffff, fog: false });
 
-    // Soft Acoustic Wall Feather AlphaMap for Realistic ScreenX Side-Wall Projection
+    // Symmetric Acoustic Wall Feather AlphaMap matching left (0..0.28) and right (0.72..1.0) UV spans identically
     const featherCanv = document.createElement('canvas');
-    featherCanv.width = 128;
+    featherCanv.width = 256;
     featherCanv.height = 32;
     const fCtx = featherCanv.getContext('2d');
-    const fGrad = fCtx.createLinearGradient(0, 0, 128, 0);
-    fGrad.addColorStop(0, '#ffffff');
-    fGrad.addColorStop(0.55, '#9e9e9e');
-    fGrad.addColorStop(1, '#121212');
+    const fGrad = fCtx.createLinearGradient(0, 0, 256, 0);
+    fGrad.addColorStop(0.0, '#181818');
+    fGrad.addColorStop(0.14, '#a0a0a0');
+    fGrad.addColorStop(0.28, '#ffffff');
+    fGrad.addColorStop(0.72, '#ffffff');
+    fGrad.addColorStop(0.86, '#a0a0a0');
+    fGrad.addColorStop(1.0, '#181818');
     fCtx.fillStyle = fGrad;
-    fCtx.fillRect(0, 0, 128, 32);
+    fCtx.fillRect(0, 0, 256, 32);
     const featherTex = new THREE.CanvasTexture(featherCanv);
 
     // Side ScreenX wings subtly dimmed (~36%) + feathered into rear darkness + smooth fade-in
