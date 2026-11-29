@@ -136,7 +136,7 @@
     rightDoor: null
   };
   const sphereDomeState = {
-    centerX: 20.5,
+    centerX: 23.2,
     centerY: 2.2,
     centerZ: -72.0,
     radius: 11.8,
@@ -2213,21 +2213,21 @@
       g2SignMesh.position.set(halfW - 0.14, g2H + 0.50, g2Z);
       scene.add(g2SignMesh);
 
-      // Futuristic Sci-Fi Entry Tunnel (x = 6.0m to 10.6m)
+      // Futuristic Sci-Fi Entry Tunnel (x = 6.0m to 10.8m)
       const tunnelShellMat = new THREE.MeshStandardMaterial({ color: 0x090b10, roughness: 0.5, metalness: 0.4, side: THREE.DoubleSide });
-      const tunnelFloor = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 3.0), tunnelShellMat);
+      const tunnelFloor = new THREE.Mesh(new THREE.PlaneGeometry(5.0, 3.0), tunnelShellMat);
       tunnelFloor.rotation.x = -Math.PI / 2;
-      tunnelFloor.position.set(8.4, 0.002, g2Z);
+      tunnelFloor.position.set(8.5, 0.002, g2Z);
       scene.add(tunnelFloor);
 
-      const tunnelCeil = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 3.0), tunnelShellMat);
+      const tunnelCeil = new THREE.Mesh(new THREE.PlaneGeometry(5.0, 3.0), tunnelShellMat);
       tunnelCeil.rotation.x = Math.PI / 2;
-      tunnelCeil.position.set(8.4, 3.6, g2Z);
+      tunnelCeil.position.set(8.5, 3.6, g2Z);
       scene.add(tunnelCeil);
 
       [-1.4, 1.4].forEach((dz) => {
-        const tWall = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 3.6), tunnelShellMat);
-        tWall.position.set(8.4, 1.8, g2Z + dz);
+        const tWall = new THREE.Mesh(new THREE.PlaneGeometry(5.0, 3.6), tunnelShellMat);
+        tWall.position.set(8.5, 1.8, g2Z + dz);
         scene.add(tWall);
       });
 
@@ -2238,7 +2238,7 @@
         roughness: 0.2
       });
       sphereDomeState.rimMats.push({ mat: cyanNeonMat, base: 1.4 });
-      [7.0, 8.2, 9.4, 10.5].forEach((rx) => {
+      [6.8, 8.1, 9.4, 10.75].forEach((rx) => {
         const ribL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 3.5, 0.06), cyanNeonMat);
         ribL.position.set(rx, 1.75, g2Z - 1.36);
         scene.add(ribL);
@@ -2250,9 +2250,37 @@
         scene.add(ribTop);
       });
 
-      // Outer Dark Chamber Shell & Floor Platform (radius = 12.6m)
+      // Illuminated Green "EXIT" Sign above Tunnel Opening inside the Dome (x = 10.85)
+      const exCanv = document.createElement('canvas');
+      exCanv.width = 256;
+      exCanv.height = 96;
+      const exCtx = exCanv.getContext('2d');
+      exCtx.fillStyle = '#06140c';
+      exCtx.fillRect(0, 0, 256, 96);
+      exCtx.strokeStyle = '#22c55e';
+      exCtx.lineWidth = 4;
+      exCtx.strokeRect(6, 6, 244, 84);
+      exCtx.fillStyle = '#4ade80';
+      exCtx.font = 'bold 42px Arial, sans-serif';
+      exCtx.textAlign = 'center';
+      exCtx.textBaseline = 'middle';
+      exCtx.fillText('← EXIT', 128, 49);
+      const exTex = new THREE.CanvasTexture(exCanv);
+      exTex.colorSpace = THREE.SRGBColorSpace;
+      const exSign = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.4, 0.52),
+        new THREE.MeshBasicMaterial({ map: exTex })
+      );
+      exSign.rotation.y = Math.PI / 2;
+      exSign.position.set(10.85, 3.92, g2Z);
+      scene.add(exSign);
+
+      // Outer Dark Chamber Shell (phi starts/ends around the tunnel opening so exit door stays 100% visible!)
       const domeChamberMat = new THREE.MeshStandardMaterial({ color: 0x050609, roughness: 0.92, metalness: 0.1, side: THREE.BackSide });
-      const domeChamber = new THREE.Mesh(new THREE.SphereGeometry(12.6, 36, 24), domeChamberMat);
+      const domeChamber = new THREE.Mesh(
+        new THREE.SphereGeometry(12.4, 36, 24, 0.12, Math.PI * 2 - 0.24, 0, Math.PI),
+        domeChamberMat
+      );
       domeChamber.position.set(sphereDomeState.centerX, sphereDomeState.centerY, sphereDomeState.centerZ);
       scene.add(domeChamber);
 
@@ -2273,7 +2301,6 @@
         Math.PI - Math.PI * 0.68, Math.PI * 1.36,
         Math.PI * 0.06, Math.PI * 0.60
       );
-      // Flip U horizontally so video reads correctly from inside the dome
       const dUv = domeScreenGeo.attributes.uv;
       for (let i = 0; i < dUv.count; i++) {
         dUv.setX(i, 1 - dUv.getX(i));
@@ -2298,83 +2325,12 @@
         { light: domeLight2, base: 0.70 }
       );
 
-      // Futuristic Suspended 4DX Motion Pods (2 curved tiers facing +X into the close spherical dome)
-      const podGroup = new THREE.Group();
-      scene.add(podGroup);
-      sphereDomeState.podGroup = podGroup;
-
-      const podCarbonMat = new THREE.MeshStandardMaterial({ color: 0x0b0d13, roughness: 0.35, metalness: 0.65 });
-      const podSeatMat = new THREE.MeshStandardMaterial({ color: 0x181a22, roughness: 0.75, metalness: 0.08 });
-      const podRimMat = new THREE.MeshStandardMaterial({
-        color: 0x38bdf8,
-        emissive: new THREE.Color(0x0ea5e9),
-        emissiveIntensity: 0.9,
-        roughness: 0.25
-      });
-      sphereDomeState.rimMats.push({ mat: podRimMat, base: 0.9 });
-
-      const podRows = [
-        { x: 16.4, y: 0.28, zs: [-75.6, -73.2, -70.8, -68.4], startNum: 1 },
-        { x: 13.8, y: 1.05, zs: [-75.6, -73.2, -70.8, -68.4], startNum: 5 }
-      ];
-      podRows.forEach((row) => {
-        const tierDeck = new THREE.Mesh(new THREE.BoxGeometry(2.3, row.y, 10.6), podCarbonMat);
-        tierDeck.position.set(row.x, row.y / 2, g2Z);
-        podGroup.add(tierDeck);
-
-        row.zs.forEach((pz, idx) => {
-          const label = `S${row.startNum + idx}`;
-          const pod = new THREE.Group();
-          pod.position.set(row.x, row.y, pz);
-          pod.rotation.y = Math.PI / 2; // Local +Z faces +X (into the spherical dome)
-
-          // Hydraulic 4DX base + glowing rim
-          const hydBase = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.50, 0.22, 16), podCarbonMat);
-          hydBase.position.set(0, 0.11, 0);
-          pod.add(hydBase);
-
-          const rimRing = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.02, 8, 24), podRimMat);
-          rimRing.rotation.x = Math.PI / 2;
-          rimRing.position.set(0, 0.22, 0);
-          pod.add(rimRing);
-
-          // Reclined futuristic pod shell + seat cushion + angled backrest
-          const seatCush = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.16, 0.72), podSeatMat);
-          seatCush.position.set(0, 0.34, 0.04);
-          seatCush.rotation.x = -0.10;
-          pod.add(seatCush);
-
-          const backRest = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.92, 0.16), podSeatMat);
-          backRest.position.set(0, 0.74, -0.32);
-          backRest.rotation.x = -0.32;
-          pod.add(backRest);
-
-          [-0.45, 0.45].forEach((ax) => {
-            const arm = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.26, 0.68), podCarbonMat);
-            arm.position.set(ax, 0.44, 0.02);
-            pod.add(arm);
-          });
-
-          podGroup.add(pod);
-          cinemaSeats.push({
-            label,
-            x: row.x,
-            floorY: row.y,
-            z: pz,
-            isVip: true,
-            isSphere: true,
-            lookYaw: -Math.PI / 2,
-            basePitch: 0.16
-          });
-        });
-      });
-
       // 4DX Atmospheric Wind / Mist / Spark Particles inside the Dome
       const pCount = 180;
       const pPos = new Float32Array(pCount * 3);
       const pVel = new Float32Array(pCount * 3);
       for (let i = 0; i < pCount; i++) {
-        pPos[i * 3] = 11.5 + Math.random() * 19.0;
+        pPos[i * 3] = 13.5 + Math.random() * 19.0;
         pPos[i * 3 + 1] = 0.5 + Math.random() * 11.0;
         pPos[i * 3 + 2] = g2Z - 9.5 + Math.random() * 19.0;
         pVel[i * 3] = -0.02 - Math.random() * 0.04;
@@ -4013,6 +3969,62 @@
       cinemaSeats.push({ label, x, floorY, z, isVip: true });
     }
 
+    // Real Sculpted VIEV Luxury 4DX Pods inside Sphere Dome (clear 4.4m central aisle + solid physical colliders)
+    {
+      const podBaseMat = new THREE.MeshStandardMaterial({ color: 0x0b0d13, roughness: 0.35, metalness: 0.65 });
+      const podRimMat = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        emissive: new THREE.Color(0x0ea5e9),
+        emissiveIntensity: 0.9,
+        roughness: 0.25
+      });
+      sphereDomeState.rimMats.push({ mat: podRimMat, base: 0.9 });
+      const podRows = [
+        { x: 18.2, pedH: 0.16, zs: [-76.8, -74.9, -69.1, -67.2], startNum: 1 },
+        { x: 15.2, pedH: 0.28, zs: [-76.8, -74.9, -69.1, -67.2], startNum: 5 }
+      ];
+      podRows.forEach((row) => {
+        row.zs.forEach((pz, idx) => {
+          const label = `S${row.startNum + idx}`;
+          const pod = new THREE.Group();
+          pod.position.set(row.x, 0, pz);
+
+          const hydBase = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.64, row.pedH, 20), podBaseMat);
+          hydBase.position.set(0, row.pedH / 2, 0);
+          pod.add(hydBase);
+
+          const rimRing = new THREE.Mesh(new THREE.TorusGeometry(0.60, 0.022, 8, 28), podRimMat);
+          rimRing.rotation.x = Math.PI / 2;
+          rimRing.position.set(0, row.pedH + 0.01, 0);
+          pod.add(rimRing);
+
+          const seatMount = new THREE.Group();
+          seatMount.position.set(0, row.pedH, 0);
+          seatMount.rotation.y = Math.PI / 2;
+          buildVievSeat(seatMount, vipGeo, true, label);
+          pod.add(seatMount);
+
+          scene.add(pod);
+          cinemaSeatColliders.push({
+            minX: row.x - 0.58, maxX: row.x + 0.58,
+            minZ: pz - 0.54, maxZ: pz + 0.54,
+            minY: 0,
+            isSphere: true
+          });
+          cinemaSeats.push({
+            label,
+            x: row.x,
+            floorY: row.pedH,
+            z: pz,
+            isVip: true,
+            isSphere: true,
+            lookYaw: -Math.PI / 2,
+            basePitch: 0.16
+          });
+        });
+      });
+    }
+
     // Helper to generate seat X centers for a block
     const blockSeatXs = (startX, count, pitch) =>
       Array.from({ length: count }, (_, i) => startX + pitch / 2 + i * pitch);
@@ -4859,8 +4871,8 @@
     // 0. If seated in a cinema seat, keep camera comfortably at seated eye level
     if (seatedState.active && seatedState.seat) {
       const s = seatedState.seat;
-      camera.position.x += (s.x - camera.position.x) * 0.22;
-      camera.position.z += ((s.z - 0.08) - camera.position.z) * 0.22;
+      camera.position.x += ((s.isSphere ? s.x + 0.08 : s.x) - camera.position.x) * 0.22;
+      camera.position.z += ((s.isSphere ? s.z : s.z - 0.08) - camera.position.z) * 0.22;
       camera.position.y += ((s.floorY + (s.isVip ? 1.16 : 1.18)) - camera.position.y) * 0.22;
       return;
     }
@@ -4908,13 +4920,18 @@
           nextX = Math.min(2.55, Math.max(-0.95, nextX));
         }
       } else if (camera.position.z < -66.0) {
-        if (camera.position.x > 5.8) {
-          // Inside Gate 2 Sci-Fi Tunnel or VIEV Sphere 4DX Dome
-          nextX = Math.min(24.5, Math.max(5.0, nextX));
+        if (camera.position.x >= 10.8) {
+          // Inside VIEV Sphere 4DX Dome: only exit into tunnel through doorway alignment
+          const alignedExit = Math.abs(camera.position.z - gate2State.z) < 0.95;
+          nextX = Math.min(28.5, Math.max(alignedExit ? 9.5 : 11.2, nextX));
+        } else if (camera.position.x > 5.8) {
+          // Inside Gate 2 Sci-Fi Tunnel: only exit to corridor when doors open & aligned
+          const alignedExit = Math.abs(camera.position.z - gate2State.z) < 0.95 && gate2State.openProgress > 0.35;
+          nextX = Math.min(12.2, Math.max(alignedExit ? 4.8 : 6.2, nextX));
         } else {
           // Corridor tail (-5.2m to +5.2m) + Expanded Ticket Room (-19.7m to -6.5m)
-          const inGate2 = Math.abs(camera.position.z - gate2State.z) < 1.15 && gate2State.openProgress > 0.35;
-          nextX = Math.min(inGate2 ? 12.0 : 5.2, Math.max(-19.7, nextX));
+          const inGate2 = Math.abs(camera.position.z - gate2State.z) < 0.95 && gate2State.openProgress > 0.35;
+          nextX = Math.min(inGate2 ? 7.2 : 5.2, Math.max(-19.7, nextX));
         }
         // Glass Double Doorway collision at x = -6.0m (passable only when open & aligned with doorway)
         if (Math.abs(nextX - leftRoomDoorState.doorX) < 0.55) {
@@ -4952,7 +4969,7 @@
           // Right-Side Burgundy Velvet Lounge Sofa
           if (x >= -11.95 && x <= -8.45 && z >= -75.95 && z <= -74.62) return true;
         }
-        if (z >= -76.0 || cinemaSeatColliders.length === 0) return false;
+        if ((z >= -76.0 && x <= 6.5) || cinemaSeatColliders.length === 0) return false;
         const pad = 0.24;
         const approxFloorY = curY - cameraY;
         for (let i = 0; i < cinemaSeatColliders.length; i++) {
@@ -4969,6 +4986,10 @@
       if (isBlockedBySeat(nextX, camera.position.z, camera.position.y)) {
         nextX = camera.position.x;
       }
+      // Circular Sphere Dome boundary guard (radius 10.8m from dome center)
+      if (nextX >= 11.0 && Math.hypot(nextX - sphereDomeState.centerX, camera.position.z - sphereDomeState.centerZ) > 10.8) {
+        nextX = camera.position.x;
+      }
       camera.position.x = nextX;
 
       let nextZ = camera.position.z + deltaZ;
@@ -4976,9 +4997,12 @@
       // Keep player inside Gate 2 Tunnel or VIEV Sphere 4DX Dome along Z when x > 5.8
       if (camera.position.x > 5.8) {
         if (camera.position.x < 10.8) {
-          nextZ = Math.max(-73.0, Math.min(-71.0, nextZ));
+          nextZ = Math.max(-72.95, Math.min(-71.05, nextZ));
         } else {
-          nextZ = Math.max(-82.5, Math.min(-61.5, nextZ));
+          nextZ = Math.max(-82.2, Math.min(-61.8, nextZ));
+          if (Math.hypot(camera.position.x - sphereDomeState.centerX, nextZ - sphereDomeState.centerZ) > 10.8) {
+            nextZ = camera.position.z;
+          }
         }
       }
       // Keep player inside Left Dark Chocolate Room along Z (-75.2m to -66.8m)
@@ -6426,11 +6450,16 @@
       return;
     }
 
-    // Gather nearby set of seats on the same row/block (up to 5 seats, sorted left-to-right)
-    const nearbySet = cinemaSeats
-      .filter((s) => Math.abs(s.z - nearest.z) < 0.45 && Math.abs(s.x - nearest.x) < 3.4)
-      .sort((a, b) => a.x - b.x)
-      .slice(0, 5);
+    // Gather nearby set of seats on the same row/block (up to 5 seats)
+    const nearbySet = nearest.isSphere
+      ? cinemaSeats
+          .filter((s) => s.isSphere && Math.abs(s.x - nearest.x) < 0.5 && Math.abs(s.z - nearest.z) < 4.5)
+          .sort((a, b) => a.z - b.z)
+          .slice(0, 5)
+      : cinemaSeats
+          .filter((s) => !s.isSphere && Math.abs(s.z - nearest.z) < 0.45 && Math.abs(s.x - nearest.x) < 3.4)
+          .sort((a, b) => a.x - b.x)
+          .slice(0, 5);
 
     const allowed = cinemaGateAccessState.allowedSeats || [];
     const testingOpen = allowed.length === 0 && cinemaGateAccessState.unlocked;
