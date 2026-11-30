@@ -136,11 +136,11 @@
     rightDoor: null
   };
   const sphereDomeState = {
-    centerX: 33.5,
-    centerY: -3.50,
+    centerX: 24.0,
+    centerY: 5.60,
     centerZ: -72.3,
-    radius: 27.0,
-    floorY: -3.50,
+    radius: 44.0,
+    floorY: -5.40,
     video: null,
     tex: null,
     screenMesh: null,
@@ -2276,42 +2276,22 @@
       addClosedTunnelBox(10.6, 13.4, -70.6, -63.4, 0, 3.6, { floor: true, backX: true, frontX: true });
       // Corner 2 (x = 10.6..13.4, z = -63.4..-60.6) -> open at -Z (in) and +X (left turn)
       addClosedTunnelBox(10.6, 13.4, -63.4, -60.6, 0, 3.6, { floor: true, backX: true, rightZ: true });
-      // Segment 3: Mid-Level Entry Bridge (x = 13.4..24.0, y = 0.0) -> Down-Stairs (x = 24.0..35.2, y = 0 -> -3.50) & Steep Up-Stairs (x = 24.0..15.2, y = 0 -> +8.40)
+      // Segment 3: Top Entry Landing (x = 13.4..18.5, y = 0.0) -> 18 Down-Stairs (x = 18.5..38.5, y = 0 -> -5.40)
       addClosedTunnelBox(13.4, 15.0, -63.4, -60.6, 0, 3.6, { floor: true, leftZ: true, rightZ: true });
 
-      // Mid-level entry walkway inside hall (x = 15.0..24.0, z = -63.4..-60.6, y = 0.0)
-      const midEntryWalk = new THREE.Mesh(new THREE.BoxGeometry(9.0, 0.4, 2.8), tFloorMat);
-      midEntryWalk.position.set(19.5, -0.2, -62.0);
-      scene.add(midEntryWalk);
-
-      // 14 Down-Stairs Steps from x = 24.0 (y = 0.0) down to x = 35.2 (y = -3.50)
-      const stCount = 14;
-      const stW = (35.2 - 24.0) / stCount;
-      const stDrop = 3.50 / stCount;
+      // 18 Down-Stairs Steps from x = 18.5 (y = 0.0) down to x = 38.5 (y = -5.40) at z = -62.0
+      const stCount = 18;
+      const stW = (38.5 - 18.5) / stCount;
+      const stDrop = 5.40 / stCount;
       for (let i = 0; i < stCount; i++) {
-        const sx = 24.0 + stW * (i + 0.5);
+        const sx = 18.5 + stW * (i + 0.5);
         const syTop = -stDrop * (i + 1);
         const stepMesh = new THREE.Mesh(new THREE.BoxGeometry(stW + 0.02, 1.6, 2.8), tFloorMat);
         stepMesh.position.set(sx, syTop - 0.8, -62.0);
         scene.add(stepMesh);
         const nosing = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.025, 2.74), stepGoldMat);
-        nosing.position.set(24.0 + stW * i, -stDrop * i + 0.01, -62.0);
+        nosing.position.set(18.5 + stW * i, -stDrop * i + 0.01, -62.0);
         scene.add(nosing);
-      }
-
-      // 12 Steep Up-Stairs Steps from x = 24.0 (y = 0.0) UP to x = 15.0 (y = +8.40) at z = -65.6..-63.6
-      const upCount = 12;
-      const upW = (24.0 - 15.0) / upCount;
-      const upRise = 8.40 / upCount;
-      for (let i = 0; i < upCount; i++) {
-        const ux = 24.0 - upW * (i + 0.5);
-        const uyTop = upRise * (i + 1);
-        const uStep = new THREE.Mesh(new THREE.BoxGeometry(upW + 0.02, uyTop + 3.6, 2.2), tFloorMat);
-        uStep.position.set(ux, (uyTop - 3.6) / 2, -64.7);
-        scene.add(uStep);
-        const uNosing = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.03, 2.12), cyanNeonMat);
-        uNosing.position.set(24.0 - upW * i, upRise * i + 0.015, -64.7);
-        scene.add(uNosing);
       }
 
       // Sleek Cyan Neon Tunnel Ribs (Seg 1 & Seg 2)
@@ -2338,81 +2318,107 @@
         scene.add(ribTop);
       });
 
-      // 180° Semi-Circular Las Vegas Sphere Cinema Hall (Center 37.5, -3.50, -72.3, R = 22.5m)
-      const c2WallMat = new THREE.MeshStandardMaterial({ color: 0x0b0d13, roughness: 0.82, metalness: 0.08, side: THREE.DoubleSide });
-      const c2FloorMat = new THREE.MeshStandardMaterial({ color: 0x090b10, roughness: 0.50, metalness: 0.25 });
-      const c2CeilMat = new THREE.MeshStandardMaterial({ color: 0x06070b, roughness: 0.90, metalness: 0.05, side: THREE.DoubleSide });
+      // GRAND GENTLE-CURVED CINEMA 2:
+      // - Architectural Grey Curved Walls + Black Outlines (clear contrast against Jet-Black Curved Screen!)
+      // - Top VIP Curved Balcony at Entry (y = 0.0) + 8 Curved Declining Tiers Below (y = -0.60 -> -5.40)
+      // - Gentle Curved Screen pushed far back (R = 44.0m, x = 68.0m)
+      const c2GreyWallMat = new THREE.MeshStandardMaterial({ color: 0x6b7380, roughness: 0.78, metalness: 0.08, side: THREE.DoubleSide });
+      const c2BlackTrimMat = new THREE.MeshStandardMaterial({ color: 0x090a0e, roughness: 0.65, metalness: 0.2, side: THREE.DoubleSide });
+      const c2FloorMat = new THREE.MeshStandardMaterial({ color: 0x161922, roughness: 0.55, metalness: 0.22 });
+      const c2CeilMat = new THREE.MeshStandardMaterial({ color: 0x4b525e, roughness: 0.85, metalness: 0.06, side: THREE.DoubleSide });
 
-      // Full Semi-Circular Stage Floor (y = -3.50m)
-      const c2StageFloor = new THREE.Mesh(
-        new THREE.CircleGeometry(sphereDomeState.radius + 0.3, 72),
+      // Lower Pit Floor (y = -5.40m, extending out to the 44m curved screen)
+      const c2PitFloor = new THREE.Mesh(
+        new THREE.CircleGeometry(sphereDomeState.radius + 1.0, 72, -Math.PI * 0.42, Math.PI * 0.84),
         c2FloorMat
       );
-      c2StageFloor.rotation.x = -Math.PI / 2;
-      c2StageFloor.position.set(sphereDomeState.centerX, sphereDomeState.floorY, sphereDomeState.centerZ);
-      scene.add(c2StageFloor);
+      c2PitFloor.rotation.x = -Math.PI / 2;
+      c2PitFloor.position.set(sphereDomeState.centerX, sphereDomeState.floorY, sphereDomeState.centerZ);
+      scene.add(c2PitFloor);
 
-      // Subtle glowing cyan semi-circular stage rim
-      const c2StageRim = new THREE.Mesh(
-        new THREE.RingGeometry(sphereDomeState.radius - 0.35, sphereDomeState.radius - 0.15, 64, 1, -Math.PI * 0.52, Math.PI * 1.04),
-        cyanNeonMat
+      // Curved Grey Outer Hall Wall behind & beside Screen + Black Outlines
+      const c2OuterCurveWall = new THREE.Mesh(
+        new THREE.CylinderGeometry(sphereDomeState.radius + 0.5, sphereDomeState.radius + 0.5, 23.0, 64, 1, true, Math.PI * 0.14, Math.PI * 0.72),
+        c2GreyWallMat
       );
-      c2StageRim.rotation.x = -Math.PI / 2;
-      c2StageRim.position.set(sphereDomeState.centerX, sphereDomeState.floorY + 0.012, sphereDomeState.centerZ);
-      scene.add(c2StageRim);
+      c2OuterCurveWall.position.set(sphereDomeState.centerX, 6.1, sphereDomeState.centerZ);
+      scene.add(c2OuterCurveWall);
 
-      // Solid Rear Wall behind top Sky Row (x = 15.0) — dark matte rear wall like real MSG Sphere
-      const c2RearLeftWall = new THREE.Mesh(new THREE.PlaneGeometry(37.0, 29.0), c2WallMat);
+      // Black architectural vertical outlines along the curved grey wall
+      for (let a = 0.16; a <= 0.84; a += 0.085) {
+        const ang = Math.PI * a;
+        const rx = sphereDomeState.centerX + (sphereDomeState.radius + 0.25) * Math.sin(ang);
+        const rz = sphereDomeState.centerZ + (sphereDomeState.radius + 0.25) * Math.cos(ang);
+        const rib = new THREE.Mesh(new THREE.BoxGeometry(0.18, 23.0, 0.18), c2BlackTrimMat);
+        rib.position.set(rx, 6.1, rz);
+        rib.rotation.y = ang;
+        scene.add(rib);
+      }
+
+      // Curved Grey Rear Wall behind Top VIP Balcony (x = 15.0) + Side Enclosure Walls + Black Outline Trim
+      const c2RearLeftWall = new THREE.Mesh(new THREE.PlaneGeometry(36.0, 23.0), c2GreyWallMat);
       c2RearLeftWall.rotation.y = Math.PI / 2;
-      c2RearLeftWall.position.set(15.0, 10.5, -81.9);
+      c2RearLeftWall.position.set(15.0, 6.1, -81.4);
       scene.add(c2RearLeftWall);
 
-      const c2RearRightWall = new THREE.Mesh(new THREE.PlaneGeometry(16.0, 29.0), c2WallMat);
+      const c2RearRightWall = new THREE.Mesh(new THREE.PlaneGeometry(16.0, 23.0), c2GreyWallMat);
       c2RearRightWall.rotation.y = Math.PI / 2;
-      c2RearRightWall.position.set(15.0, 10.5, -52.6);
+      c2RearRightWall.position.set(15.0, 6.1, -52.6);
       scene.add(c2RearRightWall);
 
-      const c2LandingHeader = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 21.5), c2WallMat);
+      const c2LandingHeader = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 14.5), c2GreyWallMat);
       c2LandingHeader.rotation.y = Math.PI / 2;
-      c2LandingHeader.position.set(15.0, 14.35, -62.0);
+      c2LandingHeader.position.set(15.0, 10.85, -62.0);
       scene.add(c2LandingHeader);
 
-      // Lower Bowl: 5 Declining Tiers (x = 24.0..35.2, y = 0 -> -3.50)
-      const tierCount = 5;
-      const tierRun = (35.2 - 24.0) / tierCount;
-      const tierDrop = 3.50 / tierCount;
+      // Side Grey Walls connecting Rear Wall (x = 15.0) to Curved Screen Wall (x ~ 42)
+      const c2SideLeft = new THREE.Mesh(new THREE.PlaneGeometry(32.0, 23.0), c2GreyWallMat);
+      c2SideLeft.position.set(30.0, 6.1, -99.4);
+      scene.add(c2SideLeft);
+      const c2SideRight = new THREE.Mesh(new THREE.PlaneGeometry(32.0, 23.0), c2GreyWallMat);
+      c2SideRight.rotation.y = Math.PI;
+      c2SideRight.position.set(30.0, 6.1, -45.2);
+      scene.add(c2SideRight);
+
+      // Grey Ceiling with Black Outline Beams
+      const c2Ceil = new THREE.Mesh(new THREE.PlaneGeometry(56.0, 56.0), c2CeilMat);
+      c2Ceil.rotation.x = Math.PI / 2;
+      c2Ceil.position.set(42.0, 17.5, -72.3);
+      scene.add(c2Ceil);
+      [22.0, 34.0, 46.0, 58.0].forEach((bx) => {
+        const beam = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.35, 56.0), c2BlackTrimMat);
+        beam.position.set(bx, 17.35, -72.3);
+        scene.add(beam);
+      });
+
+      // Top VIP Curved Balcony Deck (y = 0.0, x = 15.0..18.6) + Curved Front Railing
+      const vipTopDeck = new THREE.Mesh(new THREE.BoxGeometry(3.6, 5.8, 36.0), c2FloorMat);
+      vipTopDeck.position.set(16.8, -2.9, -81.4);
+      scene.add(vipTopDeck);
+      const vipTopDeckR = new THREE.Mesh(new THREE.BoxGeometry(3.6, 5.8, 15.4), c2FloorMat);
+      vipTopDeckR.position.set(16.8, -2.9, -52.9);
+      scene.add(vipTopDeckR);
+
+      // 8 Curved Declining Tiers Below VIP Balcony (x = 18.5..38.5, descending y = -0.68 -> -5.40)
+      const tierCount = 8;
+      const tierRun = (38.5 - 18.5) / tierCount;
+      const tierDrop = 5.40 / tierCount;
       for (let t = 0; t < tierCount; t++) {
-        const tx = 24.0 + tierRun * (t + 0.5);
+        const tx = 18.5 + tierRun * (t + 0.5);
         const tyTop = -tierDrop * (t + 1);
-        const tierL = new THREE.Mesh(new THREE.BoxGeometry(tierRun + 0.04, 4.0, 36.6), tFloorMat);
-        tierL.position.set(tx, tyTop - 2.0, -81.7);
+        const tierL = new THREE.Mesh(new THREE.BoxGeometry(tierRun + 0.04, 6.0, 36.0), tFloorMat);
+        tierL.position.set(tx, tyTop - 3.0, -81.4);
         scene.add(tierL);
-        const tierR = new THREE.Mesh(new THREE.BoxGeometry(tierRun + 0.04, 4.0, 15.6), tFloorMat);
-        tierR.position.set(tx, tyTop - 2.0, -52.8);
+        const tierR = new THREE.Mesh(new THREE.BoxGeometry(tierRun + 0.04, 6.0, 15.4), tFloorMat);
+        tierR.position.set(tx, tyTop - 3.0, -52.9);
         scene.add(tierR);
       }
 
-      // Upper Steep Stadium Bowl: 6 Extreme-Rake Tiers (x = 24.0 -> 15.0, rising y = +1.40 -> +8.40!)
-      const uTierCount = 6;
-      const uTierRun = (24.0 - 15.0) / uTierCount;
-      const uTierRise = 8.40 / uTierCount;
-      for (let t = 0; t < uTierCount; t++) {
-        const ux = 24.0 - uTierRun * (t + 0.5);
-        const uyTop = uTierRise * (t + 1);
-        const uTierL = new THREE.Mesh(new THREE.BoxGeometry(uTierRun + 0.04, uyTop + 3.6, 34.2), tFloorMat);
-        uTierL.position.set(ux, (uyTop - 3.6) / 2, -82.9);
-        scene.add(uTierL);
-        const uTierR = new THREE.Mesh(new THREE.BoxGeometry(uTierRun + 0.04, uyTop + 3.6, 15.6), tFloorMat);
-        uTierR.position.set(ux, (uyTop - 3.6) / 2, -52.8);
-        scene.add(uTierR);
-      }
-
-      // Towering 266° Spherical Dome Screen (R = 27.0m, wraps front + left + right + overhead sky right up to x=15.01m!)
-      // Zero grey side walls or flat ceiling — 100% immersive Sphere Screen like real MSG Sphere!
-      const domeScreenGeo = new THREE.SphereGeometry(
-        sphereDomeState.radius, 72, 40,
-        Math.PI * 0.26, Math.PI * 1.48,
-        0.02, Math.PI * 0.49
+      // Gentle-Curved Jet-Black Display pushed far back (R = 44.0m, x = 68.0m, height = 21.0m) + Black Frame
+      const domeScreenGeo = new THREE.CylinderGeometry(
+        sphereDomeState.radius, sphereDomeState.radius, 21.0,
+        64, 1, true,
+        Math.PI * 0.24, Math.PI * 0.52
       );
       const dUv = domeScreenGeo.attributes.uv;
       for (let i = 0; i < dUv.count; i++) {
@@ -2420,12 +2426,26 @@
       }
       dUv.needsUpdate = true;
 
-      const domeIdleMat = new THREE.MeshBasicMaterial({ color: 0x020204, fog: false, side: THREE.BackSide });
+      const domeIdleMat = new THREE.MeshBasicMaterial({ color: 0x020203, fog: false, side: THREE.BackSide });
       const domeScreenMesh = new THREE.Mesh(domeScreenGeo, domeIdleMat);
       domeScreenMesh.position.set(sphereDomeState.centerX, sphereDomeState.centerY, sphereDomeState.centerZ);
       scene.add(domeScreenMesh);
       sphereDomeState.screenMesh = domeScreenMesh;
       sphereDomeState.idleMat = domeIdleMat;
+
+      // Crisp Black Screen Frame Border (Top & Bottom Curved Black Bezel)
+      const screenTopFrame = new THREE.Mesh(
+        new THREE.CylinderGeometry(sphereDomeState.radius - 0.05, sphereDomeState.radius - 0.05, 0.45, 64, 1, true, Math.PI * 0.238, Math.PI * 0.524),
+        c2BlackTrimMat
+      );
+      screenTopFrame.position.set(sphereDomeState.centerX, sphereDomeState.centerY + 10.65, sphereDomeState.centerZ);
+      scene.add(screenTopFrame);
+      const screenBotFrame = new THREE.Mesh(
+        new THREE.CylinderGeometry(sphereDomeState.radius - 0.05, sphereDomeState.radius - 0.05, 0.45, 64, 1, true, Math.PI * 0.238, Math.PI * 0.524),
+        c2BlackTrimMat
+      );
+      screenBotFrame.position.set(sphereDomeState.centerX, sphereDomeState.centerY - 10.65, sphereDomeState.centerZ);
+      scene.add(screenBotFrame);
 
       // 4DX Atmospheric Wind / Mist / Spark Particles inside the Semi-Circular Dome
       const pCount = 200;
@@ -4086,12 +4106,11 @@
       cinemaSeats.push({ label, x, floorY, z, isVip: true });
     }
 
-    // Cinema 2 Extreme-Rake Curved Stadium Seats: Lower Bowl (B1..B5: y=-0.7..-3.5) + Steep Upper Bowl (U1..U6: y=+1.4..+8.4)
+    // Cinema 2 Top VIP Curved Balcony (y=0) + 8 Curved Declining Rows Below (y=-0.68..-5.40)
     {
-      const aimX = sphereDomeState.centerX + 19.0;
+      const aimX = sphereDomeState.centerX + sphereDomeState.radius;
       const aimZ = sphereDomeState.centerZ;
-      const c2LowerZs = [-86.5, -84.2, -81.9, -79.6, -77.3, -75.0, -71.2, -68.9, -66.6, -64.4, -58.8, -56.5, -54.2];
-      const c2UpperZs = [-86.5, -84.2, -81.9, -79.6, -77.3, -75.0, -71.2, -68.9, -66.8, -58.8, -56.5, -54.2];
+      const c2SeatZs = [-88.0, -85.5, -83.0, -80.5, -78.0, -75.5, -71.2, -68.8, -66.4, -64.2, -58.8, -56.4, -54.0];
 
       const placeSphereSeat = (sx, floorY, sz, label, isVipSeat, pitchAngle) => {
         const g = new THREE.Group();
@@ -4116,28 +4135,24 @@
         });
       };
 
-      // Lower Bowl (5 tiers: x = 24.0..35.2, y = -0.7..-3.50)
-      const c2TierRun = (35.2 - 24.0) / 5;
-      const c2TierDrop = 3.50 / 5;
-      for (let r = 0; r < 5; r++) {
-        const baseX = 24.0 + c2TierRun * (r + 0.5);
-        const floorY = -c2TierDrop * (r + 1);
-        c2LowerZs.forEach((sz, ci) => {
-          const dz = sz - aimZ;
-          const curveX = Math.min(1.65, (dz * dz) * 0.0045);
-          const sx = Math.min(34.6, baseX + curveX);
-          placeSphereSeat(sx, floorY, sz, `B${r + 1}-${ci + 1}`, false, 0.16);
-        });
-      }
+      // Top Entry Curved VIP Balcony Row (y = 0.0)
+      c2SeatZs.forEach((sz, ci) => {
+        const dz = sz - aimZ;
+        const curveX = Math.min(1.6, (dz * dz) * 0.0045);
+        placeSphereSeat(16.4 + curveX, 0, sz, `V2-${ci + 1}`, true, 0.08);
+      });
 
-      // Steep Upper Stadium Bowl (6 tiers: x = 24.0 -> 15.0, y = +1.40 -> +8.40)
-      const uTierRun = (24.0 - 15.0) / 6;
-      const uTierRise = 8.40 / 6;
-      for (let r = 0; r < 6; r++) {
-        const sx = 24.0 - uTierRun * (r + 0.5);
-        const floorY = uTierRise * (r + 1);
-        c2UpperZs.forEach((sz, ci) => {
-          placeSphereSeat(sx, floorY, sz, `U${r + 1}-${ci + 1}`, r >= 4, 0.05);
+      // 8 Curved Declining Regular Rows Below (x = 18.5..38.5, y = -0.68..-5.40)
+      const c2TierRun = (38.5 - 18.5) / 8;
+      const c2TierDrop = 5.40 / 8;
+      for (let r = 0; r < 8; r++) {
+        const baseX = 18.5 + c2TierRun * (r + 0.5);
+        const floorY = -c2TierDrop * (r + 1);
+        c2SeatZs.forEach((sz, ci) => {
+          const dz = sz - aimZ;
+          const curveX = Math.min(1.6, (dz * dz) * 0.0045);
+          const sx = Math.min(37.9, baseX + curveX);
+          placeSphereSeat(sx, floorY, sz, `B${r + 1}-${ci + 1}`, false, 0.14);
         });
       }
     }
@@ -5004,13 +5019,9 @@
     const totalMag = Math.hypot(totalX, totalY);
 
     const getCinema2FloorY = (tx, tz) => {
-      if (tx <= 15.0) return 0;
-      if (tx <= 24.0) {
-        if (tz >= -63.4 && tz <= -60.6) return 0; // Mid-level entry walkway
-        return 8.40 * ((24.0 - tx) / 9.0); // Steep Upper Stadium Bowl & Up-Stairs
-      }
-      if (tx < 35.2) return -3.50 * ((tx - 24.0) / 11.2); // Lower Bowl & Down-Stairs
-      return -3.50;
+      if (tx <= 18.5) return 0; // Top VIP Curved Balcony & Entry Landing
+      if (tx < 38.5) return -5.40 * ((tx - 18.5) / 20.0); // 8 Curved Declining Tiers & Down-Stairs
+      return -5.40;
     };
 
     const syncCinema2FloorY = () => {
@@ -5054,17 +5065,12 @@
         if (tx <= 13.05 && tz >= -73.05 && tz <= -70.95) return true;
         // Seg 2: x in [10.95, 13.05], z in [-73.05, -60.95]
         if (tx >= 10.95 && tx <= 13.05 && tz >= -73.05 && tz <= -60.95) return true;
-        // Mid-level entry walkway (x = 10.95..24.2, z = -63.05..-60.95)
-        if (tx >= 10.95 && tx <= 24.2 && tz >= -63.05 && tz <= -60.95) return true;
-        // Upper Stadium Bowl + Up-Stairs (x = 15.2..24.2, z = -93.5..-51.0, excluding entry bridge walls when x < 22.8)
-        if (tx >= 15.2 && tx <= 24.2 && tz >= -93.5 && tz <= -51.0) {
-          if (tx < 22.8 && tz >= -63.4 && tz <= -60.6) return false;
-          return true;
-        }
-        // Lower Bowl + Down-Stairs (x = 24.0..35.4, z = -93.5..-51.0)
-        if (tx >= 24.0 && tx <= 35.4 && tz >= -93.5 && tz <= -51.0) return true;
-        // Semi-Circular Stage Floor (center 33.5, -72.3, R <= 25.5m)
-        if (tx >= 35.0 && Math.hypot(tx - sphereDomeState.centerX, tz - sphereDomeState.centerZ) <= 25.5) return true;
+        // Landing: x in [10.95, 15.4], z in [-63.05, -60.95]
+        if (tx >= 10.95 && tx <= 15.4 && tz >= -63.05 && tz <= -60.95) return true;
+        // Top VIP Balcony + 8 Curved Declining Tiers + Stairs (x = 15.2..38.8, z = -98.0..-46.5)
+        if (tx >= 15.2 && tx <= 38.8 && tz >= -98.0 && tz <= -46.5) return true;
+        // Lower Pit Floor (center 24.0, -72.3, R <= 42.5m)
+        if (tx >= 38.0 && Math.hypot(tx - sphereDomeState.centerX, tz - sphereDomeState.centerZ) <= 42.5) return true;
         return false;
       };
 
