@@ -2365,17 +2365,34 @@
       c2LandingUnder.position.set(15.0, -1.75, -62.0);
       scene.add(c2LandingUnder);
 
-      // ===== GRAND CURVED CINEMA DISPLAY (IMAX / Panoramic Screen) =====
-      // Positioned on the front wall facing the audience, wrapping seamlessly in a gentle curve.
-      const screenRadius = 26.2;
-      const screenHeight = 16.0;
-      const screenCenterY = 5.30;
-      const screenThetaSpan = 0.52 * Math.PI; // ~93.6 degree wide panoramic curvature
+      // ===== RED HEMISPHERE DOME (Phase 1 Enclosing Surround) =====
+      const c2RedDome = new THREE.Mesh(
+        new THREE.SphereGeometry(
+          sphereDomeState.radius,
+          64, 36,
+          0, Math.PI * 2,
+          0, Math.PI * 0.5
+        ),
+        new THREE.MeshBasicMaterial({
+          color: 0xff0000,
+          fog: false,
+          side: THREE.BackSide
+        })
+      );
+      c2RedDome.position.set(sphereDomeState.centerX, sphereDomeState.centerY, sphereDomeState.centerZ);
+      scene.add(c2RedDome);
+
+      // ===== EXTRA-WIDE CURVED CINEMA DISPLAY (IMAX / Panoramic Screen) =====
+      // Hugs the inside of the red dome, spanning a massive ~158 degree panoramic arc.
+      const screenRadius = 26.82;
+      const screenHeight = 19.5;
+      const screenCenterY = 6.60;
+      const screenThetaSpan = 0.88 * Math.PI; // ~158.4 degree extra-wide panoramic curvature
       const screenThetaStart = 0.5 * Math.PI - screenThetaSpan / 2; // centered at +X (theta = PI/2)
 
       const domeScreenGeo = new THREE.CylinderGeometry(
         screenRadius, screenRadius, screenHeight,
-        72, 1, true,
+        96, 1, true,
         screenThetaStart, screenThetaSpan
       );
 
@@ -2409,7 +2426,7 @@
       const screenTopFrame = new THREE.Mesh(
         new THREE.CylinderGeometry(
           screenRadius - 0.04, screenRadius - 0.04, 0.40,
-          72, 1, true,
+          96, 1, true,
           screenThetaStart - 0.005, screenThetaSpan + 0.01
         ),
         c2BezelMat
@@ -2421,7 +2438,7 @@
       const screenBottomFrame = new THREE.Mesh(
         new THREE.CylinderGeometry(
           screenRadius - 0.04, screenRadius - 0.04, 0.40,
-          72, 1, true,
+          96, 1, true,
           screenThetaStart - 0.005, screenThetaSpan + 0.01
         ),
         c2BezelMat
@@ -2439,7 +2456,7 @@
       const screenGlowStrip = new THREE.Mesh(
         new THREE.CylinderGeometry(
           screenRadius - 0.06, screenRadius - 0.06, 0.06,
-          72, 1, true,
+          96, 1, true,
           screenThetaStart, screenThetaSpan
         ),
         screenGlowMat
@@ -2454,12 +2471,12 @@
         metalness: 0.15,
         side: THREE.DoubleSide
       });
-      const stageBaseHeight = (screenCenterY - screenHeight / 2) - sphereDomeState.floorY; // from -3.50 to -2.70
+      const stageBaseHeight = (screenCenterY - screenHeight / 2) - sphereDomeState.floorY;
       if (stageBaseHeight > 0.05) {
         const stagePlinth = new THREE.Mesh(
           new THREE.CylinderGeometry(
             screenRadius - 0.02, screenRadius - 0.02, stageBaseHeight,
-            72, 1, true,
+            96, 1, true,
             screenThetaStart - 0.005, screenThetaSpan + 0.01
           ),
           stageBaseMat
