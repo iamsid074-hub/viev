@@ -136,10 +136,10 @@
     rightDoor: null
   };
   const sphereDomeState = {
-    centerX: 37.5,
+    centerX: 33.5,
     centerY: -3.50,
     centerZ: -72.3,
-    radius: 22.5,
+    radius: 27.0,
     floorY: -3.50,
     video: null,
     tex: null,
@@ -2361,36 +2361,21 @@
       c2StageRim.position.set(sphereDomeState.centerX, sphereDomeState.floorY + 0.012, sphereDomeState.centerZ);
       scene.add(c2StageRim);
 
-      // Solid Rear Wall behind top Sky Row (x = 15.0) with tunnel entry cutout
-      const c2RearLeftWall = new THREE.Mesh(new THREE.PlaneGeometry(31.4, 24.0), c2WallMat);
+      // Solid Rear Wall behind top Sky Row (x = 15.0) — dark matte rear wall like real MSG Sphere
+      const c2RearLeftWall = new THREE.Mesh(new THREE.PlaneGeometry(37.0, 29.0), c2WallMat);
       c2RearLeftWall.rotation.y = Math.PI / 2;
-      c2RearLeftWall.position.set(15.0, 8.0, -79.1);
+      c2RearLeftWall.position.set(15.0, 10.5, -81.9);
       scene.add(c2RearLeftWall);
 
-      const c2RearRightWall = new THREE.Mesh(new THREE.PlaneGeometry(10.8, 24.0), c2WallMat);
+      const c2RearRightWall = new THREE.Mesh(new THREE.PlaneGeometry(16.0, 29.0), c2WallMat);
       c2RearRightWall.rotation.y = Math.PI / 2;
-      c2RearRightWall.position.set(15.0, 8.0, -55.2);
+      c2RearRightWall.position.set(15.0, 10.5, -52.6);
       scene.add(c2RearRightWall);
 
-      const c2LandingHeader = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 16.5), c2WallMat);
+      const c2LandingHeader = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 21.5), c2WallMat);
       c2LandingHeader.rotation.y = Math.PI / 2;
-      c2LandingHeader.position.set(15.0, 11.85, -62.0);
+      c2LandingHeader.position.set(15.0, 14.35, -62.0);
       scene.add(c2LandingHeader);
-
-      // Far Left & Far Right Outer Side Walls + Rear Ceiling (x = 15.0..37.5)
-      const c2LeftWall = new THREE.Mesh(new THREE.PlaneGeometry(22.8, 24.0), c2WallMat);
-      c2LeftWall.position.set(26.4, 8.0, -94.8);
-      scene.add(c2LeftWall);
-
-      const c2RightWallFar = new THREE.Mesh(new THREE.PlaneGeometry(22.8, 24.0), c2WallMat);
-      c2RightWallFar.rotation.y = Math.PI;
-      c2RightWallFar.position.set(26.4, 8.0, -49.8);
-      scene.add(c2RightWallFar);
-
-      const c2RearCeil = new THREE.Mesh(new THREE.PlaneGeometry(22.8, 45.2), c2CeilMat);
-      c2RearCeil.rotation.x = Math.PI / 2;
-      c2RearCeil.position.set(26.4, 19.0, -72.3);
-      scene.add(c2RearCeil);
 
       // Lower Bowl: 5 Declining Tiers (x = 24.0..35.2, y = 0 -> -3.50)
       const tierCount = 5;
@@ -2399,11 +2384,11 @@
       for (let t = 0; t < tierCount; t++) {
         const tx = 24.0 + tierRun * (t + 0.5);
         const tyTop = -tierDrop * (t + 1);
-        const tierL = new THREE.Mesh(new THREE.BoxGeometry(tierRun + 0.04, 4.0, 31.4), tFloorMat);
-        tierL.position.set(tx, tyTop - 2.0, -79.1);
+        const tierL = new THREE.Mesh(new THREE.BoxGeometry(tierRun + 0.04, 4.0, 36.6), tFloorMat);
+        tierL.position.set(tx, tyTop - 2.0, -81.7);
         scene.add(tierL);
-        const tierR = new THREE.Mesh(new THREE.BoxGeometry(tierRun + 0.04, 4.0, 10.8), tFloorMat);
-        tierR.position.set(tx, tyTop - 2.0, -55.2);
+        const tierR = new THREE.Mesh(new THREE.BoxGeometry(tierRun + 0.04, 4.0, 15.6), tFloorMat);
+        tierR.position.set(tx, tyTop - 2.0, -52.8);
         scene.add(tierR);
       }
 
@@ -2414,18 +2399,19 @@
       for (let t = 0; t < uTierCount; t++) {
         const ux = 24.0 - uTierRun * (t + 0.5);
         const uyTop = uTierRise * (t + 1);
-        const uTierL = new THREE.Mesh(new THREE.BoxGeometry(uTierRun + 0.04, uyTop + 3.6, 29.0), tFloorMat);
-        uTierL.position.set(ux, (uyTop - 3.6) / 2, -80.3);
+        const uTierL = new THREE.Mesh(new THREE.BoxGeometry(uTierRun + 0.04, uyTop + 3.6, 34.2), tFloorMat);
+        uTierL.position.set(ux, (uyTop - 3.6) / 2, -82.9);
         scene.add(uTierL);
-        const uTierR = new THREE.Mesh(new THREE.BoxGeometry(uTierRun + 0.04, uyTop + 3.6, 10.8), tFloorMat);
-        uTierR.position.set(ux, (uyTop - 3.6) / 2, -55.2);
+        const uTierR = new THREE.Mesh(new THREE.BoxGeometry(uTierRun + 0.04, uyTop + 3.6, 15.6), tFloorMat);
+        uTierR.position.set(ux, (uyTop - 3.6) / 2, -52.8);
         scene.add(uTierR);
       }
 
-      // Towering 180° Semi-Circular Spherical Dome Screen (front + left + right + overhead sky!)
+      // Towering 266° Spherical Dome Screen (R = 27.0m, wraps front + left + right + overhead sky right up to x=15.01m!)
+      // Zero grey side walls or flat ceiling — 100% immersive Sphere Screen like real MSG Sphere!
       const domeScreenGeo = new THREE.SphereGeometry(
-        sphereDomeState.radius, 64, 36,
-        Math.PI * 0.48, Math.PI * 1.04,
+        sphereDomeState.radius, 72, 40,
+        Math.PI * 0.26, Math.PI * 1.48,
         0.02, Math.PI * 0.49
       );
       const dUv = domeScreenGeo.attributes.uv;
@@ -5077,8 +5063,8 @@
         }
         // Lower Bowl + Down-Stairs (x = 24.0..35.4, z = -93.5..-51.0)
         if (tx >= 24.0 && tx <= 35.4 && tz >= -93.5 && tz <= -51.0) return true;
-        // Semi-Circular Stage Floor (center 37.5, -72.3, R <= 21.2m)
-        if (tx >= 35.0 && Math.hypot(tx - sphereDomeState.centerX, tz - sphereDomeState.centerZ) <= 21.2) return true;
+        // Semi-Circular Stage Floor (center 33.5, -72.3, R <= 25.5m)
+        if (tx >= 35.0 && Math.hypot(tx - sphereDomeState.centerX, tz - sphereDomeState.centerZ) <= 25.5) return true;
         return false;
       };
 
