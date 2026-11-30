@@ -136,10 +136,10 @@
     rightDoor: null
   };
   const sphereDomeState = {
-    centerX: 28.5,
+    centerX: 37.5,
     centerY: -3.50,
     centerZ: -72.3,
-    radius: 21.5,
+    radius: 22.5,
     floorY: -3.50,
     video: null,
     tex: null,
@@ -2276,22 +2276,42 @@
       addClosedTunnelBox(10.6, 13.4, -70.6, -63.4, 0, 3.6, { floor: true, backX: true, frontX: true });
       // Corner 2 (x = 10.6..13.4, z = -63.4..-60.6) -> open at -Z (in) and +X (left turn)
       addClosedTunnelBox(10.6, 13.4, -63.4, -60.6, 0, 3.6, { floor: true, backX: true, rightZ: true });
-      // Segment 3: Left Turn Flat Landing (x = 13.4..15.0) + Open-Left 14 Down Stairs (x = 15.0..26.2, y = 0 -> -3.50)
+      // Segment 3: Mid-Level Entry Bridge (x = 13.4..24.0, y = 0.0) -> Down-Stairs (x = 24.0..35.2, y = 0 -> -3.50) & Steep Up-Stairs (x = 24.0..15.2, y = 0 -> +8.40)
       addClosedTunnelBox(13.4, 15.0, -63.4, -60.6, 0, 3.6, { floor: true, leftZ: true, rightZ: true });
 
-      // 14 Down-Stairs Steps from x = 15.0 (y = 0.0) down to x = 26.2 (y = -3.50) — Left wall REMOVED so Cinema 2 opens on Left!
+      // Mid-level entry walkway inside hall (x = 15.0..24.0, z = -63.4..-60.6, y = 0.0)
+      const midEntryWalk = new THREE.Mesh(new THREE.BoxGeometry(9.0, 0.4, 2.8), tFloorMat);
+      midEntryWalk.position.set(19.5, -0.2, -62.0);
+      scene.add(midEntryWalk);
+
+      // 14 Down-Stairs Steps from x = 24.0 (y = 0.0) down to x = 35.2 (y = -3.50)
       const stCount = 14;
-      const stW = (26.2 - 15.0) / stCount;
+      const stW = (35.2 - 24.0) / stCount;
       const stDrop = 3.50 / stCount;
       for (let i = 0; i < stCount; i++) {
-        const sx = 15.0 + stW * (i + 0.5);
+        const sx = 24.0 + stW * (i + 0.5);
         const syTop = -stDrop * (i + 1);
         const stepMesh = new THREE.Mesh(new THREE.BoxGeometry(stW + 0.02, 1.6, 2.8), tFloorMat);
         stepMesh.position.set(sx, syTop - 0.8, -62.0);
         scene.add(stepMesh);
         const nosing = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.025, 2.74), stepGoldMat);
-        nosing.position.set(15.0 + stW * i, -stDrop * i + 0.01, -62.0);
+        nosing.position.set(24.0 + stW * i, -stDrop * i + 0.01, -62.0);
         scene.add(nosing);
+      }
+
+      // 12 Steep Up-Stairs Steps from x = 24.0 (y = 0.0) UP to x = 15.0 (y = +8.40) at z = -65.6..-63.6
+      const upCount = 12;
+      const upW = (24.0 - 15.0) / upCount;
+      const upRise = 8.40 / upCount;
+      for (let i = 0; i < upCount; i++) {
+        const ux = 24.0 - upW * (i + 0.5);
+        const uyTop = upRise * (i + 1);
+        const uStep = new THREE.Mesh(new THREE.BoxGeometry(upW + 0.02, uyTop + 3.6, 2.2), tFloorMat);
+        uStep.position.set(ux, (uyTop - 3.6) / 2, -64.7);
+        scene.add(uStep);
+        const uNosing = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.03, 2.12), cyanNeonMat);
+        uNosing.position.set(24.0 - upW * i, upRise * i + 0.015, -64.7);
+        scene.add(uNosing);
       }
 
       // Sleek Cyan Neon Tunnel Ribs (Seg 1 & Seg 2)
@@ -2318,13 +2338,12 @@
         scene.add(ribTop);
       });
 
-      // 180° Semi-Circular Las Vegas Sphere Cinema Hall (Center 28.5, -3.50, -72.3, R = 21.5m)
-      // Rear solid wall sits cleanly at x = 15.0 so NOTHING ever pokes into Gate 2 corridor!
+      // 180° Semi-Circular Las Vegas Sphere Cinema Hall (Center 37.5, -3.50, -72.3, R = 22.5m)
       const c2WallMat = new THREE.MeshStandardMaterial({ color: 0x0b0d13, roughness: 0.82, metalness: 0.08, side: THREE.DoubleSide });
       const c2FloorMat = new THREE.MeshStandardMaterial({ color: 0x090b10, roughness: 0.50, metalness: 0.25 });
       const c2CeilMat = new THREE.MeshStandardMaterial({ color: 0x06070b, roughness: 0.90, metalness: 0.05, side: THREE.DoubleSide });
 
-      // Full Semi-Circular Stage Floor (x = 15.0..50.0, y = -3.50m)
+      // Full Semi-Circular Stage Floor (y = -3.50m)
       const c2StageFloor = new THREE.Mesh(
         new THREE.CircleGeometry(sphereDomeState.radius + 0.3, 72),
         c2FloorMat
@@ -2333,7 +2352,7 @@
       c2StageFloor.position.set(sphereDomeState.centerX, sphereDomeState.floorY, sphereDomeState.centerZ);
       scene.add(c2StageFloor);
 
-      // Subtle glowing cyan semi-circular stage rim on the front 180° screen side
+      // Subtle glowing cyan semi-circular stage rim
       const c2StageRim = new THREE.Mesh(
         new THREE.RingGeometry(sphereDomeState.radius - 0.35, sphereDomeState.radius - 0.15, 64, 1, -Math.PI * 0.52, Math.PI * 1.04),
         cyanNeonMat
@@ -2342,52 +2361,65 @@
       c2StageRim.position.set(sphereDomeState.centerX, sphereDomeState.floorY + 0.012, sphereDomeState.centerZ);
       scene.add(c2StageRim);
 
-      // Solid Rear Wall behind the top row of seats (x = 15.0, left & right of stairs) + Landing Header
-      const c2RearLeftWall = new THREE.Mesh(new THREE.PlaneGeometry(30.4, 22.5), c2WallMat);
+      // Solid Rear Wall behind top Sky Row (x = 15.0) with tunnel entry cutout
+      const c2RearLeftWall = new THREE.Mesh(new THREE.PlaneGeometry(31.4, 24.0), c2WallMat);
       c2RearLeftWall.rotation.y = Math.PI / 2;
-      c2RearLeftWall.position.set(15.0, 7.5, -78.6);
+      c2RearLeftWall.position.set(15.0, 8.0, -79.1);
       scene.add(c2RearLeftWall);
 
-      const c2RearRightWall = new THREE.Mesh(new THREE.PlaneGeometry(9.8, 22.5), c2WallMat);
+      const c2RearRightWall = new THREE.Mesh(new THREE.PlaneGeometry(10.8, 24.0), c2WallMat);
       c2RearRightWall.rotation.y = Math.PI / 2;
-      c2RearRightWall.position.set(15.0, 7.5, -55.7);
+      c2RearRightWall.position.set(15.0, 8.0, -55.2);
       scene.add(c2RearRightWall);
 
-      const c2LandingHeader = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 15.0), c2WallMat);
+      const c2LandingHeader = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 16.5), c2WallMat);
       c2LandingHeader.rotation.y = Math.PI / 2;
-      c2LandingHeader.position.set(15.0, 11.1, -62.0);
+      c2LandingHeader.position.set(15.0, 11.85, -62.0);
       scene.add(c2LandingHeader);
 
-      // Far Left & Far Right Outer Side Walls (z = -93.8 and z = -50.8, outside the 180° screen!) + Rear Ceiling
-      const c2LeftWall = new THREE.Mesh(new THREE.PlaneGeometry(14.0, 22.5), c2WallMat);
-      c2LeftWall.position.set(22.0, 7.5, -93.8);
+      // Far Left & Far Right Outer Side Walls + Rear Ceiling (x = 15.0..37.5)
+      const c2LeftWall = new THREE.Mesh(new THREE.PlaneGeometry(22.8, 24.0), c2WallMat);
+      c2LeftWall.position.set(26.4, 8.0, -94.8);
       scene.add(c2LeftWall);
 
-      const c2RightWallFar = new THREE.Mesh(new THREE.PlaneGeometry(14.0, 22.5), c2WallMat);
+      const c2RightWallFar = new THREE.Mesh(new THREE.PlaneGeometry(22.8, 24.0), c2WallMat);
       c2RightWallFar.rotation.y = Math.PI;
-      c2RightWallFar.position.set(22.0, 7.5, -50.8);
+      c2RightWallFar.position.set(26.4, 8.0, -49.8);
       scene.add(c2RightWallFar);
 
-      const c2RearCeil = new THREE.Mesh(new THREE.PlaneGeometry(14.0, 43.2), c2CeilMat);
+      const c2RearCeil = new THREE.Mesh(new THREE.PlaneGeometry(22.8, 45.2), c2CeilMat);
       c2RearCeil.rotation.x = Math.PI / 2;
-      c2RearCeil.position.set(22.0, 18.0, -72.3);
+      c2RearCeil.position.set(26.4, 19.0, -72.3);
       scene.add(c2RearCeil);
 
-      // 5 Declining Seating Tiers spanning BOTH Left & Right sides (x = 15.0..26.2, z = -93.8..-50.8)
+      // Lower Bowl: 5 Declining Tiers (x = 24.0..35.2, y = 0 -> -3.50)
       const tierCount = 5;
-      const tierRun = (26.2 - 15.0) / tierCount;
+      const tierRun = (35.2 - 24.0) / tierCount;
       const tierDrop = 3.50 / tierCount;
       for (let t = 0; t < tierCount; t++) {
-        const tx = 15.0 + tierRun * (t + 0.5);
+        const tx = 24.0 + tierRun * (t + 0.5);
         const tyTop = -tierDrop * (t + 1);
-        // Left tiers (z = -93.8..-63.4)
-        const tierL = new THREE.Mesh(new THREE.BoxGeometry(tierRun + 0.04, 4.0, 30.4), tFloorMat);
-        tierL.position.set(tx, tyTop - 2.0, -78.6);
+        const tierL = new THREE.Mesh(new THREE.BoxGeometry(tierRun + 0.04, 4.0, 31.4), tFloorMat);
+        tierL.position.set(tx, tyTop - 2.0, -79.1);
         scene.add(tierL);
-        // Right tiers (z = -60.6..-50.8)
-        const tierR = new THREE.Mesh(new THREE.BoxGeometry(tierRun + 0.04, 4.0, 9.8), tFloorMat);
-        tierR.position.set(tx, tyTop - 2.0, -55.7);
+        const tierR = new THREE.Mesh(new THREE.BoxGeometry(tierRun + 0.04, 4.0, 10.8), tFloorMat);
+        tierR.position.set(tx, tyTop - 2.0, -55.2);
         scene.add(tierR);
+      }
+
+      // Upper Steep Stadium Bowl: 6 Extreme-Rake Tiers (x = 24.0 -> 15.0, rising y = +1.40 -> +8.40!)
+      const uTierCount = 6;
+      const uTierRun = (24.0 - 15.0) / uTierCount;
+      const uTierRise = 8.40 / uTierCount;
+      for (let t = 0; t < uTierCount; t++) {
+        const ux = 24.0 - uTierRun * (t + 0.5);
+        const uyTop = uTierRise * (t + 1);
+        const uTierL = new THREE.Mesh(new THREE.BoxGeometry(uTierRun + 0.04, uyTop + 3.6, 29.0), tFloorMat);
+        uTierL.position.set(ux, (uyTop - 3.6) / 2, -80.3);
+        scene.add(uTierL);
+        const uTierR = new THREE.Mesh(new THREE.BoxGeometry(uTierRun + 0.04, uyTop + 3.6, 10.8), tFloorMat);
+        uTierR.position.set(ux, (uyTop - 3.6) / 2, -55.2);
+        scene.add(uTierR);
       }
 
       // Towering 180° Semi-Circular Spherical Dome Screen (front + left + right + overhead sky!)
@@ -4068,44 +4100,58 @@
       cinemaSeats.push({ label, x, floorY, z, isVip: true });
     }
 
-    // Cinema 2 Curved Declining Seats on BOTH Left & Right Sides (following semi-circular arc around Dome center)
+    // Cinema 2 Extreme-Rake Curved Stadium Seats: Lower Bowl (B1..B5: y=-0.7..-3.5) + Steep Upper Bowl (U1..U6: y=+1.4..+8.4)
     {
-      const c2TierRun = (26.2 - 15.0) / 5;
-      const c2TierDrop = 3.50 / 5;
-      // Left wing + Center-left + Right wing (keeping z = -63.4..-60.6 stairs clear)
-      const c2SeatZs = [-86.5, -84.2, -81.9, -79.6, -77.3, -75.0, -71.2, -68.9, -66.6, -64.4, -58.8, -56.5, -54.2];
-      const aimX = sphereDomeState.centerX + 18.0; // Focus point inside front dome
+      const aimX = sphereDomeState.centerX + 19.0;
       const aimZ = sphereDomeState.centerZ;
+      const c2LowerZs = [-86.5, -84.2, -81.9, -79.6, -77.3, -75.0, -71.2, -68.9, -66.6, -64.4, -58.8, -56.5, -54.2];
+      const c2UpperZs = [-86.5, -84.2, -81.9, -79.6, -77.3, -75.0, -71.2, -68.9, -66.8, -58.8, -56.5, -54.2];
+
+      const placeSphereSeat = (sx, floorY, sz, label, isVipSeat, pitchAngle) => {
+        const g = new THREE.Group();
+        g.position.set(sx, floorY, sz);
+        g.rotation.y = Math.atan2(aimX - sx, aimZ - sz);
+        buildVievSeat(g, isVipSeat ? vipGeo : seatGeo, isVipSeat, label);
+        scene.add(g);
+        cinemaSeatColliders.push({
+          minX: sx - 0.42, maxX: sx + 0.42,
+          minZ: sz - 0.48, maxZ: sz + 0.48,
+          minY: floorY
+        });
+        cinemaSeats.push({
+          label,
+          x: sx,
+          floorY,
+          z: sz,
+          isVip: isVipSeat,
+          isSphere: true,
+          lookYaw: Math.atan2(-(aimX - sx), -(aimZ - sz)),
+          basePitch: pitchAngle
+        });
+      };
+
+      // Lower Bowl (5 tiers: x = 24.0..35.2, y = -0.7..-3.50)
+      const c2TierRun = (35.2 - 24.0) / 5;
+      const c2TierDrop = 3.50 / 5;
       for (let r = 0; r < 5; r++) {
-        const baseX = 15.0 + c2TierRun * (r + 0.5);
+        const baseX = 24.0 + c2TierRun * (r + 0.5);
         const floorY = -c2TierDrop * (r + 1);
-        c2SeatZs.forEach((sz, ci) => {
-          // Subtle semi-circular curve: outer Z seats curve slightly forward (+X) to hug the sphere!
+        c2LowerZs.forEach((sz, ci) => {
           const dz = sz - aimZ;
-          const curveX = Math.min(1.85, (dz * dz) * 0.0055);
-          const sx = Math.min(25.6, baseX + curveX);
-          const lookYaw = Math.atan2(-(aimX - sx), -(aimZ - sz));
-          const label = `B${r + 1}-${ci + 1}`;
-          const g = new THREE.Group();
-          g.position.set(sx, floorY, sz);
-          g.rotation.y = Math.atan2(aimX - sx, aimZ - sz); // Seat local +Z faces inward toward dome!
-          buildVievSeat(g, seatGeo, false, label);
-          scene.add(g);
-          cinemaSeatColliders.push({
-            minX: sx - 0.42, maxX: sx + 0.42,
-            minZ: sz - 0.48, maxZ: sz + 0.48,
-            minY: floorY
-          });
-          cinemaSeats.push({
-            label,
-            x: sx,
-            floorY,
-            z: sz,
-            isVip: false,
-            isSphere: true,
-            lookYaw,
-            basePitch: 0.14
-          });
+          const curveX = Math.min(1.65, (dz * dz) * 0.0045);
+          const sx = Math.min(34.6, baseX + curveX);
+          placeSphereSeat(sx, floorY, sz, `B${r + 1}-${ci + 1}`, false, 0.16);
+        });
+      }
+
+      // Steep Upper Stadium Bowl (6 tiers: x = 24.0 -> 15.0, y = +1.40 -> +8.40)
+      const uTierRun = (24.0 - 15.0) / 6;
+      const uTierRise = 8.40 / 6;
+      for (let r = 0; r < 6; r++) {
+        const sx = 24.0 - uTierRun * (r + 0.5);
+        const floorY = uTierRise * (r + 1);
+        c2UpperZs.forEach((sz, ci) => {
+          placeSphereSeat(sx, floorY, sz, `U${r + 1}-${ci + 1}`, r >= 4, 0.05);
         });
       }
     }
@@ -4971,15 +5017,19 @@
     let totalY = normKeyY + joyY;
     const totalMag = Math.hypot(totalX, totalY);
 
+    const getCinema2FloorY = (tx, tz) => {
+      if (tx <= 15.0) return 0;
+      if (tx <= 24.0) {
+        if (tz >= -63.4 && tz <= -60.6) return 0; // Mid-level entry walkway
+        return 8.40 * ((24.0 - tx) / 9.0); // Steep Upper Stadium Bowl & Up-Stairs
+      }
+      if (tx < 35.2) return -3.50 * ((tx - 24.0) / 11.2); // Lower Bowl & Down-Stairs
+      return -3.50;
+    };
+
     const syncCinema2FloorY = () => {
       if (camera.position.x <= 5.8) return;
-      let floorY = 0;
-      if (camera.position.x >= 26.2) {
-        floorY = -3.50;
-      } else if (camera.position.x > 15.0) {
-        floorY = -3.50 * ((camera.position.x - 15.0) / 11.2);
-      }
-      const targetEyeY = floorY + cameraY;
+      const targetEyeY = getCinema2FloorY(camera.position.x, camera.position.z) + cameraY;
       if (Math.abs(targetEyeY - camera.position.y) < 0.02) {
         camera.position.y = targetEyeY;
       } else {
@@ -5018,18 +5068,25 @@
         if (tx <= 13.05 && tz >= -73.05 && tz <= -70.95) return true;
         // Seg 2: x in [10.95, 13.05], z in [-73.05, -60.95]
         if (tx >= 10.95 && tx <= 13.05 && tz >= -73.05 && tz <= -60.95) return true;
-        // Seg 3 Landing: x in [10.95, 15.2], z in [-63.05, -60.95]
-        if (tx >= 10.95 && tx <= 15.2 && tz >= -63.05 && tz <= -60.95) return true;
-        // Declining seating + stairs on both left & right sides (x = 15.0..26.5, z = -92.5..-51.5)
-        if (tx >= 15.0 && tx <= 26.5 && tz >= -92.5 && tz <= -51.5) return true;
-        // Full Semi-Circular Stage Floor (center 28.5, -72.3, R <= 20.5m)
-        if (tx >= 26.2 && Math.hypot(tx - sphereDomeState.centerX, tz - sphereDomeState.centerZ) <= 20.5) return true;
+        // Mid-level entry walkway (x = 10.95..24.2, z = -63.05..-60.95)
+        if (tx >= 10.95 && tx <= 24.2 && tz >= -63.05 && tz <= -60.95) return true;
+        // Upper Stadium Bowl + Up-Stairs (x = 15.2..24.2, z = -93.5..-51.0, excluding entry bridge walls when x < 22.8)
+        if (tx >= 15.2 && tx <= 24.2 && tz >= -93.5 && tz <= -51.0) {
+          if (tx < 22.8 && tz >= -63.4 && tz <= -60.6) return false;
+          return true;
+        }
+        // Lower Bowl + Down-Stairs (x = 24.0..35.4, z = -93.5..-51.0)
+        if (tx >= 24.0 && tx <= 35.4 && tz >= -93.5 && tz <= -51.0) return true;
+        // Semi-Circular Stage Floor (center 37.5, -72.3, R <= 21.2m)
+        if (tx >= 35.0 && Math.hypot(tx - sphereDomeState.centerX, tz - sphereDomeState.centerZ) <= 21.2) return true;
         return false;
       };
 
       if (camera.position.x > 5.8) {
+        const curFloorY = getCinema2FloorY(camera.position.x, camera.position.z);
         const c2Blocked = (tx, tz) => {
-          const fy = tx >= 26.2 ? -3.50 : (tx > 15.0 ? -3.50 * ((tx - 15.0) / 11.2) : 0);
+          const fy = getCinema2FloorY(tx, tz);
+          if (Math.abs(fy - curFloorY) > 1.35) return true; // Prevent jumping off high tiers onto entry bridge
           for (let i = 0; i < cinemaSeatColliders.length; i++) {
             const c = cinemaSeatColliders[i];
             if (Math.abs(fy - c.minY) < 0.85 && tx >= c.minX - 0.24 && tx <= c.maxX + 0.24 && tz >= c.minZ - 0.24 && tz <= c.maxZ + 0.24) {
