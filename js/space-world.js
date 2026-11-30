@@ -1701,7 +1701,7 @@
       metalness: 0.01,
       side: THREE.FrontSide
     });
-    // Split Right Wall cleanly around Gate 2 doorway (z = -73.3 to -70.7, y = 0..3.55)
+    // Solid continuous Right Wall
     const addRightWallPanel = (zMin, zMax, yMin, yMax) => {
       const w = zMax - zMin;
       const h = yMax - yMin;
@@ -1721,9 +1721,7 @@
       mesh.position.set(halfW, (yMin + yMax) / 2, (zMin + zMax) / 2);
       scene.add(mesh);
     };
-    addRightWallPanel(-70.7, 8.0, 0, MALL_HEIGHT);
-    addRightWallPanel(-76.0, -73.3, 0, MALL_HEIGHT);
-    addRightWallPanel(-73.3, -70.7, 3.55, MALL_HEIGHT);
+    addRightWallPanel(-76.0, 8.0, 0, MALL_HEIGHT);
 
     // 4.1. Right Wall & Ceiling Junction: Glowing Yellow Architectural Cove & Sconce Lamps
     const corniceZ = -MALL_LENGTH / 2 + 8;
@@ -2151,400 +2149,7 @@
     gateSignMesh.position.set(doorCenterX, doorOpenH + 0.54, zEndWall + woodWallDepth / 2 + 0.04);
     scene.add(gateSignMesh);
 
-    // Architectural "GATE 2" Sliding Doors + Futuristic VIEV SPHERE 4DX Dome Hall (x > +6.0m, z = -72.0m)
-    gate2State.x = halfW;
-    {
-      const g2Z = gate2State.z;
-      const g2W = 2.6;
-      const g2H = 3.55;
-      const g2LeafTex = createPremiumDoorLeafTexture();
-      const g2LeafMat = new THREE.MeshStandardMaterial({ map: g2LeafTex, roughness: 0.44, metalness: 0.14 });
-
-      // Brushed brass perimeter frame around real doorway cutout
-      const g2TopTrim = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.10, g2W + 0.24), doorBrassTrimMat);
-      g2TopTrim.position.set(halfW - 0.04, g2H + 0.05, g2Z);
-      scene.add(g2TopTrim);
-      [-g2W / 2 - 0.06, g2W / 2 + 0.06].forEach((dz) => {
-        const jamb = new THREE.Mesh(new THREE.BoxGeometry(0.22, g2H, 0.12), doorBrassTrimMat);
-        jamb.position.set(halfW - 0.04, g2H / 2, g2Z + dz);
-        scene.add(jamb);
-      });
-
-      // Sliding Double Doors (slide along Z when approaching Gate 2)
-      const makeGate2Leaf = (dz, handleOffset) => {
-        const grp = new THREE.Group();
-        grp.position.set(halfW - 0.05, 0, g2Z + dz);
-        const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.06, g2H - 0.04, g2W / 2 - 0.02), g2LeafMat);
-        leaf.position.set(0, (g2H - 0.04) / 2, 0);
-        grp.add(leaf);
-        const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.95, 14), doorBrassTrimMat);
-        handle.position.set(-0.05, 1.35, handleOffset);
-        grp.add(handle);
-        scene.add(grp);
-        return grp;
-      };
-      gate2State.leftDoor = makeGate2Leaf(-g2W / 4, 0.48);
-      gate2State.rightDoor = makeGate2Leaf(g2W / 4, -0.48);
-
-      // Illuminated "GATE 2 · SPHERE 4DX" Plaque above doors
-      const g2Canv = document.createElement('canvas');
-      g2Canv.width = 512;
-      g2Canv.height = 128;
-      const g2Ctx = g2Canv.getContext('2d');
-      g2Ctx.fillStyle = '#140c08';
-      g2Ctx.fillRect(0, 0, 512, 128);
-      g2Ctx.strokeStyle = '#d4af37';
-      g2Ctx.lineWidth = 4;
-      g2Ctx.strokeRect(8, 8, 496, 112);
-      g2Ctx.fillStyle = '#f2cf74';
-      g2Ctx.font = '600 44px "Cinzel", Georgia, serif';
-      g2Ctx.textAlign = 'center';
-      g2Ctx.textBaseline = 'middle';
-      g2Ctx.fillText('GATE 2 · SPHERE 4DX', 256, 66);
-      const g2SignTex = new THREE.CanvasTexture(g2Canv);
-      g2SignTex.colorSpace = THREE.SRGBColorSpace;
-      const g2SignMesh = new THREE.Mesh(
-        new THREE.PlaneGeometry(2.4, 0.55),
-        new THREE.MeshStandardMaterial({ map: g2SignTex, emissiveMap: g2SignTex, emissive: new THREE.Color(0xffe08a), emissiveIntensity: 0.35, roughness: 0.35 })
-      );
-      g2SignMesh.rotation.y = -Math.PI / 2;
-      g2SignMesh.position.set(halfW - 0.14, g2H + 0.50, g2Z);
-      scene.add(g2SignMesh);
-
-      // Closed Multi-Turn Tunnel: Small Lane (+X: 6.0->13.4, z=-72) -> Right Turn (+Z: -73.4->-60.6, x=12.0) -> Left Turn + Down Stairs (+X: 10.6->19.6, z=-62.0) -> Large Spherical Room
-      const tWallMat = new THREE.MeshStandardMaterial({ color: 0x0b0d14, roughness: 0.55, metalness: 0.35, side: THREE.DoubleSide });
-      const tFloorMat = new THREE.MeshStandardMaterial({ color: 0x10131c, roughness: 0.42, metalness: 0.40 });
-      const cyanNeonMat = new THREE.MeshStandardMaterial({
-        color: 0x38bdf8,
-        emissive: new THREE.Color(0x0ea5e9),
-        emissiveIntensity: 1.35,
-        roughness: 0.2
-      });
-      const stepGoldMat = new THREE.MeshStandardMaterial({
-        color: 0xf2cf74,
-        emissive: new THREE.Color(0xd99b26),
-        emissiveIntensity: 0.85,
-        roughness: 0.25
-      });
-
-      const addClosedTunnelBox = (x1, x2, z1, z2, yBot, yTop, walls) => {
-        const w = x2 - x1;
-        const l = z2 - z1;
-        const cx = (x1 + x2) / 2;
-        const cz = (z1 + z2) / 2;
-        const h = yTop - yBot;
-        const cy = (yBot + yTop) / 2;
-        if (walls.floor) {
-          const fl = new THREE.Mesh(new THREE.PlaneGeometry(w, l), tFloorMat);
-          fl.rotation.x = -Math.PI / 2;
-          fl.position.set(cx, yBot + 0.002, cz);
-          scene.add(fl);
-        }
-        const ceil = new THREE.Mesh(new THREE.PlaneGeometry(w, l), tWallMat);
-        ceil.rotation.x = Math.PI / 2;
-        ceil.position.set(cx, yTop, cz);
-        scene.add(ceil);
-        if (walls.leftZ) {
-          const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), tWallMat);
-          m.position.set(cx, cy, z1);
-          scene.add(m);
-        }
-        if (walls.rightZ) {
-          const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), tWallMat);
-          m.position.set(cx, cy, z2);
-          scene.add(m);
-        }
-        if (walls.backX) {
-          const m = new THREE.Mesh(new THREE.PlaneGeometry(l, h), tWallMat);
-          m.rotation.y = Math.PI / 2;
-          m.position.set(x1, cy, cz);
-          scene.add(m);
-        }
-        if (walls.frontX) {
-          const m = new THREE.Mesh(new THREE.PlaneGeometry(l, h), tWallMat);
-          m.rotation.y = Math.PI / 2;
-          m.position.set(x2, cy, cz);
-          scene.add(m);
-        }
-      };
-
-      // Segment 1: Small Lane (+X from 6.0 to 13.4, z = -73.4 to -70.6)
-      addClosedTunnelBox(6.0, 10.6, -73.4, -70.6, 0, 3.6, { floor: true, leftZ: true, rightZ: true });
-      // Corner 1 (x = 10.6..13.4, z = -73.4..-70.6) -> open at -X (in) and +Z (right turn)
-      addClosedTunnelBox(10.6, 13.4, -73.4, -70.6, 0, 3.6, { floor: true, leftZ: true, frontX: true });
-      // Segment 2: Right Turn (+Z from -70.6 to -63.4, x = 10.6 to 13.4)
-      addClosedTunnelBox(10.6, 13.4, -70.6, -63.4, 0, 3.6, { floor: true, backX: true, frontX: true });
-      // Corner 2 (x = 10.6..13.4, z = -63.4..-60.6) -> open at -Z (in) and +X (left turn)
-      addClosedTunnelBox(10.6, 13.4, -63.4, -60.6, 0, 3.6, { floor: true, backX: true, rightZ: true });
-      // Segment 3: Mid-Level Entry Bridge (x = 13.4..24.0, y = 0.0) -> 14 Down-Stairs (x = 24.0..35.2, y = 0 -> -3.50) -> Empty Hall
-      addClosedTunnelBox(13.4, 15.0, -63.4, -60.6, 0, 3.6, { floor: true, leftZ: true, rightZ: true });
-
-      // Mid-level entry walkway inside hall (x = 15.0..24.0, z = -63.4..-60.6, y = 0.0)
-      const midEntryWalk = new THREE.Mesh(new THREE.BoxGeometry(9.0, 0.4, 2.8), tFloorMat);
-      midEntryWalk.position.set(19.5, -0.2, -62.0);
-      scene.add(midEntryWalk);
-
-      // 14 Down-Stairs Steps from x = 24.0 (y = 0.0) down to x = 35.2 (y = -3.50)
-      const stCount = 14;
-      const stW = (35.2 - 24.0) / stCount;
-      const stDrop = 3.50 / stCount;
-      for (let i = 0; i < stCount; i++) {
-        const sx = 24.0 + stW * (i + 0.5);
-        const syTop = -stDrop * (i + 1);
-        const stepMesh = new THREE.Mesh(new THREE.BoxGeometry(stW + 0.02, 1.6, 2.8), tFloorMat);
-        stepMesh.position.set(sx, syTop - 0.8, -62.0);
-        scene.add(stepMesh);
-        const nosing = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.025, 2.74), stepGoldMat);
-        nosing.position.set(24.0 + stW * i, -stDrop * i + 0.01, -62.0);
-        scene.add(nosing);
-      }
-
-      // Sleek Cyan Neon Tunnel Ribs (Seg 1 & Seg 2)
-      [7.2, 9.2].forEach((rx) => {
-        const ribL = new THREE.Mesh(new THREE.BoxGeometry(0.05, 3.5, 0.05), cyanNeonMat);
-        ribL.position.set(rx, 1.75, -73.36);
-        scene.add(ribL);
-        const ribR = new THREE.Mesh(new THREE.BoxGeometry(0.05, 3.5, 0.05), cyanNeonMat);
-        ribR.position.set(rx, 1.75, -70.64);
-        scene.add(ribR);
-        const ribTop = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 2.76), cyanNeonMat);
-        ribTop.position.set(rx, 3.56, -72.0);
-        scene.add(ribTop);
-      });
-      [-68.5, -65.5].forEach((rz) => {
-        const ribL = new THREE.Mesh(new THREE.BoxGeometry(0.05, 3.5, 0.05), cyanNeonMat);
-        ribL.position.set(10.64, 1.75, rz);
-        scene.add(ribL);
-        const ribR = new THREE.Mesh(new THREE.BoxGeometry(0.05, 3.5, 0.05), cyanNeonMat);
-        ribR.position.set(13.36, 1.75, rz);
-        scene.add(ribR);
-        const ribTop = new THREE.Mesh(new THREE.BoxGeometry(2.76, 0.05, 0.05), cyanNeonMat);
-        ribTop.position.set(12.0, 3.56, rz);
-        scene.add(ribTop);
-      });
-
-      // Empty Dark Matte Inspection Room (Center 33.5, -3.50, -72.3, R = 27.0m) + Custom Fan-Shaped Sphere Display
-      const c2WallMat = new THREE.MeshStandardMaterial({ color: 0x090b11, roughness: 0.88, metalness: 0.06, side: THREE.DoubleSide });
-      const c2FloorMat = new THREE.MeshStandardMaterial({ color: 0x0d1018, roughness: 0.48, metalness: 0.25 });
-
-      // Full Dark Stage & Room Floor (y = -3.50m, R = 27.5m)
-      const c2StageFloor = new THREE.Mesh(
-        new THREE.CircleGeometry(sphereDomeState.radius + 0.5, 72),
-        c2FloorMat
-      );
-      c2StageFloor.rotation.x = -Math.PI / 2;
-      c2StageFloor.position.set(sphereDomeState.centerX, sphereDomeState.floorY, sphereDomeState.centerZ);
-      scene.add(c2StageFloor);
-
-      // Dark Matte Enclosing Outer Shell (behind/around the custom display, clipped at x=15.0 rear wall)
-      const c2OuterShell = new THREE.Mesh(
-        new THREE.SphereGeometry(sphereDomeState.radius + 0.65, 64, 36, Math.PI * 0.24, Math.PI * 1.52, 0.0, Math.PI * 0.52),
-        c2WallMat
-      );
-      c2OuterShell.position.set(sphereDomeState.centerX, sphereDomeState.centerY, sphereDomeState.centerZ);
-      scene.add(c2OuterShell);
-
-      // Solid Dark Rear Wall at x = 15.0 (with tunnel doorway cutout at z = -63.4..-60.6, y = 0..3.6)
-      const c2RearLeftWall = new THREE.Mesh(new THREE.PlaneGeometry(37.0, 29.0), c2WallMat);
-      c2RearLeftWall.rotation.y = Math.PI / 2;
-      c2RearLeftWall.position.set(15.0, 10.5, -81.9);
-      scene.add(c2RearLeftWall);
-
-      const c2RearRightWall = new THREE.Mesh(new THREE.PlaneGeometry(16.0, 29.0), c2WallMat);
-      c2RearRightWall.rotation.y = Math.PI / 2;
-      c2RearRightWall.position.set(15.0, 10.5, -52.6);
-      scene.add(c2RearRightWall);
-
-      const c2LandingHeader = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 21.5), c2WallMat);
-      c2LandingHeader.rotation.y = Math.PI / 2;
-      c2LandingHeader.position.set(15.0, 14.35, -62.0);
-      scene.add(c2LandingHeader);
-
-      const c2LandingUnder = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 3.5), c2WallMat);
-      c2LandingUnder.rotation.y = Math.PI / 2;
-      c2LandingUnder.position.set(15.0, -1.75, -62.0);
-      scene.add(c2LandingUnder);
-
-      // ===== RED CIRCULAR DOME ENCLOSURE (Phase 1 Surround) =====
-      // Full curved red wall + domed top with R = 28.5m so it completely encloses the screen without clipping.
-      const redMat = new THREE.MeshBasicMaterial({
-        color: 0xff0000,
-        fog: false,
-        side: THREE.BackSide
-      });
-      const c2RedDomeWalls = new THREE.Mesh(
-        new THREE.CylinderGeometry(28.5, 28.5, 36.0, 72, 1, true),
-        redMat
-      );
-      c2RedDomeWalls.position.set(sphereDomeState.centerX, 14.5, sphereDomeState.centerZ);
-      scene.add(c2RedDomeWalls);
-
-      const c2RedDomeCap = new THREE.Mesh(
-        new THREE.SphereGeometry(28.5, 64, 24, 0, Math.PI * 2, 0, Math.PI * 0.42),
-        redMat
-      );
-      c2RedDomeCap.position.set(sphereDomeState.centerX, 18.0, sphereDomeState.centerZ);
-      scene.add(c2RedDomeCap);
-
-      // ===== GRAND CURVED CINEMA DISPLAY (Upper Width = Lower Width) =====
-      // Cylindrical IMAX curved screen: top width exactly matches bottom width with vertical side edges.
-      const screenRadius = 26.5;
-      const screenHeight = 19.5;
-      const screenCenterY = 6.55;
-      const screenThetaSpan = 0.88 * Math.PI; // ~158.4 degree extra-wide panoramic curvature
-      const screenThetaStart = 0.5 * Math.PI - screenThetaSpan / 2; // centered at +X (theta = PI/2)
-
-      const domeScreenGeo = new THREE.CylinderGeometry(
-        screenRadius, screenRadius, screenHeight,
-        96, 1, true,
-        screenThetaStart, screenThetaSpan
-      );
-
-      // Invert horizontal UV so video projection is correctly oriented for viewers facing +X
-      const dUv = domeScreenGeo.attributes.uv;
-      for (let i = 0; i < dUv.count; i++) {
-        dUv.setX(i, 1.0 - dUv.getX(i));
-      }
-      dUv.needsUpdate = true;
-
-      // Deep pitch black screen material for high contrast against red dome
-      const domeIdleMat = new THREE.MeshBasicMaterial({
-        color: 0x010204,
-        fog: false,
-        side: THREE.DoubleSide
-      });
-      const domeScreenMesh = new THREE.Mesh(domeScreenGeo, domeIdleMat);
-      domeScreenMesh.position.set(sphereDomeState.centerX, screenCenterY, sphereDomeState.centerZ);
-      scene.add(domeScreenMesh);
-      sphereDomeState.screenMesh = domeScreenMesh;
-      sphereDomeState.idleMat = domeIdleMat;
-
-      // Top & Bottom Curved Black Bezels
-      const c2BezelMat = new THREE.MeshStandardMaterial({
-        color: 0x11131a,
-        roughness: 0.65,
-        metalness: 0.35,
-        side: THREE.DoubleSide
-      });
-      const screenTopFrame = new THREE.Mesh(
-        new THREE.CylinderGeometry(
-          screenRadius - 0.04, screenRadius - 0.04, 0.40,
-          96, 1, true,
-          screenThetaStart - 0.005, screenThetaSpan + 0.01
-        ),
-        c2BezelMat
-      );
-      screenTopFrame.position.set(sphereDomeState.centerX, screenCenterY + screenHeight / 2 + 0.20, sphereDomeState.centerZ);
-      scene.add(screenTopFrame);
-
-      const screenBottomFrame = new THREE.Mesh(
-        new THREE.CylinderGeometry(
-          screenRadius - 0.04, screenRadius - 0.04, 0.40,
-          96, 1, true,
-          screenThetaStart - 0.005, screenThetaSpan + 0.01
-        ),
-        c2BezelMat
-      );
-      screenBottomFrame.position.set(sphereDomeState.centerX, screenCenterY - screenHeight / 2 - 0.20, sphereDomeState.centerZ);
-      scene.add(screenBottomFrame);
-
-      // Crisp Perimeter Outline (matching top width to bottom width with straight vertical sides)
-      const borderPts = [];
-      const segU = 96;
-      for (let c = 0; c <= segU; c++) {
-        const u = c / segU;
-        const th = screenThetaStart + u * screenThetaSpan;
-        const px = (screenRadius - 0.06) * Math.sin(th);
-        const pz = (screenRadius - 0.06) * Math.cos(th);
-        borderPts.push(new THREE.Vector3(px, screenHeight / 2, pz));
-      }
-      const thRight = screenThetaStart + screenThetaSpan;
-      const pxRight = (screenRadius - 0.06) * Math.sin(thRight);
-      const pzRight = (screenRadius - 0.06) * Math.cos(thRight);
-      borderPts.push(new THREE.Vector3(pxRight, -screenHeight / 2, pzRight));
-      for (let c = segU; c >= 0; c--) {
-        const u = c / segU;
-        const th = screenThetaStart + u * screenThetaSpan;
-        const px = (screenRadius - 0.06) * Math.sin(th);
-        const pz = (screenRadius - 0.06) * Math.cos(th);
-        borderPts.push(new THREE.Vector3(px, -screenHeight / 2, pz));
-      }
-      const thLeft = screenThetaStart;
-      const pxLeft = (screenRadius - 0.06) * Math.sin(thLeft);
-      const pzLeft = (screenRadius - 0.06) * Math.cos(thLeft);
-      borderPts.push(new THREE.Vector3(pxLeft, screenHeight / 2, pzLeft));
-
-      const borderGeo = new THREE.BufferGeometry().setFromPoints(borderPts);
-      const borderLine = new THREE.Line(
-        borderGeo,
-        new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85, fog: false })
-      );
-      borderLine.position.set(sphereDomeState.centerX, screenCenterY, sphereDomeState.centerZ);
-      scene.add(borderLine);
-
-      // 4DX Atmospheric Wind / Mist / Spark Particles inside the Semi-Circular Dome
-      const pCount = 200;
-      const pPos = new Float32Array(pCount * 3);
-      const pVel = new Float32Array(pCount * 3);
-      for (let i = 0; i < pCount; i++) {
-        pPos[i * 3] = 17.0 + Math.random() * 26.0;
-        pPos[i * 3 + 1] = -2.5 + Math.random() * 14.0;
-        pPos[i * 3 + 2] = -88.0 + Math.random() * 26.0;
-        pVel[i * 3] = -0.025 - Math.random() * 0.045;
-        pVel[i * 3 + 1] = (Math.random() - 0.5) * 0.02;
-        pVel[i * 3 + 2] = (Math.random() - 0.5) * 0.02;
-      }
-      const pGeo = new THREE.BufferGeometry();
-      pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
-      const pMat = new THREE.PointsMaterial({
-        color: 0xa5e8ff,
-        size: 0.11,
-        transparent: true,
-        opacity: 0.0,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false
-      });
-      const pMesh = new THREE.Points(pGeo, pMat);
-      scene.add(pMesh);
-      sphereDomeState.particles = pMesh;
-      sphereDomeState.particleVel = pVel;
-
-      // Sphere 2 VideoTexture setup
-      const spVideo = document.createElement('video');
-      spVideo.src = 'song/cinema_feature.mp4';
-      spVideo.loop = false;
-      spVideo.playsInline = true;
-      spVideo.preload = 'auto';
-      spVideo.crossOrigin = 'anonymous';
-      spVideo.muted = false;
-      spVideo.addEventListener('ended', () => {
-        sphereDomeState.isPlaying = false;
-        lastSeatBarKey = '';
-      });
-      const spTex = new THREE.VideoTexture(spVideo);
-      spTex.colorSpace = THREE.SRGBColorSpace;
-      spTex.generateMipmaps = false;
-      spTex.minFilter = THREE.LinearFilter;
-      spTex.magFilter = THREE.LinearFilter;
-      sphereDomeState.video = spVideo;
-      sphereDomeState.tex = spTex;
-      sphereDomeState.videoMat = new THREE.MeshBasicMaterial({ map: spTex, color: 0xffffff, fog: false, side: THREE.DoubleSide });
-
-      // Architectural Lights inside Cinema 2 (dim to pitch-black during playback)
-      const tLight1 = new THREE.PointLight(0x38bdf8, 0.70, 16, 1.8);
-      tLight1.position.set(12.0, 2.9, -67.0);
-      scene.add(tLight1);
-      const c2Light1 = new THREE.PointLight(0xffdfb0, 1.1, 38, 1.5);
-      c2Light1.position.set(22.0, 6.5, -72.3);
-      scene.add(c2Light1);
-      const c2Light2 = new THREE.PointLight(0x93c5fd, 1.1, 44, 1.4);
-      c2Light2.position.set(35.0, 8.0, -72.3);
-      scene.add(c2Light2);
-      sphereDomeState.lights.push(
-        { light: c2Light1, base: 1.1 },
-        { light: c2Light2, base: 1.1 }
-      );
-    }
+    // (Gate 2 & Cinema 2 room removed)
 
     // Live Digital Clock above "W E" on Right Wall (Site Time Engine: 10s real = 1m VIEV)
     const clockBezel = new THREE.Mesh(
@@ -5002,24 +4607,6 @@
     let totalY = normKeyY + joyY;
     const totalMag = Math.hypot(totalX, totalY);
 
-    const getCinema2FloorY = (tx, tz) => {
-      if (tx <= 24.0) return 0;
-      if (tx < 35.2) return -3.50 * ((tx - 24.0) / 11.2);
-      return -3.50;
-    };
-
-    const syncCinema2FloorY = () => {
-      if (camera.position.x <= 5.8) return;
-      const targetEyeY = getCinema2FloorY(camera.position.x, camera.position.z) + cameraY;
-      if (Math.abs(targetEyeY - camera.position.y) < 0.02) {
-        camera.position.y = targetEyeY;
-      } else {
-        camera.position.y += (targetEyeY - camera.position.y) * 0.45;
-      }
-      if (camera.position.y < targetEyeY) camera.position.y = targetEyeY;
-    };
-    syncCinema2FloorY();
-
     if (totalMag > 0.04) {
       const factor = totalMag > 1 ? totalMag : 1;
       const moveX = totalX / factor; // strafe right (+1) / left (-1)
@@ -5042,47 +4629,6 @@
       // Axis-independent collision sliding (diagonal movement slides along walls smoothly)
       const onVipBalcony = camera.position.z < -76.2 && camera.position.z >= -78.95 && camera.position.y >= 7.0;
       let nextX = camera.position.x + deltaX;
-      // Cinema 2 Closed Tunnel + Simple Rectangular Room with Declining Left-Side Seats
-      const isValidCinema2Pos = (tx, tz) => {
-        if (tx <= 5.8) return false;
-        // Seg 1: x in [5.8, 13.05], z in [-73.05, -70.95]
-        if (tx <= 13.05 && tz >= -73.05 && tz <= -70.95) return true;
-        // Seg 2: x in [10.95, 13.05], z in [-73.05, -60.95]
-        if (tx >= 10.95 && tx <= 13.05 && tz >= -73.05 && tz <= -60.95) return true;
-        // Mid-level entry walkway + down-stairs (x = 10.95..35.4, z = -63.05..-60.95)
-        if (tx >= 10.95 && tx <= 35.4 && tz >= -63.05 && tz <= -60.95) return true;
-        // Empty Stage & Inspection Room Floor (center 33.5, -72.3, R <= 25.5m, x >= 15.5)
-        if (tx >= 15.5 && Math.hypot(tx - sphereDomeState.centerX, tz - sphereDomeState.centerZ) <= 25.5) {
-          // Keep on stairs if still above -3.50m
-          if (tx < 35.0) return tz >= -63.05 && tz <= -60.95;
-          return true;
-        }
-        return false;
-      };
-
-      if (camera.position.x > 5.8) {
-        const curFloorY = getCinema2FloorY(camera.position.x, camera.position.z);
-        const c2Blocked = (tx, tz) => {
-          const fy = getCinema2FloorY(tx, tz);
-          if (Math.abs(fy - curFloorY) > 1.35) return true; // Prevent jumping off high tiers onto entry bridge
-          for (let i = 0; i < cinemaSeatColliders.length; i++) {
-            const c = cinemaSeatColliders[i];
-            if (Math.abs(fy - c.minY) < 0.85 && tx >= c.minX - 0.24 && tx <= c.maxX + 0.24 && tz >= c.minZ - 0.24 && tz <= c.maxZ + 0.24) {
-              return true;
-            }
-          }
-          return false;
-        };
-        if ((isValidCinema2Pos(nextX, camera.position.z) && !c2Blocked(nextX, camera.position.z)) || (nextX <= 5.8 && Math.abs(camera.position.z - gate2State.z) < 0.95 && gate2State.openProgress > 0.35)) {
-          camera.position.x = nextX;
-        }
-        const nextZ = camera.position.z + deltaZ;
-        if (isValidCinema2Pos(camera.position.x, nextZ) && !c2Blocked(camera.position.x, nextZ)) {
-          camera.position.z = nextZ;
-        }
-        syncCinema2FloorY();
-        return;
-      }
 
       if (camera.position.z < -95.8 || onVipBalcony) {
         // Upper Flat Floor behind stairs OR full-width Top VIP Balcony (-19.8m to +2.55m)
@@ -5096,9 +4642,8 @@
           nextX = Math.min(2.55, Math.max(-0.95, nextX));
         }
       } else if (camera.position.z < -66.0) {
-        // Corridor tail (-5.2m to +5.2m) + Expanded Ticket Room (-19.7m to -6.5m) + Gate 2 entry
-        const inGate2 = Math.abs(camera.position.z - gate2State.z) < 0.95 && gate2State.openProgress > 0.35;
-        nextX = Math.min(inGate2 ? 7.2 : 5.2, Math.max(-19.7, nextX));
+        // Corridor tail (-5.2m to +5.2m) + Expanded Ticket Room (-19.7m to -6.5m)
+        nextX = Math.min(5.2, Math.max(-19.7, nextX));
         // Glass Double Doorway collision at x = -6.0m (passable only when open & aligned with doorway)
         if (Math.abs(nextX - leftRoomDoorState.doorX) < 0.55) {
           const inGlassDoor = Math.abs(camera.position.z - leftRoomDoorState.doorZ) < 1.35 && leftRoomDoorState.openProgress > 0.35;
@@ -5853,17 +5398,6 @@
       cinemaDoorState.openProgress += diff * 0.065;
       const angle = cinemaDoorState.openProgress * (Math.PI * 0.48);
       cinemaDoorState.doorGroup.rotation.y = angle;
-    }
-    if (gate2State.leftDoor && gate2State.rightDoor) {
-      const g2Dist = Math.hypot(camera.position.x - gate2State.x, camera.position.z - gate2State.z);
-      const g2Target = g2Dist < 5.5 ? 1 : 0;
-      const g2Diff = g2Target - gate2State.openProgress;
-      if (Math.abs(g2Diff) > 0.001) {
-        gate2State.openProgress += g2Diff * 0.08;
-        const slide = gate2State.openProgress * 1.18;
-        gate2State.leftDoor.position.z = gate2State.z - 0.65 - slide;
-        gate2State.rightDoor.position.z = gate2State.z + 0.65 + slide;
-      }
     }
   }
 
