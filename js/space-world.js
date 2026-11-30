@@ -4841,9 +4841,10 @@
     const syncCinema2FloorY = () => {
       if (camera.position.x <= 5.8) return;
       let floorY = 0;
-      if (camera.position.x >= 26.2 || camera.position.z < -64.0) {
+      const inSphereBody = camera.position.z < -65.0 && Math.hypot(camera.position.x - sphereDomeState.centerX, camera.position.z - sphereDomeState.centerZ) <= 25.0;
+      if (camera.position.x >= 26.2 || inSphereBody) {
         floorY = sphereDomeState.floorY;
-      } else if (camera.position.x > 15.0) {
+      } else if (camera.position.x > 15.0 && camera.position.z >= -64.0) {
         floorY = -3.50 * ((camera.position.x - 15.0) / 11.2);
       }
       const targetEyeY = floorY + cameraY;
