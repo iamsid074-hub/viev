@@ -2382,108 +2382,66 @@
       c2RedDome.position.set(sphereDomeState.centerX, sphereDomeState.centerY, sphereDomeState.centerZ);
       scene.add(c2RedDome);
 
-      // ===== EXTRA-WIDE CURVED CINEMA DISPLAY (IMAX / Panoramic Screen) =====
-      // Hugs the inside of the red dome, spanning a massive ~158 degree panoramic arc.
-      const screenRadius = 26.82;
-      const screenHeight = 19.5;
-      const screenCenterY = 6.60;
-      const screenThetaSpan = 0.88 * Math.PI; // ~158.4 degree extra-wide panoramic curvature
-      const screenThetaStart = 0.5 * Math.PI - screenThetaSpan / 2; // centered at +X (theta = PI/2)
+      // ===== GRAND SPHERICAL DOME CINEMA DISPLAY (IMAX Dome / Sphere Screen) =====
+      // Follows concentric spherical curvature 0.15m inside the red dome, rising high up into the dome ceiling.
+      const screenRadius = 26.85; // Concentric within 27.0m red dome shell
+      const wSeg = 96;
+      const hSeg = 48;
+      const screenPhiSpan = 0.88 * Math.PI; // ~158.4 degree extra-wide panoramic wrap
+      const screenPhiStart = Math.PI - screenPhiSpan / 2; // centered at +X (phi = Math.PI)
+      const screenThetaStart = 0.08 * Math.PI; // rises high up near the top zenith of the dome
+      const screenThetaSpan = 0.415 * Math.PI; // reaches down to near the stage floor (theta ~ 0.495 * PI)
 
-      const domeScreenGeo = new THREE.CylinderGeometry(
-        screenRadius, screenRadius, screenHeight,
-        96, 1, true,
+      const domeScreenGeo = new THREE.SphereGeometry(
+        screenRadius,
+        wSeg, hSeg,
+        screenPhiStart, screenPhiSpan,
         screenThetaStart, screenThetaSpan
       );
 
-      // Invert horizontal UV so video projection is not mirrored for viewers facing +X
+      // Invert horizontal UV so video projection is correctly oriented for viewers facing +X
       const dUv = domeScreenGeo.attributes.uv;
       for (let i = 0; i < dUv.count; i++) {
         dUv.setX(i, 1.0 - dUv.getX(i));
       }
       dUv.needsUpdate = true;
 
+      // Deep pitch black screen material for high contrast against red dome
       const domeIdleMat = new THREE.MeshBasicMaterial({
-        color: 0x05070c,
+        color: 0x010204,
         fog: false,
-        side: THREE.DoubleSide
+        side: THREE.BackSide
       });
       const domeScreenMesh = new THREE.Mesh(domeScreenGeo, domeIdleMat);
-      domeScreenMesh.position.set(sphereDomeState.centerX, screenCenterY, sphereDomeState.centerZ);
+      domeScreenMesh.position.set(sphereDomeState.centerX, sphereDomeState.centerY, sphereDomeState.centerZ);
       scene.add(domeScreenMesh);
       sphereDomeState.screenMesh = domeScreenMesh;
       sphereDomeState.idleMat = domeIdleMat;
 
-      // Cinema Screen Bezel / Frame
-      const c2BezelMat = new THREE.MeshStandardMaterial({
-        color: 0x11131a,
-        roughness: 0.65,
-        metalness: 0.35,
-        side: THREE.DoubleSide
-      });
-
-      // Top Curved Frame
-      const screenTopFrame = new THREE.Mesh(
-        new THREE.CylinderGeometry(
-          screenRadius - 0.04, screenRadius - 0.04, 0.40,
-          96, 1, true,
-          screenThetaStart - 0.005, screenThetaSpan + 0.01
-        ),
-        c2BezelMat
-      );
-      screenTopFrame.position.set(sphereDomeState.centerX, screenCenterY + screenHeight / 2 + 0.20, sphereDomeState.centerZ);
-      scene.add(screenTopFrame);
-
-      // Bottom Curved Frame
-      const screenBottomFrame = new THREE.Mesh(
-        new THREE.CylinderGeometry(
-          screenRadius - 0.04, screenRadius - 0.04, 0.40,
-          96, 1, true,
-          screenThetaStart - 0.005, screenThetaSpan + 0.01
-        ),
-        c2BezelMat
-      );
-      screenBottomFrame.position.set(sphereDomeState.centerX, screenCenterY - screenHeight / 2 - 0.20, sphereDomeState.centerZ);
-      scene.add(screenBottomFrame);
-
-      // Ambient Under-Screen Accent Glow Strip
-      const screenGlowMat = new THREE.MeshBasicMaterial({
-        color: 0x38bdf8,
-        transparent: true,
-        opacity: 0.75,
-        side: THREE.DoubleSide
-      });
-      const screenGlowStrip = new THREE.Mesh(
-        new THREE.CylinderGeometry(
-          screenRadius - 0.06, screenRadius - 0.06, 0.06,
-          96, 1, true,
-          screenThetaStart, screenThetaSpan
-        ),
-        screenGlowMat
-      );
-      screenGlowStrip.position.set(sphereDomeState.centerX, screenCenterY - screenHeight / 2 - 0.43, sphereDomeState.centerZ);
-      scene.add(screenGlowStrip);
-
-      // Curved Cinema Stage Base Plinth (Stage floor beneath the screen)
-      const stageBaseMat = new THREE.MeshStandardMaterial({
-        color: 0x0a0c12,
-        roughness: 0.75,
-        metalness: 0.15,
-        side: THREE.DoubleSide
-      });
-      const stageBaseHeight = (screenCenterY - screenHeight / 2) - sphereDomeState.floorY;
-      if (stageBaseHeight > 0.05) {
-        const stagePlinth = new THREE.Mesh(
-          new THREE.CylinderGeometry(
-            screenRadius - 0.02, screenRadius - 0.02, stageBaseHeight,
-            96, 1, true,
-            screenThetaStart - 0.005, screenThetaSpan + 0.01
-          ),
-          stageBaseMat
+      // Crisp perimeter outline around the black screen (top, right, bottom, left borders)
+      const posAttr = domeScreenGeo.attributes.position;
+      const stride = wSeg + 1;
+      const borderPts = [];
+      const getBorderPoint = (r, c) => {
+        const idx = r * stride + c;
+        return new THREE.Vector3(
+          posAttr.getX(idx) * 0.997,
+          posAttr.getY(idx) * 0.997,
+          posAttr.getZ(idx) * 0.997
         );
-        stagePlinth.position.set(sphereDomeState.centerX, sphereDomeState.floorY + stageBaseHeight / 2, sphereDomeState.centerZ);
-        scene.add(stagePlinth);
-      }
+      };
+      for (let c = 0; c <= wSeg; c++) borderPts.push(getBorderPoint(0, c));
+      for (let r = 1; r <= hSeg; r++) borderPts.push(getBorderPoint(r, wSeg));
+      for (let c = wSeg - 1; c >= 0; c--) borderPts.push(getBorderPoint(hSeg, c));
+      for (let r = hSeg - 1; r >= 0; r--) borderPts.push(getBorderPoint(r, 0));
+
+      const borderGeo = new THREE.BufferGeometry().setFromPoints(borderPts);
+      const borderLine = new THREE.Line(
+        borderGeo,
+        new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85, fog: false })
+      );
+      borderLine.position.set(sphereDomeState.centerX, sphereDomeState.centerY, sphereDomeState.centerZ);
+      scene.add(borderLine);
 
       // 4DX Atmospheric Wind / Mist / Spark Particles inside the Semi-Circular Dome
       const pCount = 200;
