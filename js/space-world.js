@@ -2261,16 +2261,10 @@
       addClosedTunnelBox(10.6, 13.4, -70.6, -63.4, 0, 3.6, { floor: true, backX: true, frontX: true });
       // Corner 2 (x = 10.6..13.4, z = -63.4..-60.6) -> open at -Z (in) and +X (left turn)
       addClosedTunnelBox(10.6, 13.4, -63.4, -60.6, 0, 3.6, { floor: true, backX: true, rightZ: true });
-      // Segment 3: Left Turn Flat Landing (x = 13.4..15.0) + 14 Down Stairs (x = 15.0..26.2, y = 0 -> -3.50)
-      // All segments stay strictly outside the 25.0m Sphere until the final -Z portal!
+      // Segment 3: Left Turn Flat Landing (x = 13.4..15.0) + Open-Left 14 Down Stairs (x = 15.0..26.2, y = 0 -> -3.50)
       addClosedTunnelBox(13.4, 15.0, -63.4, -60.6, 0, 3.6, { floor: true, leftZ: true, rightZ: true });
-      addClosedTunnelBox(15.0, 26.2, -63.4, -60.6, -3.50, 3.6, { floor: false, leftZ: true, rightZ: true });
-      // Corner 3 at bottom of stairs (x = 26.2..29.0, z = -63.4..-60.6, y = -3.50..0.2) -> turns LEFT (-Z) into Sphere
-      addClosedTunnelBox(26.2, 29.0, -63.4, -60.6, -3.50, 0.2, { floor: true, frontX: true, rightZ: true });
-      // Short -Z Portal Throat (x = 26.2..29.0, z = -66.6..-63.4, y = -3.50..0.2)
-      addClosedTunnelBox(26.2, 29.0, -66.6, -63.4, -3.50, 0.2, { floor: true, backX: true, frontX: true });
 
-      // 14 Down-Stairs Steps from x = 15.0 (y = 0.0) down to x = 26.2 (y = -3.50)
+      // 14 Down-Stairs Steps from x = 15.0 (y = 0.0) down to x = 26.2 (y = -3.50) — Left wall REMOVED so Cinema 2 opens on Left!
       const stCount = 14;
       const stW = (26.2 - 15.0) / stCount;
       const stDrop = 3.50 / stCount;
@@ -2285,7 +2279,7 @@
         scene.add(nosing);
       }
 
-      // Sleek Cyan Neon Tunnel Ribs
+      // Sleek Cyan Neon Tunnel Ribs (Seg 1 & Seg 2)
       [7.2, 9.2].forEach((rx) => {
         const ribL = new THREE.Mesh(new THREE.BoxGeometry(0.05, 3.5, 0.05), cyanNeonMat);
         ribL.position.set(rx, 1.75, -73.36);
@@ -2309,77 +2303,70 @@
         scene.add(ribTop);
       });
 
-      // Illuminated Green "EXIT" Sign above Portal inside Massive Sphere Room (facing -Z)
-      const exCanv = document.createElement('canvas');
-      exCanv.width = 256;
-      exCanv.height = 96;
-      const exCtx = exCanv.getContext('2d');
-      exCtx.fillStyle = '#06140c';
-      exCtx.fillRect(0, 0, 256, 96);
-      exCtx.strokeStyle = '#22c55e';
-      exCtx.lineWidth = 4;
-      exCtx.strokeRect(6, 6, 244, 84);
-      exCtx.fillStyle = '#4ade80';
-      exCtx.font = 'bold 42px Arial, sans-serif';
-      exCtx.textAlign = 'center';
-      exCtx.textBaseline = 'middle';
-      exCtx.fillText('EXIT ↑', 128, 49);
-      const exTex = new THREE.CanvasTexture(exCanv);
-      exTex.colorSpace = THREE.SRGBColorSpace;
-      const exSign = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.52), new THREE.MeshBasicMaterial({ map: exTex }));
-      exSign.rotation.y = Math.PI;
-      exSign.position.set(27.6, -0.25, -66.65);
-      scene.add(exSign);
+      // Simple Rectangular Cinema 2 Hall (x = 15.0..42.0, z = -84.0..-60.6, y = -3.50..8.50)
+      const c2WallMat = new THREE.MeshStandardMaterial({ color: 0x161922, roughness: 0.78, metalness: 0.08, side: THREE.DoubleSide });
+      const c2FloorMat = new THREE.MeshStandardMaterial({ color: 0x0e1017, roughness: 0.55, metalness: 0.25 });
+      const c2CeilMat = new THREE.MeshStandardMaterial({ color: 0x090b10, roughness: 0.85, metalness: 0.1, side: THREE.DoubleSide });
 
-      // Massive Deep Midnight-Indigo Spherical Room (R = 25.0m -> 50m diameter) + Glowing Cyan Edge Wireframe Outline
-      const domeChamberMat = new THREE.MeshStandardMaterial({
-        color: 0x16223b,
-        roughness: 0.72,
-        metalness: 0.14,
-        fog: false,
-        side: THREE.BackSide
-      });
-      const domeChamber = new THREE.Mesh(
-        new THREE.SphereGeometry(sphereDomeState.radius, 64, 40),
-        domeChamberMat
-      );
-      domeChamber.position.set(sphereDomeState.centerX, sphereDomeState.centerY, sphereDomeState.centerZ);
-      scene.add(domeChamber);
+      // Lower Flat Floor (x = 26.2..42.0, z = -84.0..-60.6, top at y = -3.50)
+      const c2LowerFloor = new THREE.Mesh(new THREE.BoxGeometry(15.8, 0.5, 23.4), c2FloorMat);
+      c2LowerFloor.position.set(34.1, -3.75, -72.3);
+      scene.add(c2LowerFloor);
 
-      const domeWire = new THREE.LineSegments(
-        new THREE.WireframeGeometry(new THREE.SphereGeometry(sphereDomeState.radius - 0.12, 28, 18)),
-        new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.24, fog: false })
-      );
-      domeWire.position.set(sphereDomeState.centerX, sphereDomeState.centerY, sphereDomeState.centerZ);
-      scene.add(domeWire);
+      // Room Ceiling (y = 8.50)
+      const c2Ceil = new THREE.Mesh(new THREE.PlaneGeometry(27.0, 23.4), c2CeilMat);
+      c2Ceil.rotation.x = Math.PI / 2;
+      c2Ceil.position.set(28.5, 8.5, -72.3);
+      scene.add(c2Ceil);
 
-      // Solid matte floor slab inside the massive sphere (top surface at y = -3.50)
-      const domeFloorMat = new THREE.MeshStandardMaterial({ color: 0x0b0e16, roughness: 0.44, metalness: 0.35 });
-      const domeFloor = new THREE.Mesh(new THREE.CylinderGeometry(sphereDomeState.radius + 0.4, sphereDomeState.radius + 0.4, 0.5, 72), domeFloorMat);
-      domeFloor.position.set(sphereDomeState.centerX, sphereDomeState.floorY - 0.25, sphereDomeState.centerZ);
-      scene.add(domeFloor);
+      // Front Wall (x = 42.0), Left Wall (z = -84.0), Right Wall (z = -60.6), Rear Upper Wall (x = 15.0, z = -84.0..-63.4)
+      const c2FrontWall = new THREE.Mesh(new THREE.PlaneGeometry(23.4, 12.0), c2WallMat);
+      c2FrontWall.rotation.y = -Math.PI / 2;
+      c2FrontWall.position.set(42.0, 2.5, -72.3);
+      scene.add(c2FrontWall);
 
-      const floorRing = new THREE.Mesh(new THREE.RingGeometry(23.7, 24.0, 80), cyanNeonMat);
-      floorRing.rotation.x = -Math.PI / 2;
-      floorRing.position.set(sphereDomeState.centerX, sphereDomeState.floorY + 0.015, sphereDomeState.centerZ);
-      scene.add(floorRing);
+      const c2LeftWall = new THREE.Mesh(new THREE.PlaneGeometry(27.0, 12.0), c2WallMat);
+      c2LeftWall.position.set(28.5, 2.5, -84.0);
+      scene.add(c2LeftWall);
 
-      // Architectural lighting inside Tunnel & Massive Spherical Room
-      const tLight1 = new THREE.PointLight(0x38bdf8, 0.75, 16, 1.8);
+      const c2RightWall = new THREE.Mesh(new THREE.PlaneGeometry(27.0, 12.0), c2WallMat);
+      c2RightWall.rotation.y = Math.PI;
+      c2RightWall.position.set(28.5, 2.5, -60.6);
+      scene.add(c2RightWall);
+
+      const c2RearWall = new THREE.Mesh(new THREE.PlaneGeometry(20.6, 12.0), c2WallMat);
+      c2RearWall.rotation.y = Math.PI / 2;
+      c2RearWall.position.set(15.0, 2.5, -73.7);
+      scene.add(c2RearWall);
+
+      // Rear Upper Header above Landing (x = 15.0, z = -63.4..-60.6, y = 3.6..8.5)
+      const c2LandingHeader = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 4.9), c2WallMat);
+      c2LandingHeader.rotation.y = Math.PI / 2;
+      c2LandingHeader.position.set(15.0, 6.05, -62.0);
+      scene.add(c2LandingHeader);
+
+      // 5 Declining Seating Tiers on Left Side (x = 15.0..26.2, z = -84.0..-63.4, descending y = 0 -> -3.50)
+      const tierCount = 5;
+      const tierRun = (26.2 - 15.0) / tierCount;
+      const tierDrop = 3.50 / tierCount;
+      for (let t = 0; t < tierCount; t++) {
+        const tx = 15.0 + tierRun * (t + 0.5);
+        const tyTop = -tierDrop * (t + 1);
+        const tierMesh = new THREE.Mesh(new THREE.BoxGeometry(tierRun + 0.04, 4.0, 20.6), tFloorMat);
+        tierMesh.position.set(tx, tyTop - 2.0, -73.7);
+        scene.add(tierMesh);
+      }
+
+      // Warm Architectural Lights inside Simple Cinema 2 Room
+      const tLight1 = new THREE.PointLight(0x38bdf8, 0.70, 16, 1.8);
       tLight1.position.set(12.0, 2.9, -67.0);
       scene.add(tLight1);
-      const tLight2 = new THREE.PointLight(0xffdfb0, 0.80, 18, 1.7);
-      tLight2.position.set(20.5, 1.6, -62.0);
-      scene.add(tLight2);
-      const domeLight1 = new THREE.PointLight(0x7dd3fc, 1.45, 68, 1.2);
-      domeLight1.position.set(sphereDomeState.centerX, 18.0, sphereDomeState.centerZ);
-      scene.add(domeLight1);
-      const domeLight2 = new THREE.PointLight(0xf5e6cc, 1.05, 58, 1.3);
-      domeLight2.position.set(sphereDomeState.centerX - 10.0, 5.0, sphereDomeState.centerZ + 10.0);
-      scene.add(domeLight2);
-      const domeLight3 = new THREE.PointLight(0x93c5fd, 1.05, 58, 1.3);
-      domeLight3.position.set(sphereDomeState.centerX + 10.0, 5.0, sphereDomeState.centerZ - 10.0);
-      scene.add(domeLight3);
+      const c2Light1 = new THREE.PointLight(0xffdfb0, 1.05, 34, 1.6);
+      c2Light1.position.set(22.0, 5.8, -72.3);
+      scene.add(c2Light1);
+      const c2Light2 = new THREE.PointLight(0xffdfb0, 1.05, 34, 1.6);
+      c2Light2.position.set(34.0, 5.8, -72.3);
+      scene.add(c2Light2);
     }
 
     // Live Digital Clock above "W E" on Right Wall (Site Time Engine: 10s real = 1m VIEV)
@@ -3977,6 +3964,40 @@
       cinemaSeats.push({ label, x, floorY, z, isVip: true });
     }
 
+    // Cinema 2 Declining Left-Side Seats (5 stepped rows from top x=15.0 to bottom x=26.2, facing +X)
+    {
+      const c2TierRun = (26.2 - 15.0) / 5;
+      const c2TierDrop = 3.50 / 5;
+      const c2SeatZs = [-81.5, -79.4, -77.3, -75.2, -71.2, -69.1, -67.0, -64.9];
+      for (let r = 0; r < 5; r++) {
+        const sx = 15.0 + c2TierRun * (r + 0.5);
+        const floorY = -c2TierDrop * (r + 1);
+        c2SeatZs.forEach((sz, ci) => {
+          const label = `B${r + 1}-${ci + 1}`;
+          const g = new THREE.Group();
+          g.position.set(sx, floorY, sz);
+          g.rotation.y = Math.PI / 2; // Face +X toward front wall (x = 42.0)
+          buildVievSeat(g, seatGeo, false, label);
+          scene.add(g);
+          cinemaSeatColliders.push({
+            minX: sx - 0.42, maxX: sx + 0.42,
+            minZ: sz - 0.48, maxZ: sz + 0.48,
+            minY: floorY
+          });
+          cinemaSeats.push({
+            label,
+            x: sx,
+            floorY,
+            z: sz,
+            isVip: false,
+            isSphere: true,
+            lookYaw: -Math.PI / 2,
+            basePitch: 0.04
+          });
+        });
+      }
+    }
+
     // Helper to generate seat X centers for a block
     const blockSeatXs = (startX, count, pitch) =>
       Array.from({ length: count }, (_, i) => startX + pitch / 2 + i * pitch);
@@ -4841,10 +4862,9 @@
     const syncCinema2FloorY = () => {
       if (camera.position.x <= 5.8) return;
       let floorY = 0;
-      const inSphereBody = camera.position.z < -65.0 && Math.hypot(camera.position.x - sphereDomeState.centerX, camera.position.z - sphereDomeState.centerZ) <= 25.0;
-      if (camera.position.x >= 26.2 || inSphereBody) {
-        floorY = sphereDomeState.floorY;
-      } else if (camera.position.x > 15.0 && camera.position.z >= -64.0) {
+      if (camera.position.x >= 26.2) {
+        floorY = -3.50;
+      } else if (camera.position.x > 15.0) {
         floorY = -3.50 * ((camera.position.x - 15.0) / 11.2);
       }
       const targetEyeY = floorY + cameraY;
@@ -4879,28 +4899,36 @@
       // Axis-independent collision sliding (diagonal movement slides along walls smoothly)
       const onVipBalcony = camera.position.z < -76.2 && camera.position.z >= -78.95 && camera.position.y >= 7.0;
       let nextX = camera.position.x + deltaX;
-      // Cinema 2 Closed Multi-Turn Tunnel + Massive Spherical Room
+      // Cinema 2 Closed Tunnel + Simple Rectangular Room with Declining Left-Side Seats
       const isValidCinema2Pos = (tx, tz) => {
         if (tx <= 5.8) return false;
         // Seg 1: x in [5.8, 13.05], z in [-73.05, -70.95]
         if (tx <= 13.05 && tz >= -73.05 && tz <= -70.95) return true;
         // Seg 2: x in [10.95, 13.05], z in [-73.05, -60.95]
         if (tx >= 10.95 && tx <= 13.05 && tz >= -73.05 && tz <= -60.95) return true;
-        // Seg 3 + Corner 3: x in [10.95, 28.65], z in [-63.05, -60.95]
-        if (tx >= 10.95 && tx <= 28.65 && tz >= -63.05 && tz <= -60.95) return true;
-        // Portal Throat (-Z into Sphere): x in [26.55, 28.65], z in [-67.5, -60.95]
-        if (tx >= 26.55 && tx <= 28.65 && tz >= -67.5 && tz <= -60.95) return true;
-        // Massive Spherical Room (center 34.0, -90.0, walkable radius 23.8m)
-        if (Math.hypot(tx - sphereDomeState.centerX, tz - sphereDomeState.centerZ) <= 23.8) return true;
+        // Seg 3 Landing: x in [10.95, 15.2], z in [-63.05, -60.95]
+        if (tx >= 10.95 && tx <= 15.2 && tz >= -63.05 && tz <= -60.95) return true;
+        // Simple Cinema 2 Room (stairs + declining seats + lower floor): x in [15.0, 41.2], z in [-83.2, -61.0]
+        if (tx >= 15.0 && tx <= 41.2 && tz >= -83.2 && tz <= -61.0) return true;
         return false;
       };
 
       if (camera.position.x > 5.8) {
-        if (isValidCinema2Pos(nextX, camera.position.z) || (nextX <= 5.8 && Math.abs(camera.position.z - gate2State.z) < 0.95 && gate2State.openProgress > 0.35)) {
+        const c2Blocked = (tx, tz) => {
+          const fy = tx >= 26.2 ? -3.50 : (tx > 15.0 ? -3.50 * ((tx - 15.0) / 11.2) : 0);
+          for (let i = 0; i < cinemaSeatColliders.length; i++) {
+            const c = cinemaSeatColliders[i];
+            if (Math.abs(fy - c.minY) < 0.85 && tx >= c.minX - 0.24 && tx <= c.maxX + 0.24 && tz >= c.minZ - 0.24 && tz <= c.maxZ + 0.24) {
+              return true;
+            }
+          }
+          return false;
+        };
+        if ((isValidCinema2Pos(nextX, camera.position.z) && !c2Blocked(nextX, camera.position.z)) || (nextX <= 5.8 && Math.abs(camera.position.z - gate2State.z) < 0.95 && gate2State.openProgress > 0.35)) {
           camera.position.x = nextX;
         }
         const nextZ = camera.position.z + deltaZ;
-        if (isValidCinema2Pos(camera.position.x, nextZ)) {
+        if (isValidCinema2Pos(camera.position.x, nextZ) && !c2Blocked(camera.position.x, nextZ)) {
           camera.position.z = nextZ;
         }
         syncCinema2FloorY();
