@@ -2365,75 +2365,29 @@
       c2LandingUnder.position.set(15.0, -1.75, -62.0);
       scene.add(c2LandingUnder);
 
-      // Custom Fan-Shaped Spherical Display matching user's exact silhouette:
-      // Narrow curved bottom -> 2 stepped side notches -> wide flared angled wings -> wide curved overhead arch!
-      const fanSegU = 64;
-      const fanRows = [
-        { v: 0.00, theta: 0.49 * Math.PI, span: 0.28 * Math.PI },
-        { v: 0.14, theta: 0.43 * Math.PI, span: 0.28 * Math.PI },
-        { v: 0.14, theta: 0.43 * Math.PI, span: 0.39 * Math.PI }, // Lower notch step out
-        { v: 0.28, theta: 0.37 * Math.PI, span: 0.39 * Math.PI },
-        { v: 0.28, theta: 0.37 * Math.PI, span: 0.46 * Math.PI }, // Second notch step out
-        { v: 0.48, theta: 0.28 * Math.PI, span: 0.62 * Math.PI },
-        { v: 0.68, theta: 0.20 * Math.PI, span: 0.74 * Math.PI }, // Wide flared left/right wing tips!
-        { v: 0.84, theta: 0.12 * Math.PI, span: 0.64 * Math.PI },
-        { v: 1.00, theta: 0.05 * Math.PI, span: 0.52 * Math.PI }  // Wide curved top arch
-      ];
-      const R = sphereDomeState.radius;
-      const fanPos = [];
-      const fanUv = [];
-      const fanIdx = [];
-      for (let r = 0; r < fanRows.length; r++) {
-        const { v, theta, span } = fanRows[r];
-        const sinT = Math.sin(theta);
-        const cosT = Math.cos(theta);
-        for (let c = 0; c <= fanSegU; c++) {
-          const u = c / fanSegU;
-          const phi = Math.PI + (u - 0.5) * 2 * span;
-          const px = -R * Math.cos(phi) * sinT;
-          const py = R * cosT;
-          const pz = R * Math.sin(phi) * sinT;
-          fanPos.push(px, py, pz);
-          fanUv.push(u, v);
-        }
-      }
-      const stride = fanSegU + 1;
-      for (let r = 0; r < fanRows.length - 1; r++) {
-        for (let c = 0; c < fanSegU; c++) {
-          const a = r * stride + c;
-          const b = a + 1;
-          const d = (r + 1) * stride + c;
-          const e = d + 1;
-          fanIdx.push(a, d, b, b, d, e);
-        }
-      }
-      const domeScreenGeo = new THREE.BufferGeometry();
-      domeScreenGeo.setAttribute('position', new THREE.Float32BufferAttribute(fanPos, 3));
-      domeScreenGeo.setAttribute('uv', new THREE.Float32BufferAttribute(fanUv, 2));
-      domeScreenGeo.setIndex(fanIdx);
-      domeScreenGeo.computeVertexNormals();
-
-      const domeIdleMat = new THREE.MeshBasicMaterial({ color: 0x020306, fog: false, side: THREE.DoubleSide });
+      // ===== PHASE 1: Simple RED Half-Circular Dome (Hemisphere) =====
+      // BackSide so it's visible from INSIDE. Viewer looks at the concave inner surface.
+      // phiStart=0, phiLength=2*PI (full circle horizontally)
+      // thetaStart=0, thetaLength=PI/2 (top hemisphere only — from zenith down to equator)
+      const domeScreenGeo = new THREE.SphereGeometry(
+        sphereDomeState.radius,  // 27.0m radius
+        64,                      // width segments
+        32,                      // height segments
+        0,                       // phiStart
+        Math.PI * 2,             // phiLength (full 360°)
+        0,                       // thetaStart (top)
+        Math.PI * 0.5            // thetaLength (down to equator = hemisphere)
+      );
+      const domeIdleMat = new THREE.MeshBasicMaterial({
+        color: 0xff0000,   // RED
+        fog: false,
+        side: THREE.BackSide  // Visible from inside
+      });
       const domeScreenMesh = new THREE.Mesh(domeScreenGeo, domeIdleMat);
       domeScreenMesh.position.set(sphereDomeState.centerX, sphereDomeState.centerY, sphereDomeState.centerZ);
       scene.add(domeScreenMesh);
       sphereDomeState.screenMesh = domeScreenMesh;
       sphereDomeState.idleMat = domeIdleMat;
-
-      // Crisp Cyan Edge Outline tracing the exact custom fan-shaped display perimeter
-      const edgePts = [];
-      const getPt = (r, c) => {
-        const idx = (r * stride + c) * 3;
-        return new THREE.Vector3(fanPos[idx] * 0.996, fanPos[idx + 1] * 0.996, fanPos[idx + 2] * 0.996);
-      };
-      for (let c = 0; c <= fanSegU; c++) edgePts.push(getPt(0, c));
-      for (let r = 1; r < fanRows.length; r++) edgePts.push(getPt(r, fanSegU));
-      for (let c = fanSegU - 1; c >= 0; c--) edgePts.push(getPt(fanRows.length - 1, c));
-      for (let r = fanRows.length - 2; r >= 0; r--) edgePts.push(getPt(r, 0));
-      const edgeGeo = new THREE.BufferGeometry().setFromPoints(edgePts);
-      const edgeOutline = new THREE.Line(edgeGeo, new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.72, fog: false }));
-      edgeOutline.position.set(sphereDomeState.centerX, sphereDomeState.centerY, sphereDomeState.centerZ);
-      scene.add(edgeOutline);
 
       // 4DX Atmospheric Wind / Mist / Spark Particles inside the Semi-Circular Dome
       const pCount = 200;
