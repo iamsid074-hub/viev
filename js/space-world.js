@@ -136,11 +136,26 @@
     rightDoor: null
   };
   const sphereDomeState = {
-    centerX: 34.0,
-    centerY: 2.5,
-    centerZ: -90.0,
-    radius: 25.0,
-    floorY: -3.50
+    centerX: 26.5,
+    centerY: -3.50,
+    centerZ: -72.3,
+    radius: 21.5,
+    floorY: -3.50,
+    video: null,
+    tex: null,
+    screenMesh: null,
+    idleMat: null,
+    videoMat: null,
+    isPlaying: false,
+    dimCur: 0,
+    lights: [],
+    particles: null,
+    particleVel: null,
+    analyser: null,
+    freqData: null,
+    audioCtx: null,
+    audioSrc: null,
+    panner: null
   };
   const cinemaSeatColliders = [];
   const cinemaSeats = [];
@@ -2303,70 +2318,147 @@
         scene.add(ribTop);
       });
 
-      // Simple Rectangular Cinema 2 Hall (x = 15.0..42.0, z = -84.0..-60.6, y = -3.50..8.50)
-      const c2WallMat = new THREE.MeshStandardMaterial({ color: 0x161922, roughness: 0.78, metalness: 0.08, side: THREE.DoubleSide });
-      const c2FloorMat = new THREE.MeshStandardMaterial({ color: 0x0e1017, roughness: 0.55, metalness: 0.25 });
-      const c2CeilMat = new THREE.MeshStandardMaterial({ color: 0x090b10, roughness: 0.85, metalness: 0.1, side: THREE.DoubleSide });
+      // 180° Semi-Circular Las Vegas Sphere Cinema Hall (Center 26.5, -3.50, -72.3, R = 21.5m)
+      const c2WallMat = new THREE.MeshStandardMaterial({ color: 0x0b0d13, roughness: 0.82, metalness: 0.08, side: THREE.DoubleSide });
+      const c2FloorMat = new THREE.MeshStandardMaterial({ color: 0x090b10, roughness: 0.50, metalness: 0.25 });
+      const c2CeilMat = new THREE.MeshStandardMaterial({ color: 0x06070b, roughness: 0.90, metalness: 0.05, side: THREE.DoubleSide });
 
-      // Lower Flat Floor (x = 26.2..42.0, z = -84.0..-60.6, top at y = -3.50)
-      const c2LowerFloor = new THREE.Mesh(new THREE.BoxGeometry(15.8, 0.5, 23.4), c2FloorMat);
-      c2LowerFloor.position.set(34.1, -3.75, -72.3);
-      scene.add(c2LowerFloor);
+      // Semi-Circular Stage & Auditorium Lower Floor (y = -3.50m)
+      const c2StageFloor = new THREE.Mesh(
+        new THREE.CircleGeometry(sphereDomeState.radius + 0.3, 64, -Math.PI * 0.52, Math.PI * 1.04),
+        c2FloorMat
+      );
+      c2StageFloor.rotation.x = -Math.PI / 2;
+      c2StageFloor.position.set(sphereDomeState.centerX, sphereDomeState.floorY, sphereDomeState.centerZ);
+      scene.add(c2StageFloor);
 
-      // Room Ceiling (y = 8.50)
-      const c2Ceil = new THREE.Mesh(new THREE.PlaneGeometry(27.0, 23.4), c2CeilMat);
-      c2Ceil.rotation.x = Math.PI / 2;
-      c2Ceil.position.set(28.5, 8.5, -72.3);
-      scene.add(c2Ceil);
+      // Subtle glowing cyan semi-circular stage rim
+      const c2StageRim = new THREE.Mesh(
+        new THREE.RingGeometry(sphereDomeState.radius - 0.35, sphereDomeState.radius - 0.15, 64, 1, -Math.PI * 0.52, Math.PI * 1.04),
+        cyanNeonMat
+      );
+      c2StageRim.rotation.x = -Math.PI / 2;
+      c2StageRim.position.set(sphereDomeState.centerX, sphereDomeState.floorY + 0.012, sphereDomeState.centerZ);
+      scene.add(c2StageRim);
 
-      // Front Wall (x = 42.0), Left Wall (z = -84.0), Right Wall (z = -60.6), Rear Upper Wall (x = 15.0, z = -84.0..-63.4)
-      const c2FrontWall = new THREE.Mesh(new THREE.PlaneGeometry(23.4, 12.0), c2WallMat);
-      c2FrontWall.rotation.y = -Math.PI / 2;
-      c2FrontWall.position.set(42.0, 2.5, -72.3);
-      scene.add(c2FrontWall);
-
-      const c2LeftWall = new THREE.Mesh(new THREE.PlaneGeometry(27.0, 12.0), c2WallMat);
-      c2LeftWall.position.set(28.5, 2.5, -84.0);
-      scene.add(c2LeftWall);
-
-      const c2RightWall = new THREE.Mesh(new THREE.PlaneGeometry(27.0, 12.0), c2WallMat);
-      c2RightWall.rotation.y = Math.PI;
-      c2RightWall.position.set(28.5, 2.5, -60.6);
-      scene.add(c2RightWall);
-
-      const c2RearWall = new THREE.Mesh(new THREE.PlaneGeometry(20.6, 12.0), c2WallMat);
+      // Enclosing dark rear/side walls & ceiling behind the 5 declining rows (x = 15.0..26.5)
+      const c2RearWall = new THREE.Mesh(new THREE.PlaneGeometry(31.0, 22.5), c2WallMat);
       c2RearWall.rotation.y = Math.PI / 2;
-      c2RearWall.position.set(15.0, 2.5, -73.7);
+      c2RearWall.position.set(15.0, 7.5, -78.9);
       scene.add(c2RearWall);
 
-      // Rear Upper Header above Landing (x = 15.0, z = -63.4..-60.6, y = 3.6..8.5)
-      const c2LandingHeader = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 4.9), c2WallMat);
+      const c2LandingHeader = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 15.0), c2WallMat);
       c2LandingHeader.rotation.y = Math.PI / 2;
-      c2LandingHeader.position.set(15.0, 6.05, -62.0);
+      c2LandingHeader.position.set(15.0, 11.1, -62.0);
       scene.add(c2LandingHeader);
 
-      // 5 Declining Seating Tiers on Left Side (x = 15.0..26.2, z = -84.0..-63.4, descending y = 0 -> -3.50)
+      const c2RightWall = new THREE.Mesh(new THREE.PlaneGeometry(33.5, 22.5), c2WallMat);
+      c2RightWall.rotation.y = Math.PI;
+      c2RightWall.position.set(31.7, 7.5, -60.6);
+      scene.add(c2RightWall);
+
+      const c2LeftWall = new THREE.Mesh(new THREE.PlaneGeometry(12.5, 22.5), c2WallMat);
+      c2LeftWall.position.set(21.0, 7.5, -93.8);
+      scene.add(c2LeftWall);
+
+      const c2RearCeil = new THREE.Mesh(new THREE.PlaneGeometry(12.5, 33.4), c2CeilMat);
+      c2RearCeil.rotation.x = Math.PI / 2;
+      c2RearCeil.position.set(21.0, 18.0, -77.2);
+      scene.add(c2RearCeil);
+
+      // 5 Declining Seating Tiers on Left Side (x = 15.0..26.2, z = -93.8..-63.4, descending y = 0 -> -3.50)
       const tierCount = 5;
       const tierRun = (26.2 - 15.0) / tierCount;
       const tierDrop = 3.50 / tierCount;
       for (let t = 0; t < tierCount; t++) {
         const tx = 15.0 + tierRun * (t + 0.5);
         const tyTop = -tierDrop * (t + 1);
-        const tierMesh = new THREE.Mesh(new THREE.BoxGeometry(tierRun + 0.04, 4.0, 20.6), tFloorMat);
-        tierMesh.position.set(tx, tyTop - 2.0, -73.7);
+        const tierMesh = new THREE.Mesh(new THREE.BoxGeometry(tierRun + 0.04, 4.0, 30.4), tFloorMat);
+        tierMesh.position.set(tx, tyTop - 2.0, -78.6);
         scene.add(tierMesh);
       }
 
-      // Warm Architectural Lights inside Simple Cinema 2 Room
+      // Towering 180° Semi-Circular Spherical Dome Screen (front + left + right + overhead sky!)
+      const domeScreenGeo = new THREE.SphereGeometry(
+        sphereDomeState.radius, 64, 36,
+        Math.PI * 0.48, Math.PI * 1.04,
+        0.04, Math.PI * 0.48
+      );
+      const dUv = domeScreenGeo.attributes.uv;
+      for (let i = 0; i < dUv.count; i++) {
+        dUv.setX(i, 1 - dUv.getX(i));
+      }
+      dUv.needsUpdate = true;
+
+      const domeIdleMat = new THREE.MeshBasicMaterial({ color: 0x020204, fog: false, side: THREE.BackSide });
+      const domeScreenMesh = new THREE.Mesh(domeScreenGeo, domeIdleMat);
+      domeScreenMesh.position.set(sphereDomeState.centerX, sphereDomeState.centerY, sphereDomeState.centerZ);
+      scene.add(domeScreenMesh);
+      sphereDomeState.screenMesh = domeScreenMesh;
+      sphereDomeState.idleMat = domeIdleMat;
+
+      // 4DX Atmospheric Wind / Mist / Spark Particles inside the Semi-Circular Dome
+      const pCount = 200;
+      const pPos = new Float32Array(pCount * 3);
+      const pVel = new Float32Array(pCount * 3);
+      for (let i = 0; i < pCount; i++) {
+        pPos[i * 3] = 17.0 + Math.random() * 26.0;
+        pPos[i * 3 + 1] = -2.5 + Math.random() * 14.0;
+        pPos[i * 3 + 2] = -88.0 + Math.random() * 26.0;
+        pVel[i * 3] = -0.025 - Math.random() * 0.045;
+        pVel[i * 3 + 1] = (Math.random() - 0.5) * 0.02;
+        pVel[i * 3 + 2] = (Math.random() - 0.5) * 0.02;
+      }
+      const pGeo = new THREE.BufferGeometry();
+      pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+      const pMat = new THREE.PointsMaterial({
+        color: 0xa5e8ff,
+        size: 0.11,
+        transparent: true,
+        opacity: 0.0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const pMesh = new THREE.Points(pGeo, pMat);
+      scene.add(pMesh);
+      sphereDomeState.particles = pMesh;
+      sphereDomeState.particleVel = pVel;
+
+      // Sphere 2 VideoTexture setup
+      const spVideo = document.createElement('video');
+      spVideo.src = 'song/cinema_feature.mp4';
+      spVideo.loop = false;
+      spVideo.playsInline = true;
+      spVideo.preload = 'auto';
+      spVideo.crossOrigin = 'anonymous';
+      spVideo.muted = false;
+      spVideo.addEventListener('ended', () => {
+        sphereDomeState.isPlaying = false;
+        lastSeatBarKey = '';
+      });
+      const spTex = new THREE.VideoTexture(spVideo);
+      spTex.colorSpace = THREE.SRGBColorSpace;
+      spTex.generateMipmaps = false;
+      spTex.minFilter = THREE.LinearFilter;
+      spTex.magFilter = THREE.LinearFilter;
+      sphereDomeState.video = spVideo;
+      sphereDomeState.tex = spTex;
+      sphereDomeState.videoMat = new THREE.MeshBasicMaterial({ map: spTex, color: 0xffffff, fog: false, side: THREE.BackSide });
+
+      // Architectural Lights inside Cinema 2 (dim to pitch-black during playback)
       const tLight1 = new THREE.PointLight(0x38bdf8, 0.70, 16, 1.8);
       tLight1.position.set(12.0, 2.9, -67.0);
       scene.add(tLight1);
-      const c2Light1 = new THREE.PointLight(0xffdfb0, 1.05, 34, 1.6);
-      c2Light1.position.set(22.0, 5.8, -72.3);
+      const c2Light1 = new THREE.PointLight(0xffdfb0, 1.1, 38, 1.5);
+      c2Light1.position.set(22.0, 6.5, -72.3);
       scene.add(c2Light1);
-      const c2Light2 = new THREE.PointLight(0xffdfb0, 1.05, 34, 1.6);
-      c2Light2.position.set(34.0, 5.8, -72.3);
+      const c2Light2 = new THREE.PointLight(0x93c5fd, 1.1, 44, 1.4);
+      c2Light2.position.set(35.0, 8.0, -72.3);
       scene.add(c2Light2);
+      sphereDomeState.lights.push(
+        { light: c2Light1, base: 1.1 },
+        { light: c2Light2, base: 1.1 }
+      );
     }
 
     // Live Digital Clock above "W E" on Right Wall (Site Time Engine: 10s real = 1m VIEV)
@@ -4908,8 +5000,10 @@
         if (tx >= 10.95 && tx <= 13.05 && tz >= -73.05 && tz <= -60.95) return true;
         // Seg 3 Landing: x in [10.95, 15.2], z in [-63.05, -60.95]
         if (tx >= 10.95 && tx <= 15.2 && tz >= -63.05 && tz <= -60.95) return true;
-        // Simple Cinema 2 Room (stairs + declining seats + lower floor): x in [15.0, 41.2], z in [-83.2, -61.0]
-        if (tx >= 15.0 && tx <= 41.2 && tz >= -83.2 && tz <= -61.0) return true;
+        // Declining seating + stairs (x = 15.0..26.5, z = -92.5..-61.0)
+        if (tx >= 15.0 && tx <= 26.5 && tz >= -92.5 && tz <= -61.0) return true;
+        // Semi-Circular Stage Floor (center 26.5, -72.3, R <= 20.5m, z <= -61.0)
+        if (tx >= 26.2 && tz <= -61.0 && Math.hypot(tx - sphereDomeState.centerX, tz - sphereDomeState.centerZ) <= 20.5) return true;
         return false;
       };
 
@@ -6127,9 +6221,11 @@
     for (let i = 0; i < sp.lights.length; i++) {
       sp.lights[i].light.intensity = sp.lights[i].base * mult;
     }
-    const pulse = sp.isPlaying ? (0.04 + Math.pow(bass, 2) * 0.45) : mult;
-    for (let i = 0; i < sp.rimMats.length; i++) {
-      sp.rimMats[i].mat.emissiveIntensity = sp.rimMats[i].base * pulse;
+    if (sp.rimMats) {
+      const pulse = sp.isPlaying ? (0.04 + Math.pow(bass, 2) * 0.45) : mult;
+      for (let i = 0; i < sp.rimMats.length; i++) {
+        sp.rimMats[i].mat.emissiveIntensity = sp.rimMats[i].base * pulse;
+      }
     }
 
     // 4DX Wind / Mist / Spark Particles inside Dome
@@ -6144,9 +6240,9 @@
           let x = pos.getX(i) + sp.particleVel[i * 3] * speed;
           let y = pos.getY(i) + sp.particleVel[i * 3 + 1] * speed;
           let z = pos.getZ(i) + sp.particleVel[i * 3 + 2] * speed;
-          if (x < 11.2) x = 30.0;
-          if (y < 0.4 || y > 11.5) y = 1.0 + Math.random() * 9.0;
-          if (z < sp.centerZ - 9.5 || z > sp.centerZ + 9.5) z = sp.centerZ + (Math.random() - 0.5) * 16.0;
+          if (x < 16.0) x = 42.0;
+          if (y < -2.8 || y > 12.0) y = -1.0 + Math.random() * 11.0;
+          if (z < -88.0 || z > -62.0) z = -86.0 + Math.random() * 22.0;
           pos.setXYZ(i, x, y, z);
         }
         pos.needsUpdate = true;
@@ -7119,6 +7215,7 @@
     updateCinemaDoors();
     updateLeftRoomDoors();
     updateCinemaScreenX();
+    updateSphereDome();
     updateCinemaSeatPrompt();
     updateTicketCounterPrompt();
     updateLoungeSofaPrompt();
