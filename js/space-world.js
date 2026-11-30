@@ -2365,125 +2365,108 @@
       c2LandingUnder.position.set(15.0, -1.75, -62.0);
       scene.add(c2LandingUnder);
 
-      // ===== PHASE 2: Exact Fan-Shaped Spherical Display on Inner Dome Surface =====
-      // Maps the exact 2D silhouette (curved top arch, pointed left/right wing tips,
-      // 2 stepped bottom notches, curved bottom edge) onto the concave inner surface
-      // of the hemisphere facing +X toward the viewer.
-      const R = sphereDomeState.radius;
-      const maxAlpha = 0.56 * Math.PI; // ±100.8° horizontal wrap around viewer
-      const minBeta = 0.025 * Math.PI; // ~4.5° above stage floor
-      const maxBeta = 0.44 * Math.PI;  // ~79.2° overhead (avoids North Pole pinch)
+      // ===== GRAND CURVED CINEMA DISPLAY (IMAX / Panoramic Screen) =====
+      // Positioned on the front wall facing the audience, wrapping seamlessly in a gentle curve.
+      const screenRadius = 26.2;
+      const screenHeight = 16.0;
+      const screenCenterY = 5.30;
+      const screenThetaSpan = 0.52 * Math.PI; // ~93.6 degree wide panoramic curvature
+      const screenThetaStart = 0.5 * Math.PI - screenThetaSpan / 2; // centered at +X (theta = PI/2)
 
-      const fanTopY = (nx) => 1.0 - 0.50 * nx * nx;
-      const fanBotY = (ax, isOuterEdge) => {
-        if (ax < 0.40 || (ax === 0.40 && !isOuterEdge)) {
-          return 0.05 * (1.0 - (ax / 0.40) * (ax / 0.40));
-        }
-        if (ax < 0.52 || (ax === 0.52 && !isOuterEdge)) {
-          const t = (ax - 0.40) / 0.12;
-          // Smoothly curved inward shoulder from 0.10 to 0.17
-          return 0.10 + 0.07 * Math.sin(t * Math.PI * 0.5);
-        }
-        // Angled lower wing slope from (0.52, 0.23) to (1.00, 0.50)
-        const t = (ax - 0.52) / 0.48;
-        return 0.23 + 0.27 * t;
-      };
+      const domeScreenGeo = new THREE.CylinderGeometry(
+        screenRadius, screenRadius, screenHeight,
+        72, 1, true,
+        screenThetaStart, screenThetaSpan
+      );
 
-      // Build ordered column samples including duplicate nx at ±0.40 and ±0.52 for crisp vertical notches
-      const colSamples = [];
-      const pushRange = (x0, x1, steps, outerAtStart, outerAtEnd) => {
-        for (let i = 0; i <= steps; i++) {
-          const t = i / steps;
-          const nx = x0 + (x1 - x0) * t;
-          const ax = Math.abs(nx);
-          let isOuter = false;
-          if (i === 0) isOuter = outerAtStart;
-          else if (i === steps) isOuter = outerAtEnd;
-          colSamples.push({ nx, yB: fanBotY(ax, isOuter), yT: fanTopY(nx) });
-        }
-      };
-      pushRange(-1.00, -0.52, 16, true, true);   // Left wing slope
-      pushRange(-0.52, -0.40, 8, false, true);   // Left notch shoulder
-      pushRange(-0.40, 0.40, 32, false, false);  // Center bottom arch
-      pushRange(0.40, 0.52, 8, true, false);     // Right notch shoulder
-      pushRange(0.52, 1.00, 16, true, true);     // Right wing slope
-
-      const segV = 24;
-      const fanPos = [];
-      const fanUv = [];
-      const fanIdx = [];
-      const toDomeXYZ = (nx, ny, radiusScale = 1.0) => {
-        const alpha = nx * maxAlpha;
-        const beta = minBeta + ny * (maxBeta - minBeta);
-        const r = R * radiusScale;
-        return [
-          r * Math.cos(beta) * Math.cos(alpha),
-          r * Math.sin(beta),
-          r * Math.cos(beta) * Math.sin(alpha)
-        ];
-      };
-
-      for (let c = 0; c < colSamples.length; c++) {
-        const { nx, yB, yT } = colSamples[c];
-        const u = (nx + 1.0) * 0.5;
-        for (let r = 0; r <= segV; r++) {
-          const frac = r / segV;
-          const ny = yB + (yT - yB) * frac;
-          const [px, py, pz] = toDomeXYZ(nx, ny);
-          fanPos.push(px, py, pz);
-          fanUv.push(u, ny);
-        }
+      // Invert horizontal UV so video projection is not mirrored for viewers facing +X
+      const dUv = domeScreenGeo.attributes.uv;
+      for (let i = 0; i < dUv.count; i++) {
+        dUv.setX(i, 1.0 - dUv.getX(i));
       }
-
-      const colStride = segV + 1;
-      for (let c = 0; c < colSamples.length - 1; c++) {
-        for (let r = 0; r < segV; r++) {
-          const a = c * colStride + r;
-          const b = (c + 1) * colStride + r;
-          const d = a + 1;
-          const e = b + 1;
-          fanIdx.push(a, d, b, b, d, e);
-        }
-      }
-
-      const domeScreenGeo = new THREE.BufferGeometry();
-      domeScreenGeo.setAttribute('position', new THREE.Float32BufferAttribute(fanPos, 3));
-      domeScreenGeo.setAttribute('uv', new THREE.Float32BufferAttribute(fanUv, 2));
-      domeScreenGeo.setIndex(fanIdx);
-      domeScreenGeo.computeVertexNormals();
+      dUv.needsUpdate = true;
 
       const domeIdleMat = new THREE.MeshBasicMaterial({
-        color: 0x050812,
+        color: 0x05070c,
         fog: false,
         side: THREE.DoubleSide
       });
       const domeScreenMesh = new THREE.Mesh(domeScreenGeo, domeIdleMat);
-      domeScreenMesh.position.set(sphereDomeState.centerX, sphereDomeState.centerY, sphereDomeState.centerZ);
+      domeScreenMesh.position.set(sphereDomeState.centerX, screenCenterY, sphereDomeState.centerZ);
       scene.add(domeScreenMesh);
       sphereDomeState.screenMesh = domeScreenMesh;
       sphereDomeState.idleMat = domeIdleMat;
 
-      // Crisp Cyan Edge Outline tracing the exact fan-shaped perimeter
-      const edgePts = [];
-      const pushEdge = (nx, ny) => {
-        const [px, py, pz] = toDomeXYZ(nx, ny, 0.996);
-        edgePts.push(new THREE.Vector3(px, py, pz));
-      };
-      // Bottom perimeter left -> right (including both stepped notches)
-      for (let c = 0; c < colSamples.length; c++) {
-        pushEdge(colSamples[c].nx, colSamples[c].yB);
-      }
-      // Top arch perimeter right -> left back to (-1, 0.50)
-      for (let c = colSamples.length - 1; c >= 0; c--) {
-        pushEdge(colSamples[c].nx, colSamples[c].yT);
-      }
-      const edgeGeo = new THREE.BufferGeometry().setFromPoints(edgePts);
-      const edgeOutline = new THREE.Line(
-        edgeGeo,
-        new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85, fog: false })
+      // Cinema Screen Bezel / Frame
+      const c2BezelMat = new THREE.MeshStandardMaterial({
+        color: 0x11131a,
+        roughness: 0.65,
+        metalness: 0.35,
+        side: THREE.DoubleSide
+      });
+
+      // Top Curved Frame
+      const screenTopFrame = new THREE.Mesh(
+        new THREE.CylinderGeometry(
+          screenRadius - 0.04, screenRadius - 0.04, 0.40,
+          72, 1, true,
+          screenThetaStart - 0.005, screenThetaSpan + 0.01
+        ),
+        c2BezelMat
       );
-      edgeOutline.position.set(sphereDomeState.centerX, sphereDomeState.centerY, sphereDomeState.centerZ);
-      scene.add(edgeOutline);
+      screenTopFrame.position.set(sphereDomeState.centerX, screenCenterY + screenHeight / 2 + 0.20, sphereDomeState.centerZ);
+      scene.add(screenTopFrame);
+
+      // Bottom Curved Frame
+      const screenBottomFrame = new THREE.Mesh(
+        new THREE.CylinderGeometry(
+          screenRadius - 0.04, screenRadius - 0.04, 0.40,
+          72, 1, true,
+          screenThetaStart - 0.005, screenThetaSpan + 0.01
+        ),
+        c2BezelMat
+      );
+      screenBottomFrame.position.set(sphereDomeState.centerX, screenCenterY - screenHeight / 2 - 0.20, sphereDomeState.centerZ);
+      scene.add(screenBottomFrame);
+
+      // Ambient Under-Screen Accent Glow Strip
+      const screenGlowMat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.75,
+        side: THREE.DoubleSide
+      });
+      const screenGlowStrip = new THREE.Mesh(
+        new THREE.CylinderGeometry(
+          screenRadius - 0.06, screenRadius - 0.06, 0.06,
+          72, 1, true,
+          screenThetaStart, screenThetaSpan
+        ),
+        screenGlowMat
+      );
+      screenGlowStrip.position.set(sphereDomeState.centerX, screenCenterY - screenHeight / 2 - 0.43, sphereDomeState.centerZ);
+      scene.add(screenGlowStrip);
+
+      // Curved Cinema Stage Base Plinth (Stage floor beneath the screen)
+      const stageBaseMat = new THREE.MeshStandardMaterial({
+        color: 0x0a0c12,
+        roughness: 0.75,
+        metalness: 0.15,
+        side: THREE.DoubleSide
+      });
+      const stageBaseHeight = (screenCenterY - screenHeight / 2) - sphereDomeState.floorY; // from -3.50 to -2.70
+      if (stageBaseHeight > 0.05) {
+        const stagePlinth = new THREE.Mesh(
+          new THREE.CylinderGeometry(
+            screenRadius - 0.02, screenRadius - 0.02, stageBaseHeight,
+            72, 1, true,
+            screenThetaStart - 0.005, screenThetaSpan + 0.01
+          ),
+          stageBaseMat
+        );
+        stagePlinth.position.set(sphereDomeState.centerX, sphereDomeState.floorY + stageBaseHeight / 2, sphereDomeState.centerZ);
+        scene.add(stagePlinth);
+      }
 
       // 4DX Atmospheric Wind / Mist / Spark Particles inside the Semi-Circular Dome
       const pCount = 200;
