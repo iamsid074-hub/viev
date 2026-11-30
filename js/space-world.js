@@ -2321,18 +2321,17 @@
       // 180° Semi-Circular Las Vegas Sphere Cinema Hall (Center 26.5, -3.50, -72.3, R = 21.5m)
       const c2WallMat = new THREE.MeshStandardMaterial({ color: 0x0b0d13, roughness: 0.82, metalness: 0.08, side: THREE.DoubleSide });
       const c2FloorMat = new THREE.MeshStandardMaterial({ color: 0x090b10, roughness: 0.50, metalness: 0.25 });
-      const c2CeilMat = new THREE.MeshStandardMaterial({ color: 0x06070b, roughness: 0.90, metalness: 0.05, side: THREE.DoubleSide });
 
-      // Semi-Circular Stage & Auditorium Lower Floor (y = -3.50m)
+      // Full Circular Stage & Auditorium Floor (y = -3.50m, R = 21.8m) — zero rectangular corners
       const c2StageFloor = new THREE.Mesh(
-        new THREE.CircleGeometry(sphereDomeState.radius + 0.3, 64, -Math.PI * 0.52, Math.PI * 1.04),
+        new THREE.CircleGeometry(sphereDomeState.radius + 0.3, 72),
         c2FloorMat
       );
       c2StageFloor.rotation.x = -Math.PI / 2;
       c2StageFloor.position.set(sphereDomeState.centerX, sphereDomeState.floorY, sphereDomeState.centerZ);
       scene.add(c2StageFloor);
 
-      // Subtle glowing cyan semi-circular stage rim
+      // Subtle glowing cyan semi-circular stage rim on the front 180° screen side
       const c2StageRim = new THREE.Mesh(
         new THREE.RingGeometry(sphereDomeState.radius - 0.35, sphereDomeState.radius - 0.15, 64, 1, -Math.PI * 0.52, Math.PI * 1.04),
         cyanNeonMat
@@ -2341,40 +2340,32 @@
       c2StageRim.position.set(sphereDomeState.centerX, sphereDomeState.floorY + 0.012, sphereDomeState.centerZ);
       scene.add(c2StageRim);
 
-      // Enclosing dark rear/side walls & ceiling behind the 5 declining rows (x = 15.0..26.5)
-      const c2RearWall = new THREE.Mesh(new THREE.PlaneGeometry(31.0, 22.5), c2WallMat);
-      c2RearWall.rotation.y = Math.PI / 2;
-      c2RearWall.position.set(15.0, 7.5, -78.9);
-      scene.add(c2RearWall);
+      // Seamless Matching Rear Semi-Circular Sphere Shell (-X half) — replaces all rectangular walls/ceiling!
+      const c2RearSphereShell = new THREE.Mesh(
+        new THREE.SphereGeometry(
+          sphereDomeState.radius + 0.15, 64, 36,
+          -Math.PI * 0.52, Math.PI * 1.04,
+          0.02, Math.PI * 0.49
+        ),
+        c2WallMat
+      );
+      c2RearSphereShell.position.set(sphereDomeState.centerX, sphereDomeState.centerY, sphereDomeState.centerZ);
+      scene.add(c2RearSphereShell);
 
-      const c2LandingHeader = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 15.0), c2WallMat);
-      c2LandingHeader.rotation.y = Math.PI / 2;
-      c2LandingHeader.position.set(15.0, 11.1, -62.0);
-      scene.add(c2LandingHeader);
+      // Low sleek parapet rail along outer stair edge (z = -60.6) so right semi-circle screen stays 100% open & visible
+      const stairRail = new THREE.Mesh(new THREE.BoxGeometry(11.4, 0.95, 0.12), c2WallMat);
+      stairRail.position.set(20.6, -1.25, -60.55);
+      scene.add(stairRail);
 
-      const c2RightWall = new THREE.Mesh(new THREE.PlaneGeometry(33.5, 22.5), c2WallMat);
-      c2RightWall.rotation.y = Math.PI;
-      c2RightWall.position.set(31.7, 7.5, -60.6);
-      scene.add(c2RightWall);
-
-      const c2LeftWall = new THREE.Mesh(new THREE.PlaneGeometry(12.5, 22.5), c2WallMat);
-      c2LeftWall.position.set(21.0, 7.5, -93.8);
-      scene.add(c2LeftWall);
-
-      const c2RearCeil = new THREE.Mesh(new THREE.PlaneGeometry(12.5, 33.4), c2CeilMat);
-      c2RearCeil.rotation.x = Math.PI / 2;
-      c2RearCeil.position.set(21.0, 18.0, -77.2);
-      scene.add(c2RearCeil);
-
-      // 5 Declining Seating Tiers on Left Side (x = 15.0..26.2, z = -93.8..-63.4, descending y = 0 -> -3.50)
+      // 5 Declining Seating Tiers on Left Side (x = 15.0..26.2, z = -83.5..-63.4, descending y = 0 -> -3.50)
       const tierCount = 5;
       const tierRun = (26.2 - 15.0) / tierCount;
       const tierDrop = 3.50 / tierCount;
       for (let t = 0; t < tierCount; t++) {
         const tx = 15.0 + tierRun * (t + 0.5);
         const tyTop = -tierDrop * (t + 1);
-        const tierMesh = new THREE.Mesh(new THREE.BoxGeometry(tierRun + 0.04, 4.0, 30.4), tFloorMat);
-        tierMesh.position.set(tx, tyTop - 2.0, -78.6);
+        const tierMesh = new THREE.Mesh(new THREE.BoxGeometry(tierRun + 0.04, 4.0, 20.4), tFloorMat);
+        tierMesh.position.set(tx, tyTop - 2.0, -73.6);
         scene.add(tierMesh);
       }
 
@@ -2382,7 +2373,7 @@
       const domeScreenGeo = new THREE.SphereGeometry(
         sphereDomeState.radius, 64, 36,
         Math.PI * 0.48, Math.PI * 1.04,
-        0.04, Math.PI * 0.48
+        0.02, Math.PI * 0.49
       );
       const dUv = domeScreenGeo.attributes.uv;
       for (let i = 0; i < dUv.count; i++) {
@@ -5000,10 +4991,10 @@
         if (tx >= 10.95 && tx <= 13.05 && tz >= -73.05 && tz <= -60.95) return true;
         // Seg 3 Landing: x in [10.95, 15.2], z in [-63.05, -60.95]
         if (tx >= 10.95 && tx <= 15.2 && tz >= -63.05 && tz <= -60.95) return true;
-        // Declining seating + stairs (x = 15.0..26.5, z = -92.5..-61.0)
-        if (tx >= 15.0 && tx <= 26.5 && tz >= -92.5 && tz <= -61.0) return true;
-        // Semi-Circular Stage Floor (center 26.5, -72.3, R <= 20.5m, z <= -61.0)
-        if (tx >= 26.2 && tz <= -61.0 && Math.hypot(tx - sphereDomeState.centerX, tz - sphereDomeState.centerZ) <= 20.5) return true;
+        // Declining seating + stairs (x = 15.0..26.5, z = -83.5..-61.0)
+        if (tx >= 15.0 && tx <= 26.5 && tz >= -83.5 && tz <= -61.0) return true;
+        // Full Right-Side Semi-Circular Stage Floor (center 26.5, -72.3, R <= 20.5m)
+        if (tx >= 26.2 && Math.hypot(tx - sphereDomeState.centerX, tz - sphereDomeState.centerZ) <= 20.5) return true;
         return false;
       };
 
