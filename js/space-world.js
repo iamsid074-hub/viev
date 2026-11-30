@@ -138,8 +138,8 @@
   const sphereDomeState = {
     centerX: 34.0,
     centerY: 2.5,
-    centerZ: -85.5,
-    radius: 26.0,
+    centerZ: -90.0,
+    radius: 25.0,
     floorY: -3.50
   };
   const cinemaSeatColliders = [];
@@ -2261,10 +2261,14 @@
       addClosedTunnelBox(10.6, 13.4, -70.6, -63.4, 0, 3.6, { floor: true, backX: true, frontX: true });
       // Corner 2 (x = 10.6..13.4, z = -63.4..-60.6) -> open at -Z (in) and +X (left turn)
       addClosedTunnelBox(10.6, 13.4, -63.4, -60.6, 0, 3.6, { floor: true, backX: true, rightZ: true });
-      // Segment 3: Left Turn Flat Landing (x = 13.4..15.0) + 14 Down Stairs (x = 15.0..26.2, y = 0 -> -3.50) + Entry Throat (x = 26.2..27.8)
+      // Segment 3: Left Turn Flat Landing (x = 13.4..15.0) + 14 Down Stairs (x = 15.0..26.2, y = 0 -> -3.50)
+      // All segments stay strictly outside the 25.0m Sphere until the final -Z portal!
       addClosedTunnelBox(13.4, 15.0, -63.4, -60.6, 0, 3.6, { floor: true, leftZ: true, rightZ: true });
       addClosedTunnelBox(15.0, 26.2, -63.4, -60.6, -3.50, 3.6, { floor: false, leftZ: true, rightZ: true });
-      addClosedTunnelBox(26.2, 27.8, -63.4, -60.6, -3.50, 1.2, { floor: true, leftZ: false, rightZ: true });
+      // Corner 3 at bottom of stairs (x = 26.2..29.0, z = -63.4..-60.6, y = -3.50..0.2) -> turns LEFT (-Z) into Sphere
+      addClosedTunnelBox(26.2, 29.0, -63.4, -60.6, -3.50, 0.2, { floor: true, frontX: true, rightZ: true });
+      // Short -Z Portal Throat (x = 26.2..29.0, z = -66.6..-63.4, y = -3.50..0.2)
+      addClosedTunnelBox(26.2, 29.0, -66.6, -63.4, -3.50, 0.2, { floor: true, backX: true, frontX: true });
 
       // 14 Down-Stairs Steps from x = 15.0 (y = 0.0) down to x = 26.2 (y = -3.50)
       const stCount = 14;
@@ -2305,7 +2309,7 @@
         scene.add(ribTop);
       });
 
-      // Illuminated Green "EXIT" Sign above Tunnel Exit inside Massive Sphere Room (facing -Z into the left-side sphere)
+      // Illuminated Green "EXIT" Sign above Portal inside Massive Sphere Room (facing -Z)
       const exCanv = document.createElement('canvas');
       exCanv.width = 256;
       exCanv.height = 96;
@@ -2319,19 +2323,19 @@
       exCtx.font = 'bold 42px Arial, sans-serif';
       exCtx.textAlign = 'center';
       exCtx.textBaseline = 'middle';
-      exCtx.fillText('EXIT →', 128, 49);
+      exCtx.fillText('EXIT ↑', 128, 49);
       const exTex = new THREE.CanvasTexture(exCanv);
       exTex.colorSpace = THREE.SRGBColorSpace;
       const exSign = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.52), new THREE.MeshBasicMaterial({ map: exTex }));
       exSign.rotation.y = Math.PI;
-      exSign.position.set(27.0, 0.55, -63.45);
+      exSign.position.set(27.6, -0.25, -66.65);
       scene.add(exSign);
 
-      // Massive White Spherical Room on LEFT (-Z) of tunnel exit (R = 26.0m -> 52m diameter, 28.5m tall!)
+      // Massive Deep Midnight-Indigo Spherical Room (R = 25.0m -> 50m diameter) + Glowing Cyan Edge Wireframe Outline
       const domeChamberMat = new THREE.MeshStandardMaterial({
-        color: 0xf4f6fa,
-        roughness: 0.78,
-        metalness: 0.04,
+        color: 0x16223b,
+        roughness: 0.72,
+        metalness: 0.14,
         fog: false,
         side: THREE.BackSide
       });
@@ -2342,32 +2346,39 @@
       domeChamber.position.set(sphereDomeState.centerX, sphereDomeState.centerY, sphereDomeState.centerZ);
       scene.add(domeChamber);
 
-      // Solid matte floor slab inside the massive white sphere (top surface at y = -3.50)
-      const domeFloorMat = new THREE.MeshStandardMaterial({ color: 0x0c0f17, roughness: 0.42, metalness: 0.35 });
+      const domeWire = new THREE.LineSegments(
+        new THREE.WireframeGeometry(new THREE.SphereGeometry(sphereDomeState.radius - 0.12, 28, 18)),
+        new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.24, fog: false })
+      );
+      domeWire.position.set(sphereDomeState.centerX, sphereDomeState.centerY, sphereDomeState.centerZ);
+      scene.add(domeWire);
+
+      // Solid matte floor slab inside the massive sphere (top surface at y = -3.50)
+      const domeFloorMat = new THREE.MeshStandardMaterial({ color: 0x0b0e16, roughness: 0.44, metalness: 0.35 });
       const domeFloor = new THREE.Mesh(new THREE.CylinderGeometry(sphereDomeState.radius + 0.4, sphereDomeState.radius + 0.4, 0.5, 72), domeFloorMat);
       domeFloor.position.set(sphereDomeState.centerX, sphereDomeState.floorY - 0.25, sphereDomeState.centerZ);
       scene.add(domeFloor);
 
-      const floorRing = new THREE.Mesh(new THREE.RingGeometry(24.8, 25.1, 80), cyanNeonMat);
+      const floorRing = new THREE.Mesh(new THREE.RingGeometry(23.7, 24.0, 80), cyanNeonMat);
       floorRing.rotation.x = -Math.PI / 2;
       floorRing.position.set(sphereDomeState.centerX, sphereDomeState.floorY + 0.015, sphereDomeState.centerZ);
       scene.add(floorRing);
 
-      // Architectural lighting inside Tunnel & Massive White Spherical Room
+      // Architectural lighting inside Tunnel & Massive Spherical Room
       const tLight1 = new THREE.PointLight(0x38bdf8, 0.75, 16, 1.8);
       tLight1.position.set(12.0, 2.9, -67.0);
       scene.add(tLight1);
       const tLight2 = new THREE.PointLight(0xffdfb0, 0.80, 18, 1.7);
       tLight2.position.set(20.5, 1.6, -62.0);
       scene.add(tLight2);
-      const domeLight1 = new THREE.PointLight(0xffffff, 1.35, 65, 1.2);
+      const domeLight1 = new THREE.PointLight(0x7dd3fc, 1.45, 68, 1.2);
       domeLight1.position.set(sphereDomeState.centerX, 18.0, sphereDomeState.centerZ);
       scene.add(domeLight1);
-      const domeLight2 = new THREE.PointLight(0xeef4ff, 1.0, 58, 1.3);
-      domeLight2.position.set(sphereDomeState.centerX - 10.0, 6.0, sphereDomeState.centerZ + 10.0);
+      const domeLight2 = new THREE.PointLight(0xf5e6cc, 1.05, 58, 1.3);
+      domeLight2.position.set(sphereDomeState.centerX - 10.0, 5.0, sphereDomeState.centerZ + 10.0);
       scene.add(domeLight2);
-      const domeLight3 = new THREE.PointLight(0xeef4ff, 1.0, 58, 1.3);
-      domeLight3.position.set(sphereDomeState.centerX + 10.0, 6.0, sphereDomeState.centerZ - 10.0);
+      const domeLight3 = new THREE.PointLight(0x93c5fd, 1.05, 58, 1.3);
+      domeLight3.position.set(sphereDomeState.centerX + 10.0, 5.0, sphereDomeState.centerZ - 10.0);
       scene.add(domeLight3);
     }
 
@@ -4827,6 +4838,24 @@
     let totalY = normKeyY + joyY;
     const totalMag = Math.hypot(totalX, totalY);
 
+    const syncCinema2FloorY = () => {
+      if (camera.position.x <= 5.8) return;
+      let floorY = 0;
+      if (camera.position.x >= 26.2 || camera.position.z < -64.0) {
+        floorY = sphereDomeState.floorY;
+      } else if (camera.position.x > 15.0) {
+        floorY = -3.50 * ((camera.position.x - 15.0) / 11.2);
+      }
+      const targetEyeY = floorY + cameraY;
+      if (Math.abs(targetEyeY - camera.position.y) < 0.02) {
+        camera.position.y = targetEyeY;
+      } else {
+        camera.position.y += (targetEyeY - camera.position.y) * 0.45;
+      }
+      if (camera.position.y < targetEyeY) camera.position.y = targetEyeY;
+    };
+    syncCinema2FloorY();
+
     if (totalMag > 0.04) {
       const factor = totalMag > 1 ? totalMag : 1;
       const moveX = totalX / factor; // strafe right (+1) / left (-1)
@@ -4849,18 +4878,19 @@
       // Axis-independent collision sliding (diagonal movement slides along walls smoothly)
       const onVipBalcony = camera.position.z < -76.2 && camera.position.z >= -78.95 && camera.position.y >= 7.0;
       let nextX = camera.position.x + deltaX;
-      // Cinema 2 Closed Multi-Turn Tunnel + Large Spherical Room (x > 5.8, z = -78..-46)
-      const inCinema2Zone = camera.position.x > 5.8 || (camera.position.z < -66.0 && Math.abs(camera.position.z - gate2State.z) < 0.95 && gate2State.openProgress > 0.35 && nextX > 5.2);
+      // Cinema 2 Closed Multi-Turn Tunnel + Massive Spherical Room
       const isValidCinema2Pos = (tx, tz) => {
         if (tx <= 5.8) return false;
         // Seg 1: x in [5.8, 13.05], z in [-73.05, -70.95]
         if (tx <= 13.05 && tz >= -73.05 && tz <= -70.95) return true;
         // Seg 2: x in [10.95, 13.05], z in [-73.05, -60.95]
         if (tx >= 10.95 && tx <= 13.05 && tz >= -73.05 && tz <= -60.95) return true;
-        // Seg 3: x in [10.95, 28.0], z in [-63.05, -60.95]
-        if (tx >= 10.95 && tx <= 28.0 && tz >= -63.05 && tz <= -60.95) return true;
-        // Massive White Spherical Room on LEFT (-Z) (center 34.0, -85.5, walkable radius 25.0m)
-        if (Math.hypot(tx - sphereDomeState.centerX, tz - sphereDomeState.centerZ) <= 25.0) return true;
+        // Seg 3 + Corner 3: x in [10.95, 28.65], z in [-63.05, -60.95]
+        if (tx >= 10.95 && tx <= 28.65 && tz >= -63.05 && tz <= -60.95) return true;
+        // Portal Throat (-Z into Sphere): x in [26.55, 28.65], z in [-67.5, -60.95]
+        if (tx >= 26.55 && tx <= 28.65 && tz >= -67.5 && tz <= -60.95) return true;
+        // Massive Spherical Room (center 34.0, -90.0, walkable radius 23.8m)
+        if (Math.hypot(tx - sphereDomeState.centerX, tz - sphereDomeState.centerZ) <= 23.8) return true;
         return false;
       };
 
@@ -4872,16 +4902,7 @@
         if (isValidCinema2Pos(camera.position.x, nextZ)) {
           camera.position.z = nextZ;
         }
-        // Smooth solid floor height: Seg 1 & Seg 2 (x <= 15.0) = 0, Stairs (15.0..26.2) = 0 -> -3.50, Sphere Room = -3.50
-        let floorY = 0;
-        if (camera.position.x >= 26.2 || (camera.position.x >= 18.0 && camera.position.z < -63.5)) {
-          floorY = sphereDomeState.floorY;
-        } else if (camera.position.x > 15.0 && camera.position.z >= -63.5) {
-          floorY = -3.50 * ((camera.position.x - 15.0) / 11.2);
-        }
-        const targetEyeY = floorY + cameraY;
-        camera.position.y += (targetEyeY - camera.position.y) * 0.35;
-        if (camera.position.y < targetEyeY) camera.position.y = targetEyeY;
+        syncCinema2FloorY();
         return;
       }
 
