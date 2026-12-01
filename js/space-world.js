@@ -129,80 +129,83 @@
     targetProgress: 0
   };
   const gate2State = {
-    z: -72.0,
-    x: 6.0,
+    doorGroup: null,
+    doorX: 6.0,
+    doorZ: -72.8,
     openProgress: 0,
-    leftDoor: null,
-    rightDoor: null
-  };
-  const sphereDomeState = {
-    centerX: 33.5,
-    centerY: -3.50,
-    centerZ: -72.3,
-    radius: 27.0,
-    floorY: -3.50,
-    video: null,
-    tex: null,
-    screenMesh: null,
-    idleMat: null,
-    videoMat: null,
-    isPlaying: false,
-    dimCur: 0,
-    lights: [],
-    particles: null,
-    particleVel: null,
-    analyser: null,
-    freqData: null,
-    audioCtx: null,
-    audioSrc: null,
-    panner: null
+    targetProgress: 0
   };
   const cinemaSeatColliders = [];
   const cinemaSeats = [];
+  const cinemaHalls = [];
+  function hallLocalToWorld(hall, lx, lz) {
+    const cosR = Math.cos(hall.rotY);
+    const sinR = Math.sin(hall.rotY);
+    return {
+      x: hall.originX + lx * cosR + lz * sinR,
+      z: hall.originZ - lx * sinR + lz * cosR
+    };
+  }
+  function worldToHallLocal(hall, wx, wz) {
+    const dx = wx - hall.originX;
+    const dz = wz - hall.originZ;
+    const cosR = Math.cos(hall.rotY);
+    const sinR = Math.sin(hall.rotY);
+    return {
+      lx: dx * cosR - dz * sinR,
+      lz: dx * sinR + dz * cosR
+    };
+  }
   const seatedState = { active: false, seat: null };
   let lastSeatBarKey = '';
-  const cinemaScreenXState = {
-    video: null,
-    tex: null,
-    mainMesh: null,
-    leftWing: null,
-    rightWing: null,
-    idleMat: null,
-    videoMainMat: null,
-    videoWingMat: null,
-    isPlaying: false,
-    bumperActive: false,
-    bumperStartMs: 0,
-    adIndex: -1,
-    adsDone: false,
-    featureSrc: 'song/cinema_feature.mp4',
-    inIntermission: false,
-    intermissionDone: false,
-    intermissionStartMs: 0,
-    screenXEnabled: true,
-    dimCur: 0,
-    lights: [],
-    hallBleedLights: [],
-    coveMat: null,
-    downlightMat: null,
-    globalAmbient: null,
-    globalDir: null,
-    ceilBounceLight: null,
-    floorBounceLight: null,
-    reflectCtx: null,
-    reflectFrame: 0,
-    bounceColor: new THREE.Color(0x8899bb),
-    ambilightMat: null,
-    ambilightTex: null,
-    ambilightCtx: null,
-    ambilightZones: {
-      top: new THREE.Color(0x000000),
-      bottom: new THREE.Color(0x000000),
-      left: new THREE.Color(0x000000),
-      right: new THREE.Color(0x000000)
-    },
-    ambilightLights: null
-  };
+  function createCinemaScreenXState() {
+    return {
+      video: null,
+      tex: null,
+      mainMesh: null,
+      leftWing: null,
+      rightWing: null,
+      idleMat: null,
+      videoMainMat: null,
+      videoLeftWingMat: null,
+      videoRightWingMat: null,
+      videoWingMat: null,
+      preShowCtx: null,
+      preShowTex: null,
+      preShowMat: null,
+      preShowDoneSlots: null,
+      preShowStartMs: 0,
+      activeSlotKey: null,
+      activeShowId: null,
+      completedSlots: null,
+      adsList: null,
+      isPlaying: false,
+      bumperActive: false,
+      bumperStartMs: 0,
+      adIndex: -1,
+      adsDone: false,
+      featureSrc: 'song/cinema_feature.mp4',
+      inIntermission: false,
+      intermissionDone: false,
+      intermissionStartMs: 0,
+      screenXEnabled: true,
+      dimCur: 0,
+      lights: [],
+      hallBleedLights: [],
+      coveMat: null,
+      downlightMat: null,
+      stepLedMat: null,
+      ceilPanelMat: null,
+      seatArmLedMat: null,
+      projGlassMat: null,
+      globalAmbient: null,
+      globalDir: null,
+      audioEngine: null,
+      screenWorldPos: { x: -8.8, y: 13.0, z: -104.8 }
+    };
+  }
+  const cinemaScreenXState = createCinemaScreenXState();
+  const cinema2ScreenXState = createCinemaScreenXState();
   let lookTouchId = null;
   let prevPointerX = 0;
   let prevPointerY = 0;
@@ -1701,7 +1704,7 @@
       metalness: 0.01,
       side: THREE.FrontSide
     });
-    // Solid continuous Right Wall
+    // Split Right Wall cleanly around Gate 2 doorway (z = -74.0 to -71.6, y = 0..4.4)
     const addRightWallPanel = (zMin, zMax, yMin, yMax) => {
       const w = zMax - zMin;
       const h = yMax - yMin;
@@ -1721,7 +1724,9 @@
       mesh.position.set(halfW, (yMin + yMax) / 2, (zMin + zMax) / 2);
       scene.add(mesh);
     };
-    addRightWallPanel(-76.0, 8.0, 0, MALL_HEIGHT);
+    addRightWallPanel(-71.6, 8.0, 0, MALL_HEIGHT);
+    addRightWallPanel(-76.0, -74.0, 0, MALL_HEIGHT);
+    addRightWallPanel(-74.0, -71.6, 4.4, MALL_HEIGHT);
 
     // 4.1. Right Wall & Ceiling Junction: Glowing Yellow Architectural Cove & Sconce Lamps
     const corniceZ = -MALL_LENGTH / 2 + 8;
@@ -2046,42 +2051,72 @@
     topWoodWall.position.set(doorCenterX, doorOpenH + headerWoodH / 2, zEndWall);
     scene.add(topWoodWall);
 
-    // Brushed Brass Architectural Door Frame Architrave
+    // Helper: Build Brushed Brass Frame, Automatic Walnut Single Door & Espresso-Gold Gate Plaque
     const frameThick = 0.12;
-    const frameDepth = woodWallDepth + 0.06;
-    const leftFrame = new THREE.Mesh(new THREE.BoxGeometry(frameThick, doorOpenH, frameDepth), doorBrassTrimMat);
-    leftFrame.position.set(doorCenterX - doorOpenW / 2 + frameThick / 2, doorOpenH / 2, zEndWall);
-    scene.add(leftFrame);
-
-    const rightFrame = new THREE.Mesh(new THREE.BoxGeometry(frameThick, doorOpenH, frameDepth), doorBrassTrimMat);
-    rightFrame.position.set(doorCenterX + doorOpenW / 2 - frameThick / 2, doorOpenH / 2, zEndWall);
-    scene.add(rightFrame);
-
-    const topFrame = new THREE.Mesh(new THREE.BoxGeometry(doorOpenW, frameThick, frameDepth), doorBrassTrimMat);
-    topFrame.position.set(doorCenterX, doorOpenH - frameThick / 2, zEndWall);
-    scene.add(topFrame);
-
-    // Premium Automatic Single Door (Hinged at Left Jamb, swinging smoothly inward into Stair Corridor)
     const leafW = doorOpenW - frameThick * 2 - 0.02; // ~2.14m wide single door leaf
     const leafH = doorOpenH - frameThick - 0.02;
     const leafThick = 0.10;
     const cinemaHandleGeo = new THREE.CylinderGeometry(0.026, 0.026, 1.55, 16);
 
-    const singleCinemaDoorGroup = new THREE.Group();
-    singleCinemaDoorGroup.position.set(doorCenterX - doorOpenW / 2 + frameThick, 0, zEndWall);
-    const singleLeafMesh = new THREE.Mesh(new THREE.BoxGeometry(leafW, leafH, leafThick), doorLeafMat);
-    singleLeafMesh.position.set(leafW / 2, leafH / 2 + 0.01, 0);
-    singleCinemaDoorGroup.add(singleLeafMesh);
-    // Front & back vertical brass pull handles on the latch side
-    const sHandleF = new THREE.Mesh(cinemaHandleGeo, doorBrassTrimMat);
-    sHandleF.position.set(leafW - 0.22, 1.45, leafThick / 2 + 0.045);
-    singleCinemaDoorGroup.add(sHandleF);
-    const sHandleB = new THREE.Mesh(cinemaHandleGeo, doorBrassTrimMat);
-    sHandleB.position.set(leafW - 0.22, 1.45, -(leafThick / 2 + 0.045));
-    singleCinemaDoorGroup.add(sHandleB);
-    scene.add(singleCinemaDoorGroup);
+    function createCinemaDoorPortal(cx, cz, rotY, frameDepth, signOffsetZ, plaqueTitle) {
+      const portal = new THREE.Group();
+      portal.position.set(cx, 0, cz);
+      portal.rotation.y = rotY;
 
-    cinemaDoorState.doorGroup = singleCinemaDoorGroup;
+      const fLeft = new THREE.Mesh(new THREE.BoxGeometry(frameThick, doorOpenH, frameDepth), doorBrassTrimMat);
+      fLeft.position.set(-doorOpenW / 2 + frameThick / 2, doorOpenH / 2, 0);
+      portal.add(fLeft);
+
+      const fRight = new THREE.Mesh(new THREE.BoxGeometry(frameThick, doorOpenH, frameDepth), doorBrassTrimMat);
+      fRight.position.set(doorOpenW / 2 - frameThick / 2, doorOpenH / 2, 0);
+      portal.add(fRight);
+
+      const fTop = new THREE.Mesh(new THREE.BoxGeometry(doorOpenW, frameThick, frameDepth), doorBrassTrimMat);
+      fTop.position.set(0, doorOpenH - frameThick / 2, 0);
+      portal.add(fTop);
+
+      const doorGrp = new THREE.Group();
+      doorGrp.position.set(-doorOpenW / 2 + frameThick, 0, 0);
+      const leafMesh = new THREE.Mesh(new THREE.BoxGeometry(leafW, leafH, leafThick), doorLeafMat);
+      leafMesh.position.set(leafW / 2, leafH / 2 + 0.01, 0);
+      doorGrp.add(leafMesh);
+      const handleF = new THREE.Mesh(cinemaHandleGeo, doorBrassTrimMat);
+      handleF.position.set(leafW - 0.22, 1.45, leafThick / 2 + 0.045);
+      doorGrp.add(handleF);
+      const handleB = new THREE.Mesh(cinemaHandleGeo, doorBrassTrimMat);
+      handleB.position.set(leafW - 0.22, 1.45, -(leafThick / 2 + 0.045));
+      doorGrp.add(handleB);
+      portal.add(doorGrp);
+
+      const gCanv = document.createElement('canvas');
+      gCanv.width = 512;
+      gCanv.height = 128;
+      const gCtx = gCanv.getContext('2d');
+      gCtx.fillStyle = '#140c08';
+      gCtx.fillRect(0, 0, 512, 128);
+      gCtx.strokeStyle = '#d4af37';
+      gCtx.lineWidth = 4;
+      gCtx.strokeRect(8, 8, 496, 112);
+      gCtx.fillStyle = '#f2cf74';
+      gCtx.font = '600 48px "Cinzel", Georgia, serif';
+      gCtx.textAlign = 'center';
+      gCtx.textBaseline = 'middle';
+      gCtx.fillText(plaqueTitle, 256, 66);
+      const gTex = new THREE.CanvasTexture(gCanv);
+      gTex.colorSpace = THREE.SRGBColorSpace;
+      const gMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.2, 0.55),
+        new THREE.MeshStandardMaterial({ map: gTex, emissiveMap: gTex, emissive: new THREE.Color(0xffe08a), emissiveIntensity: 0.35, roughness: 0.35 })
+      );
+      gMesh.position.set(0, doorOpenH + 0.54, signOffsetZ);
+      portal.add(gMesh);
+
+      scene.add(portal);
+      return doorGrp;
+    }
+
+    // GATE 1 (Far End Walnut Wall at z = -76.0m, x = +0.8m)
+    cinemaDoorState.doorGroup = createCinemaDoorPortal(doorCenterX, zEndWall, 0, woodWallDepth + 0.06, woodWallDepth / 2 + 0.04, 'GATE 1');
     cinemaDoorState.doorX = doorCenterX;
 
     // Real 3D Wall-Mounted Commercial OLED LED Display protruding from Left Wood Wall beside Gate 1
@@ -2125,31 +2160,10 @@
     siteTimeEngine.schedCtx = schedCtx;
     siteTimeEngine.schedTex = schedTex;
 
-    // Architectural "GATE 1" Plaque above Cinema Gate 1 (matching TICKET LOUNGE espresso-gold style)
-    const gateSignCanv = document.createElement('canvas');
-    gateSignCanv.width = 512;
-    gateSignCanv.height = 128;
-    const gsCtx = gateSignCanv.getContext('2d');
-    gsCtx.fillStyle = '#140c08';
-    gsCtx.fillRect(0, 0, 512, 128);
-    gsCtx.strokeStyle = '#d4af37';
-    gsCtx.lineWidth = 4;
-    gsCtx.strokeRect(8, 8, 496, 112);
-    gsCtx.fillStyle = '#f2cf74';
-    gsCtx.font = '600 48px "Cinzel", Georgia, serif';
-    gsCtx.textAlign = 'center';
-    gsCtx.textBaseline = 'middle';
-    gsCtx.fillText('GATE 1', 256, 66);
-    const gateSignTex = new THREE.CanvasTexture(gateSignCanv);
-    gateSignTex.colorSpace = THREE.SRGBColorSpace;
-    const gateSignMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.2, 0.55),
-      new THREE.MeshStandardMaterial({ map: gateSignTex, emissiveMap: gateSignTex, emissive: new THREE.Color(0xffe08a), emissiveIntensity: 0.35, roughness: 0.35 })
-    );
-    gateSignMesh.position.set(doorCenterX, doorOpenH + 0.54, zEndWall + woodWallDepth / 2 + 0.04);
-    scene.add(gateSignMesh);
-
-    // (Gate 2 & Cinema 2 room removed)
+    // GATE 2 (Right Wall at x = +6.0m, z = -72.8m — exact mirror/twin of Gate 1 leading to Cinema 2)
+    gate2State.doorX = halfW;
+    gate2State.doorZ = -72.8;
+    gate2State.doorGroup = createCinemaDoorPortal(halfW + 0.02, gate2State.doorZ, -Math.PI / 2, 0.24, 0.06, 'GATE 2');
 
     // Live Digital Clock above "W E" on Right Wall (Site Time Engine: 10s real = 1m VIEV)
     const clockBezel = new THREE.Mesh(
@@ -2236,8 +2250,9 @@
       return { group: emp, headPivot, baseRotY: rotY };
     }
 
-    // Cinema Gate 1 Attendant & Ticket Counter Staff
+    // Cinema Gate 1 Attendant, Gate 2 Attendant & Ticket Counter Staff
     createVievEmployee(doorCenterX + 1.65, zEndWall + 0.85, 0);
+    createVievEmployee(halfW - 0.85, gate2State.doorZ - 1.65, -Math.PI / 2);
     createVievEmployee(-18.75, -71.0, Math.PI / 2);
 
     // 5.0. LEFT WOOD WALL (z = -66m to -76m), AUTOMATIC GLASS DOUBLE DOOR & DARK CHOCOLATE ROOM
@@ -2978,14 +2993,14 @@
     ticketSignMesh.position.set(-halfW + 0.22, lrDoorH + 0.55, lrDoorZ);
     scene.add(ticketSignMesh);
 
-    // 5.1. RIGHT-SIDE ENTRY WALLED STAIRCASE (>10 STEPS, HIGH RISE) & AUDITORIUM CINEMA HALL (z = -76m to -105m)
+    // 5.1. SHARED CINEMA AUDITORIUM BUILDER (Creates Identical Cinema 1 & Cinema 2 Halls)
     const hallW = 24.0;
     const hallL = 29.0;
     const hallH = 19.5;
     const hallMinX = -20.8;
     const hallMaxX = 3.2; // Right wall sits beside the right-side entry corridor
     const hallCenterX = (hallMinX + hallMaxX) / 2; // -8.8m
-    const hallCenterZ = zEndWall - hallL / 2;      // -90.5m
+    const hallCenterZ = -hallL / 2;                // -14.5m local
 
     const stairCorridorMinX = -1.6; // Left stair wall keeps same 4.8m width all the way up the stairs
     const stairCorridorW = hallMaxX - stairCorridorMinX; // 4.8m (-1.6m to +3.2m)
@@ -2999,7 +3014,6 @@
     cpCtx.fillStyle = '#4e0a14';
     cpCtx.fillRect(0, 0, 256, 256);
 
-    // Subtle woven geometric diamond lattice
     cpCtx.strokeStyle = 'rgba(98, 18, 30, 0.55)';
     cpCtx.lineWidth = 2;
     for (let y = -128; y < 384; y += 32) {
@@ -3012,7 +3026,6 @@
       cpCtx.lineTo(0, y + 256);
       cpCtx.stroke();
     }
-    // Fine velvet pile micro-grain
     for (let i = 0; i < 1800; i++) {
       const bright = Math.random() > 0.5;
       cpCtx.fillStyle = bright ? 'rgba(130, 24, 38, 0.24)' : 'rgba(28, 4, 8, 0.30)';
@@ -3030,6 +3043,7 @@
       roughness: 0.94,
       metalness: 0.02
     });
+
     // Matte Charcoal Acoustic Wall Texture (vertical fabric pleats matching cinema seats #242428)
     const wallAccCanvas = document.createElement('canvas');
     wallAccCanvas.width = 128;
@@ -3053,18 +3067,6 @@
       roughness: 0.88,
       metalness: 0.04,
       side: THREE.DoubleSide
-    });
-    const hallCeilingMat = new THREE.MeshStandardMaterial({
-      color: 0x0b0c10,
-      roughness: 0.9,
-      metalness: 0.05,
-      side: THREE.DoubleSide
-    });
-    const stepLedMat = new THREE.MeshStandardMaterial({
-      color: 0xffd269,
-      emissive: new THREE.Color(0xe5a825),
-      emissiveIntensity: 0.95,
-      roughness: 0.25
     });
 
     // Deep Matte Cotton-Black Carpet/Fabric Material (for Entrance Stairs & Front Display Stage)
@@ -3091,127 +3093,7 @@
       metalness: 0.14
     });
 
-    // Entry Landing Floor inside Stair Corridor (z = -76m to -79m, flat y = 0, Cotton Black)
-    const landingDepth = 3.0;
-    const landingGeo = new THREE.PlaneGeometry(stairCorridorW, landingDepth);
-    landingGeo.rotateX(-Math.PI / 2);
-    const landingFloor = new THREE.Mesh(landingGeo, cottonBlackFloorMat);
-    landingFloor.position.set(stairCenterX, 0.004, zEndWall - landingDepth / 2);
-    scene.add(landingFloor);
-
-    // 14 High-Rise Upstairs Stairs inside Walled Right-Side Corridor (z = -79.0m to -95.8m, Cotton Black)
-    const stairCount = 14;
-    const stairDepth = 1.2;
-    const stairRise = 0.35;
-    const totalStairHeight = stairCount * stairRise; // 4.90m
-    const stairStartZ = zEndWall - landingDepth;     // -79.0m
-    const stairEndZ = stairStartZ - stairCount * stairDepth; // -95.8m
-
-    for (let s = 0; s < stairCount; s++) {
-      const topY = (s + 1) * stairRise;
-      const tierZ = stairStartZ - s * stairDepth - stairDepth / 2;
-
-      const stepBox = new THREE.Mesh(
-        new THREE.BoxGeometry(stairCorridorW, topY, stairDepth),
-        cottonBlackFloorMat
-      );
-      stepBox.position.set(stairCenterX, topY / 2, tierZ);
-      scene.add(stepBox);
-
-      // Warm dim-yellow LED step-edge nose strip across the stair width
-      const stepLed = new THREE.Mesh(
-        new THREE.BoxGeometry(stairCorridorW - 0.12, 0.035, 0.05),
-        stepLedMat
-      );
-      stepLed.position.set(stairCenterX, topY + 0.008, tierZ + stairDepth / 2 - 0.03);
-      scene.add(stepLed);
-    }
-
-    // Sloped Stair Divider Parapet Wall (stops cleanly at Top VIP Terrace z = -78.95m)
-    const divEndZ = -78.95;
-    const stairWallShape = new THREE.Shape();
-    stairWallShape.moveTo(stairEndZ, 0);
-    stairWallShape.lineTo(divEndZ, 0);
-    stairWallShape.lineTo(divEndZ, 8.95);
-    stairWallShape.lineTo(stairEndZ, 5.75);
-    stairWallShape.closePath();
-    const stairWallGeo = new THREE.ExtrudeGeometry(stairWallShape, { depth: 0.24, bevelEnabled: false });
-    stairWallGeo.rotateY(-Math.PI / 2); // Maps shape X (+Z/-Z) -> world Z, shape Y -> world Y
-    const stairLeftWall = new THREE.Mesh(stairWallGeo, hallWallMat);
-    stairLeftWall.position.set(stairCorridorMinX + 0.12, 0, 0);
-    scene.add(stairLeftWall);
-
-    // Sloped Wood/Brass Top Cap along the Stair Divider Wall
-    const divRun = divEndZ - stairEndZ; // 15.1m
-    const divRise = 8.95 - 5.75;        // 3.20m
-    const divLen = Math.hypot(divRun, divRise);
-    const divAngle = Math.atan2(divRise, divRun);
-    const divCap = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.08, divLen), doorBrassTrimMat);
-    divCap.rotation.x = -divAngle;
-    divCap.position.set(stairCorridorMinX, (5.75 + 8.95) / 2 + 0.04, (stairEndZ + divEndZ) / 2);
-    scene.add(divCap);
-
-    // Glowing Green "EXIT" Sign above the Cinema Doorway (z = -76.24m, x = +0.8m, y = 4.65m)
-    const exitCanvas = document.createElement('canvas');
-    exitCanvas.width = 256;
-    exitCanvas.height = 96;
-    const exCtx = exitCanvas.getContext('2d');
-    exCtx.fillStyle = '#0c4f24';
-    exCtx.fillRect(0, 0, 256, 96);
-    exCtx.strokeStyle = '#6bff9c';
-    exCtx.lineWidth = 6;
-    exCtx.strokeRect(4, 4, 248, 88);
-    exCtx.font = 'bold 52px Arial, sans-serif';
-    exCtx.textAlign = 'center';
-    exCtx.textBaseline = 'middle';
-    exCtx.fillStyle = '#e8fff0';
-    exCtx.fillText('EXIT', 128, 50);
-    const exitTex = new THREE.CanvasTexture(exitCanvas);
-    exitTex.colorSpace = THREE.SRGBColorSpace;
-    const exitSign = new THREE.Mesh(
-      new THREE.BoxGeometry(0.76, 0.28, 0.06),
-      new THREE.MeshStandardMaterial({ map: exitTex, emissiveMap: exitTex, emissive: new THREE.Color(0x4dff88), emissiveIntensity: 1.4 })
-    );
-    exitSign.position.set(doorCenterX, doorOpenH + 0.24, zEndWall - 0.25);
-    scene.add(exitSign);
-
-    // 3 Vertical Cylindrical Bronze Wall Sconce Lights along the Right Stair Wall (x = +3.10m)
-    const cinemaSconceBodyGeo = new THREE.CylinderGeometry(0.085, 0.085, 0.52, 16);
-    const cinemaSconceGlowGeo = new THREE.CylinderGeometry(0.075, 0.075, 0.06, 16);
-    [
-      { z: -81.5, y: 3.4 },
-      { z: -86.5, y: 4.8 },
-      { z: -91.5, y: 6.2 }
-    ].forEach((sc) => {
-      const sBody = new THREE.Mesh(cinemaSconceBodyGeo, doorBrassTrimMat);
-      sBody.position.set(hallMaxX - 0.11, sc.y, sc.z);
-      scene.add(sBody);
-      [-0.27, 0.27].forEach((dy) => {
-        const sGlow = new THREE.Mesh(cinemaSconceGlowGeo, stepLedMat);
-        sGlow.position.set(hallMaxX - 0.11, sc.y + dy, sc.z);
-        scene.add(sGlow);
-      });
-    });
-
-    // Flat Front Stage Floor in front of Giant Cinema Display (z = -95.8m to -105.0m, y = 4.90m, Cotton Black)
-    const flatHallLen = stairEndZ - (zEndWall - hallL); // 9.2m
-    const flatUpperDeck = new THREE.Mesh(
-      new THREE.BoxGeometry(hallW, totalStairHeight, flatHallLen),
-      cottonBlackFloorMat
-    );
-    flatUpperDeck.position.set(hallCenterX, totalStairHeight / 2, stairEndZ - flatHallLen / 2);
-    scene.add(flatUpperDeck);
-
-    // Front Auditorium Stage Floor beside the Stairs (x = -20.8m to -1.6m, z = -76.0m to -83.0m, y = 0)
-    const audW = stairCorridorMinX - hallMinX; // 19.2m
-    const audCenterX = (hallMinX + stairCorridorMinX) / 2; // -11.2m
-    const audStageGeo = new THREE.PlaneGeometry(audW, 7.0);
-    audStageGeo.rotateX(-Math.PI / 2);
-    const audStageFloor = new THREE.Mesh(audStageGeo, hallFloorMat);
-    audStageFloor.position.set(audCenterX, 0.004, zEndWall - 3.5);
-    scene.add(audStageFloor);
-
-    // High Luxury Starry-Night Coffered Acoustic Cinema Ceiling (y = 16.5m, fitted proportionally to 24m x 29m hall)
+    // Shared Ceiling Suede & Star Textures
     const ceilCanvas = document.createElement('canvas');
     ceilCanvas.width = 256;
     ceilCanvas.height = 256;
@@ -3229,7 +3111,6 @@
     ceilSuedeTex.repeat.set(6, 6);
     ceilSuedeTex.colorSpace = THREE.SRGBColorSpace;
 
-    // Starlight fiber-optic texture for the central 4x4 coffered acoustic panels
     const starCanvas = document.createElement('canvas');
     starCanvas.width = 512;
     starCanvas.height = 512;
@@ -3254,228 +3135,48 @@
       roughness: 0.58,
       metalness: 0.12
     });
-    const ceilPanelMat = new THREE.MeshStandardMaterial({
-      map: ceilStarTex,
-      emissiveMap: ceilStarTex,
-      emissive: new THREE.Color(0xfff1d6),
-      emissiveIntensity: 0.55,
-      color: 0xffffff,
-      roughness: 0.92,
-      metalness: 0.04
-    });
     const ceilShadowMat = new THREE.MeshStandardMaterial({
       color: 0x070606,
       roughness: 0.95,
       metalness: 0.05
-    });
-    const ceilCoveLedMat = new THREE.MeshStandardMaterial({
-      color: 0xffe4a8,
-      emissive: new THREE.Color(0xffab36),
-      emissiveIntensity: 1.55,
-      roughness: 0.2
     });
     const downlightRimMat = new THREE.MeshStandardMaterial({
       color: 0x1b1815,
       roughness: 0.45,
       metalness: 0.6
     });
-    const downlightDiscMat = new THREE.MeshStandardMaterial({
-      color: 0xfff0cc,
-      emissive: new THREE.Color(0xffcf78),
-      emissiveIntensity: 1.8,
-      roughness: 0.15
-    });
-
-    // Dark shadow-gap structural ceiling backing at y = hallH
-    const hallCeilGeo = new THREE.PlaneGeometry(hallW, hallL);
-    hallCeilGeo.rotateX(Math.PI / 2);
-    const hallCeil = new THREE.Mesh(hallCeilGeo, ceilShadowMat);
-    hallCeil.position.set(hallCenterX, hallH, hallCenterZ);
-    scene.add(hallCeil);
-
-    // Helper to place a 3D recessed circular ceiling downlight facing -Y
     const dlRimGeo = new THREE.RingGeometry(0.19, 0.27, 24);
     dlRimGeo.rotateX(Math.PI / 2);
     const dlDiscGeo = new THREE.CircleGeometry(0.19, 24);
     dlDiscGeo.rotateX(Math.PI / 2);
-    function addCeilDownlight(x, y, z) {
-      const rim = new THREE.Mesh(dlRimGeo, downlightRimMat);
-      rim.position.set(x, y - 0.004, z);
-      scene.add(rim);
-      const disc = new THREE.Mesh(dlDiscGeo, downlightDiscMat);
-      disc.position.set(x, y - 0.007, z);
-      scene.add(disc);
-    }
 
-    // 1. Outer Perimeter Drop Soffit (2.1m side bands, 2.4m front/back bands, drop 0.36m)
-    const outerBandW = 2.1;
-    const outerBandL = 2.4;
-    const outerDropH = 0.36;
-    const outerDropY = hallH - outerDropH / 2;
+    // Exit sign texture
+    const exitCanvas = document.createElement('canvas');
+    exitCanvas.width = 256;
+    exitCanvas.height = 96;
+    const exCtx = exitCanvas.getContext('2d');
+    exCtx.fillStyle = '#0c4f24';
+    exCtx.fillRect(0, 0, 256, 96);
+    exCtx.strokeStyle = '#6bff9c';
+    exCtx.lineWidth = 6;
+    exCtx.strokeRect(4, 4, 248, 88);
+    exCtx.font = 'bold 52px Arial, sans-serif';
+    exCtx.textAlign = 'center';
+    exCtx.textBaseline = 'middle';
+    exCtx.fillStyle = '#e8fff0';
+    exCtx.fillText('EXIT', 128, 50);
+    const exitTex = new THREE.CanvasTexture(exitCanvas);
+    exitTex.colorSpace = THREE.SRGBColorSpace;
+    const exitSignMat = new THREE.MeshStandardMaterial({ map: exitTex, emissiveMap: exitTex, emissive: new THREE.Color(0x4dff88), emissiveIntensity: 1.4 });
 
-    const soffitLeft = new THREE.Mesh(new THREE.BoxGeometry(outerBandW, outerDropH, hallL), ceilSoffitMat);
-    soffitLeft.position.set(hallMinX + outerBandW / 2, outerDropY, hallCenterZ);
-    scene.add(soffitLeft);
+    const cinemaSconceBodyGeo = new THREE.CylinderGeometry(0.085, 0.085, 0.52, 16);
+    const cinemaSconceGlowGeo = new THREE.CylinderGeometry(0.075, 0.075, 0.06, 16);
 
-    const soffitRight = new THREE.Mesh(new THREE.BoxGeometry(outerBandW, outerDropH, hallL), ceilSoffitMat);
-    soffitRight.position.set(hallMaxX - outerBandW / 2, outerDropY, hallCenterZ);
-    scene.add(soffitRight);
-
-    const innerOpenW = hallW - outerBandW * 2; // 19.8m
-    const soffitFront = new THREE.Mesh(new THREE.BoxGeometry(innerOpenW, outerDropH, outerBandL), ceilSoffitMat);
-    soffitFront.position.set(hallCenterX, outerDropY, zEndWall - outerBandL / 2);
-    scene.add(soffitFront);
-
-    const soffitBack = new THREE.Mesh(new THREE.BoxGeometry(innerOpenW, outerDropH, outerBandL), ceilSoffitMat);
-    soffitBack.position.set(hallCenterX, outerDropY, zEndWall - hallL + outerBandL / 2);
-    scene.add(soffitBack);
-
-    // 4 Recessed Downlights along Left & Right Outer Soffit Bands
-    const outerLightZs = [-80.2, -87.0, -94.0, -100.8];
-    outerLightZs.forEach((lz) => {
-      addCeilDownlight(hallMinX + outerBandW / 2, hallH - outerDropH, lz);
-      addCeilDownlight(hallMaxX - outerBandW / 2, hallH - outerDropH, lz);
-    });
-
-    // 2. Perimeter Warm-Gold Cove LED Reveal around Inner Opening (19.8m x 24.2m)
-    const innerOpenL = hallL - outerBandL * 2; // 24.2m
-    const coveY = hallH - 0.18;
-    const coveLedThick = 0.08;
-    [
-      { w: coveLedThick, l: innerOpenL, x: hallCenterX - innerOpenW / 2 + 0.05, z: hallCenterZ },
-      { w: coveLedThick, l: innerOpenL, x: hallCenterX + innerOpenW / 2 - 0.05, z: hallCenterZ },
-      { w: innerOpenW, l: coveLedThick, x: hallCenterX, z: hallCenterZ + innerOpenL / 2 - 0.05 },
-      { w: innerOpenW, l: coveLedThick, x: hallCenterX, z: hallCenterZ - innerOpenL / 2 + 0.05 }
-    ].forEach((seg) => {
-      const coveLed = new THREE.Mesh(new THREE.BoxGeometry(seg.w, 0.07, seg.l), ceilCoveLedMat);
-      coveLed.position.set(seg.x, coveY, seg.z);
-      scene.add(coveLed);
-    });
-
-    // 3. Inner Drop Frame (1.35m band inside cove, creating deep recessed coffer reveal)
-    const innerBand = 1.35;
-    const innerGap = 0.32; // Recessed cove gap between outer soffit and inner frame
-    const frameW = innerOpenW - innerGap * 2; // 19.16m
-    const frameL = innerOpenL - innerGap * 2; // 23.56m
-    const frameDropH = 0.28;
-    const frameDropY = hallH - frameDropH / 2;
-
-    const frameLeft = new THREE.Mesh(new THREE.BoxGeometry(innerBand, frameDropH, frameL), ceilSoffitMat);
-    frameLeft.position.set(hallCenterX - frameW / 2 + innerBand / 2, frameDropY, hallCenterZ);
-    scene.add(frameLeft);
-
-    const frameRight = new THREE.Mesh(new THREE.BoxGeometry(innerBand, frameDropH, frameL), ceilSoffitMat);
-    frameRight.position.set(hallCenterX + frameW / 2 - innerBand / 2, frameDropY, hallCenterZ);
-    scene.add(frameRight);
-
-    const gridW = frameW - innerBand * 2; // 16.46m
-    const frameFront = new THREE.Mesh(new THREE.BoxGeometry(gridW, frameDropH, innerBand), ceilSoffitMat);
-    frameFront.position.set(hallCenterX, frameDropY, hallCenterZ + frameL / 2 - innerBand / 2);
-    scene.add(frameFront);
-
-    const frameBack = new THREE.Mesh(new THREE.BoxGeometry(gridW, frameDropH, innerBand), ceilSoffitMat);
-    frameBack.position.set(hallCenterX, frameDropY, hallCenterZ - frameL / 2 + innerBand / 2);
-    scene.add(frameBack);
-
-    // 4. Central 4x4 Coffered Acoustic Panel Grid (16 panels with shadow gaps & 4+4 outer-column downlights)
-    const gridL = frameL - innerBand * 2; // 20.86m
-    const cols = 4;
-    const rows = 4;
-    const seamGap = 0.12;
-    const panelW = (gridW - seamGap * (cols + 1)) / cols;
-    const panelL = (gridL - seamGap * (rows + 1)) / rows;
-    const panelThick = 0.14;
-    const panelY = hallH - panelThick / 2;
-    const panelGeo = new THREE.BoxGeometry(panelW, panelThick, panelL);
-
-    for (let r = 0; r < rows; r++) {
-      const pz = (hallCenterZ + gridL / 2) - seamGap - panelL / 2 - r * (panelL + seamGap);
-      for (let c = 0; c < cols; c++) {
-        const px = (hallCenterX - gridW / 2) + seamGap + panelW / 2 + c * (panelW + seamGap);
-        const panel = new THREE.Mesh(panelGeo, ceilPanelMat);
-        panel.position.set(px, panelY, pz);
-        scene.add(panel);
-
-        // Recessed circular downlights in the 2 outer coffer columns (c === 0 and c === 3)
-        if (c === 0 || c === cols - 1) {
-          addCeilDownlight(px, hallH - panelThick, pz);
-        }
-      }
-    }
-
-    // Soft warm cove wash lights illuminating the coffered ceiling contours
-    const coveWash1 = new THREE.PointLight(0xffcf88, 0.75, 22, 1.8);
-    coveWash1.position.set(hallCenterX - 6.0, hallH - 1.4, hallCenterZ + 5.0);
-    scene.add(coveWash1);
-    const coveWash2 = new THREE.PointLight(0xffcf88, 0.75, 22, 1.8);
-    coveWash2.position.set(hallCenterX + 6.0, hallH - 1.4, hallCenterZ - 5.0);
-    scene.add(coveWash2);
-
-    cinemaScreenXState.coveMat = ceilCoveLedMat;
-    cinemaScreenXState.downlightMat = downlightDiscMat;
-    cinemaScreenXState.stepLedMat = stepLedMat;
-    cinemaScreenXState.ceilPanelMat = ceilPanelMat;
-    cinemaScreenXState.lights = [
-      { light: coveWash1, base: 0.75 },
-      { light: coveWash2, base: 0.75 }
-    ];
-
-    // Back Wall (z = -114m)
-    const hallBackWall = new THREE.Mesh(new THREE.PlaneGeometry(hallW, hallH), hallWallMat);
-    hallBackWall.position.set(hallCenterX, hallH / 2, zEndWall - hallL);
-    scene.add(hallBackWall);
-
-    // Left & Right Cinema Walls (x = -20.8m and x = +3.2m)
-    const hallSideGeo = new THREE.PlaneGeometry(hallL, hallH);
-    hallSideGeo.rotateY(Math.PI / 2);
-    const hallLeftWall = new THREE.Mesh(hallSideGeo, hallWallMat);
-    hallLeftWall.position.set(hallMinX, hallH / 2, hallCenterZ);
-    scene.add(hallLeftWall);
-
-    const hallRightWall = new THREE.Mesh(hallSideGeo, hallWallMat);
-    hallRightWall.position.set(hallMaxX, hallH / 2, hallCenterZ);
-    scene.add(hallRightWall);
-
-    // Front Return Wings closing Cinema Hall cleanly around the corridor & doorway (z = -76m)
-    const hallFrontLeftW = (-halfW) - hallMinX; // 14.8m (-20.8 to -6.0)
-    const hallFrontLeft = new THREE.Mesh(new THREE.PlaneGeometry(hallFrontLeftW, hallH), hallWallMat);
-    hallFrontLeft.position.set(hallMinX + hallFrontLeftW / 2, hallH / 2, zEndWall);
-    scene.add(hallFrontLeft);
-
-    // Upper header return above corridor height (y = 6.4m to 12.5m at z = -76m)
-    const hallFrontTop = new THREE.Mesh(new THREE.PlaneGeometry(hallMaxX - (-halfW), hallH - MALL_HEIGHT), hallWallMat);
-    hallFrontTop.position.set((hallMaxX - halfW) / 2, MALL_HEIGHT + (hallH - MALL_HEIGHT) / 2, zEndWall);
-    scene.add(hallFrontTop);
-
-    // Subtle warm ambient lights inside the Staircase & Auditorium Cinema Hall
-    const hallLight1 = new THREE.PointLight(0xffdfb0, 0.95, 32, 1.8);
-    hallLight1.position.set(stairCenterX, 8.2, zEndWall - 11);
-    scene.add(hallLight1);
-
-    const hallLight2 = new THREE.PointLight(0xffdfb0, 1.0, 36, 1.8);
-    hallLight2.position.set(audCenterX, 10.2, -89.0);
-    scene.add(hallLight2);
-
-    const hallLight3 = new THREE.PointLight(0xffdca8, 0.9, 28, 1.8);
-    hallLight3.position.set(-16.0, 10.6, -98.0);
-    scene.add(hallLight3);
-
-    const hallLight4 = new THREE.PointLight(0xffe2b5, 0.95, 30, 1.8);
-    hallLight4.position.set(-6.0, 10.8, -100.5);
-    scene.add(hallLight4);
-
-    cinemaScreenXState.lights.push(
-      { light: hallLight1, base: 0.95 },
-      { light: hallLight2, base: 1.0 },
-      { light: hallLight3, base: 0.9 },
-      { light: hallLight4, base: 0.95 }
-    );
-
-    // 5.2. SCULPTED SEAMLESS VIEV LUXURY CINEMA SEATS & PHYSICAL COLLIDERS
+    // 5.2. SCULPTED SEAMLESS VIEV LUXURY CINEMA SEATS & SHARED GEOMETRIES
     cinemaSeatColliders.length = 0;
     cinemaSeats.length = 0;
+    cinemaHalls.length = 0;
 
-    // Matte Charcoal / Graphite Black Stitched Leather Texture (anti-glare IMAX/Dolby cinema standard)
     const leatherCanvas = document.createElement('canvas');
     leatherCanvas.width = 128;
     leatherCanvas.height = 128;
@@ -3487,7 +3188,6 @@
       lCtx.fillStyle = d;
       lCtx.fillRect(Math.random() * 128, Math.random() * 128, 2, 2);
     }
-    // Subtle stitched graphite perimeter seam
     lCtx.strokeStyle = 'rgba(180, 155, 105, 0.22)';
     lCtx.setLineDash([4, 3]);
     lCtx.lineWidth = 1.5;
@@ -3495,7 +3195,6 @@
     const leatherTex = new THREE.CanvasTexture(leatherCanvas);
     leatherTex.colorSpace = THREE.SRGBColorSpace;
 
-    // Per-seat Numbered Headrest Material Cache (charcoal leather + subtle champagne-gold seat number)
     const seatHeadMatCache = {};
     function getSeatHeadMat(label) {
       if (seatHeadMatCache[label]) return seatHeadMatCache[label];
@@ -3526,7 +3225,6 @@
       return mat;
     }
 
-    // Materials: Anti-glare Matte Charcoal Leather + Glossy Obsidian Pods + Subtle Warm LED + Brass
     const seatLeatherMat = new THREE.MeshStandardMaterial({
       map: leatherTex,
       color: 0xffffff,
@@ -3538,15 +3236,7 @@
       roughness: 0.24,
       metalness: 0.36
     });
-    const seatArmLedMat = new THREE.MeshStandardMaterial({
-      color: 0xffd27a,
-      emissive: new THREE.Color(0xff9d24),
-      emissiveIntensity: 0.50,
-      roughness: 0.25
-    });
-    cinemaScreenXState.seatArmLedMat = seatArmLedMat;
 
-    // Helper: Extrude a 2D (z, y) side profile centered on X = 0 with smooth rounded bevels
     function makeSculptedProfile(shape, width, bevelSize, bevelThick) {
       const geo = new THREE.ExtrudeGeometry(shape, {
         depth: width,
@@ -3562,7 +3252,6 @@
       return geo;
     }
 
-    // Cushion with curved waterfall front
     const makeCushionGeo = (w) => {
       const s = new THREE.Shape();
       s.moveTo(-0.26, 0.06);
@@ -3574,7 +3263,6 @@
       return makeSculptedProfile(s, w, 0.032, 0.032);
     };
 
-    // Sculpted glossy-obsidian armrest pod with curved front shoulder
     const makePodGeo = (w, len, h) => {
       const s = new THREE.Shape();
       s.moveTo(-len * 0.48, 0.02);
@@ -3587,7 +3275,6 @@
       return makeSculptedProfile(s, w, 0.02, 0.02);
     };
 
-    // Pillowed backrest bolster (overlaps seamlessly so zero air gaps)
     const makeBolsterGeo = (w, h, d) => {
       const s = new THREE.Shape();
       s.moveTo(-d / 2, 0);
@@ -3598,7 +3285,6 @@
       return makeSculptedProfile(s, w, 0.035, 0.035);
     };
 
-    // Plush rounded headrest pillow
     const makeHeadrestGeo = (w, h, d) => {
       const s = new THREE.Shape();
       s.moveTo(-d * 0.4, 0);
@@ -3609,7 +3295,6 @@
       return makeSculptedProfile(s, w, 0.04, 0.04);
     };
 
-    // Shared Sculpted Geometries for Standard VIEV Luxury Seat (1.25m pitch, seamless fit)
     const seatGeo = {
       base: new THREE.BoxGeometry(0.92, 0.07, 0.72),
       cushion: makeCushionGeo(0.56),
@@ -3626,7 +3311,6 @@
     };
     seatGeo.cupRing.rotateX(Math.PI / 2);
 
-    // Shared Sculpted Geometries for Top VIP VIEV Special Recliner (1.65m pitch, wider + flush footrest)
     const vipGeo = {
       base: new THREE.BoxGeometry(1.14, 0.07, 0.80),
       cushion: makeCushionGeo(0.74),
@@ -3644,9 +3328,9 @@
     };
     vipGeo.cupRing.rotateX(Math.PI / 2);
 
-    function buildVievSeat(g, geo, isRecliner, label) {
+    function buildVievSeat(g, geo, isRecliner, label, armLedMat) {
       const recline = isRecliner ? -0.34 : -0.16;
-      const armX = isRecliner ? 0.46 : 0.365; // Flush against cushion edges (zero gap!)
+      const armX = isRecliner ? 0.46 : 0.365;
 
       const base = new THREE.Mesh(geo.base, seatObsidianMat);
       base.position.set(0, 0.035, 0.0);
@@ -3657,7 +3341,6 @@
       if (isRecliner) cushion.rotation.x = -0.05;
       g.add(cushion);
 
-      // Continuous sculpted backrest + dark rear shell + overlapping tufted bolsters
       const backGroup = new THREE.Group();
       backGroup.position.set(0, 0.24, -0.22);
       backGroup.rotation.x = recline;
@@ -3681,7 +3364,6 @@
       backGroup.add(logoPlane);
       g.add(backGroup);
 
-      // Flush extended legrest/footrest for Top VIP Recliners
       if (isRecliner) {
         const foot = new THREE.Mesh(geo.footrest, seatLeatherMat);
         foot.position.set(0, 0.10, 0.56);
@@ -3689,7 +3371,6 @@
         g.add(foot);
       }
 
-      // Sculpted obsidian side pods flush with cushion + curved arm pads + warm LED + recessed brass cup holder
       [-armX, armX].forEach((ax, idx) => {
         const pod = new THREE.Mesh(geo.armPod, seatObsidianMat);
         pod.position.set(ax, 0.03, 0.02);
@@ -3700,11 +3381,11 @@
         g.add(pad);
 
         const innerSign = idx === 0 ? 1 : -1;
-        const ledV = new THREE.Mesh(geo.armLedV, seatArmLedMat);
+        const ledV = new THREE.Mesh(geo.armLedV, armLedMat);
         ledV.position.set(ax + innerSign * 0.045, 0.26, 0.38);
         g.add(ledV);
 
-        const ledH = new THREE.Mesh(geo.armLedH, seatArmLedMat);
+        const ledH = new THREE.Mesh(geo.armLedH, armLedMat);
         ledH.position.set(ax + innerSign * 0.045, isRecliner ? 0.515 : 0.485, 0.08);
         g.add(ledH);
       });
@@ -3718,272 +3399,27 @@
       g.add(cupRing);
     }
 
-    function addLuxurySeat(x, floorY, z, label) {
-      const g = new THREE.Group();
-      g.position.set(x, floorY, z);
-      g.rotation.y = Math.PI; // Face -Z (toward Cinema Screen wall at z = -105m)
-      buildVievSeat(g, seatGeo, false, label);
-      scene.add(g);
-      cinemaSeatColliders.push({
-        minX: x - 0.47, maxX: x + 0.47,
-        minZ: z - 0.38, maxZ: z + 0.38,
-        minY: floorY
-      });
-      cinemaSeats.push({ label, x, floorY, z, isVip: false });
-    }
-
-    function addVipRecliner(x, floorY, z, label) {
-      const g = new THREE.Group();
-      g.position.set(x, floorY, z);
-      g.rotation.y = Math.PI; // Face -Z (toward Cinema Screen wall at z = -105m)
-      buildVievSeat(g, vipGeo, true, label);
-      scene.add(g);
-      cinemaSeatColliders.push({
-        minX: x - 0.58, maxX: x + 0.58,
-        minZ: z - 0.78, maxZ: z + 0.45,
-        minY: floorY
-      });
-      cinemaSeats.push({ label, x, floorY, z, isVip: true });
-    }
-
-    // Helper to generate seat X centers for a block
     const blockSeatXs = (startX, count, pitch) =>
       Array.from({ length: count }, (_, i) => startX + pitch / 2 + i * pitch);
 
-    // 7 DENSE LUXURY MULTIPLEX ROWS BESIDE THE STAIRS (x = -20.8m to -1.6m, z = -94.0m to -80.7m)
-    // Steep stadium incline with 3 compact LED-lit stairs per row (21 steps + 3 VIP steps = 24 stairs!)
-    // X-layout (19.2m total beside stair wall):
-    //   Extreme Left 4 seats: -20.45 to -15.45 (4 x 1.25m)
-    //   Left Walkway:         -15.45 to -13.85 (1.60m stepped walkway)
-    //   Centre 5 seats:       -13.85 to  -7.60 (5 x 1.25m)
-    //   Right Walkway:         -7.60 to  -6.00 (1.60m stepped walkway)
-    //   Right Side 3 seats:    -6.00 to  -2.25 (3 x 1.25m)
-    const rowStartZ = -94.0;
-    const rowDepth = 2.15;
-    const rowRise = 0.42;
-    const rowCount = 7;
-    const walkwayCenters = [-14.65, -6.80];
-    const walkwayW = 1.60;
-
-    // Flat transition deck at top of stairs (z = -95.8m to -94.0m, y = 4.90m)
-    const audEntryDeck = new THREE.Mesh(
-      new THREE.BoxGeometry(audW, totalStairHeight, 1.8),
-      hallFloorMat
-    );
-    audEntryDeck.position.set(audCenterX, totalStairHeight / 2, -94.9);
-    scene.add(audEntryDeck);
-
-    // Shared post geometry for Top VIP Balcony railing
     const railPostGeo = new THREE.CylinderGeometry(0.025, 0.025, 0.85, 10);
-
-    const stdSeatXs = [
-      ...blockSeatXs(-20.45, 4, 1.25), // Extreme Left 4 seats
-      ...blockSeatXs(-13.85, 5, 1.25), // Centre 5 seats
-      ...blockSeatXs(-6.00, 3, 1.25)   // Right 3 seats beside stair wall
-    ];
-
-    for (let r = 0; r < rowCount; r++) {
-      const rowFloorY = totalStairHeight + (r + 1) * rowRise; // 5.32m up to 7.84m
-      const rowCenterZ = rowStartZ + r * rowDepth + rowDepth / 2;
-
-      // Solid Inclining Tier Box beside the stair wall (inset 4cm so red carpet never pokes into stairwell)
-      const tierDeck = new THREE.Mesh(
-        new THREE.BoxGeometry(audW - 0.04, rowFloorY, rowDepth),
-        hallFloorMat
-      );
-      tierDeck.position.set(audCenterX - 0.02, rowFloorY / 2, rowCenterZ);
-      scene.add(tierDeck);
-
-      // 3 crisp compact walkway stairs inside each row tier (going UP along +Z)
-      const subStepCount = 3;
-      const subStepDepth = rowDepth / subStepCount;
-      const subStepRise = rowRise / subStepCount;
-      for (let ss = 0; ss < subStepCount; ss++) {
-        const ssTopY = totalStairHeight + r * rowRise + (ss + 1) * subStepRise;
-        const ssZ = (rowStartZ + r * rowDepth) + ss * subStepDepth + subStepDepth / 2;
-        walkwayCenters.forEach((wx) => {
-          const wStep = new THREE.Mesh(
-            new THREE.BoxGeometry(walkwayW, subStepRise, subStepDepth),
-            hallFloorMat
-          );
-          wStep.position.set(wx, ssTopY - subStepRise / 2, ssZ);
-          scene.add(wStep);
-
-          const wLed = new THREE.Mesh(new THREE.BoxGeometry(walkwayW - 0.12, 0.03, 0.045), stepLedMat);
-          wLed.position.set(wx, ssTopY + 0.008, ssZ - subStepDepth / 2 + 0.03);
-          scene.add(wLed);
-        });
-      }
-
-      // Place all 12 numbered luxury seats in this row (A1..A12 .. G1..G12, facing -Z)
-      const rowLetter = String.fromCharCode(65 + r);
-      stdSeatXs.forEach((sx, si) => addLuxurySeat(sx, rowFloorY, rowCenterZ, `${rowLetter}${si + 1}`));
-    }
-
-    // Top VIP Special Recliner Terrace Balcony across full Hall Width (y = 8.40m, spanning above door at x = -1.6m to +3.2m)
-    const vipDeckStartZ = rowStartZ + rowCount * rowDepth; // -80.7m
-    const vipDeckLen = zEndWall - vipDeckStartZ; // 4.7m (-80.7 to -76.0)
-    const vipFloorY = totalStairHeight + rowCount * rowRise + 0.56; // 8.40m
-
-    const vipDeck = new THREE.Mesh(
-      new THREE.BoxGeometry(audW - 0.04, vipFloorY, vipDeckLen),
-      hallFloorMat
-    );
-    vipDeck.position.set(audCenterX - 0.02, vipFloorY / 2, vipDeckStartZ + vipDeckLen / 2);
-    scene.add(vipDeck);
-
-    // Balcony Bridge extending VIP Terrace over the Entry Door Corridor (matte charcoal underside + carpet top)
-    const vipBalconyBridge = new THREE.Mesh(
-      new THREE.BoxGeometry(stairCorridorW, 0.50, vipDeckLen - 0.02),
-      hallWallMat
-    );
-    vipBalconyBridge.position.set(stairCenterX, vipFloorY - 0.25, vipDeckStartZ + 0.01 + (vipDeckLen - 0.02) / 2);
-    scene.add(vipBalconyBridge);
-
-    const vipBridgeCarpet = new THREE.Mesh(
-      new THREE.PlaneGeometry(stairCorridorW, vipDeckLen),
-      hallFloorMat
-    );
-    vipBridgeCarpet.rotation.x = -Math.PI / 2;
-    vipBridgeCarpet.position.set(stairCenterX, vipFloorY + 0.005, vipDeckStartZ + vipDeckLen / 2);
-    scene.add(vipBridgeCarpet);
-
-    // Solid Acoustic Balcony Parapet Wall & Brass Cap above the Stairs (offset cleanly to prevent Z-fighting)
-    const balconyParapetWall = new THREE.Mesh(
-      new THREE.BoxGeometry(stairCorridorW, 1.35, 0.16),
-      hallWallMat
-    );
-    balconyParapetWall.position.set(stairCenterX, vipFloorY - 0.50 + 0.675, vipDeckStartZ + 0.04);
-    scene.add(balconyParapetWall);
-    const balconyWallCap = new THREE.Mesh(
-      new THREE.BoxGeometry(stairCorridorW + 0.02, 0.06, 0.20),
-      doorBrassTrimMat
-    );
-    balconyWallCap.position.set(stairCenterX, vipFloorY + 0.85, vipDeckStartZ + 0.04);
-    scene.add(balconyWallCap);
-
-    // 4 steps in both walkways up to Top VIP Recliner Terrace (0.14m rise each)
-    const vipStepZone = 1.0;
-    const vipSubCount = 4;
-    const vipSubDepth = vipStepZone / vipSubCount;
-    const vipSubRise = 0.56 / vipSubCount;
-    const row7TopY = totalStairHeight + rowCount * rowRise; // 7.84m
-    for (let vs = 0; vs < vipSubCount; vs++) {
-      const vsTopY = row7TopY + (vs + 1) * vipSubRise;
-      const vsZ = vipDeckStartZ + vs * vipSubDepth + vipSubDepth / 2;
-      walkwayCenters.forEach((wx) => {
-        const wStep = new THREE.Mesh(new THREE.BoxGeometry(walkwayW, vipSubRise, vipSubDepth), hallFloorMat);
-        wStep.position.set(wx, vsTopY - vipSubRise / 2, vsZ);
-        scene.add(wStep);
-
-        const vipLed = new THREE.Mesh(new THREE.BoxGeometry(walkwayW - 0.12, 0.03, 0.045), stepLedMat);
-        vipLed.position.set(wx, vsTopY + 0.008, vsZ - vipSubDepth / 2 + 0.03);
-        scene.add(vipLed);
-      });
-    }
-
-    // Place Top VIP Special Recliner Seats with normal comfortable front/rear spacing (z = -76.95m)
-    const vipSeatXs = [
-      ...blockSeatXs(-20.45, 3, 1.65), // Extreme Left 3 VIP Recliners
-      ...blockSeatXs(-14.20, 5, 1.65), // Centre 5 VIP Recliners
-      ...blockSeatXs(-2.80, 3, 1.65)   // Right 3 VIP Recliners
-    ];
-    vipSeatXs.forEach((vx, vi) => addVipRecliner(vx, vipFloorY, -76.95, `V${vi + 1}`));
-
-    // Recessed Glass Projection Booth Window (Top Centre of Back/Top Wall at z = -76.08m, y = 11.8m)
-    const projFrame = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.35, 0.12), seatObsidianMat);
-    projFrame.position.set(audCenterX, 11.8, zEndWall - 0.06);
-    scene.add(projFrame);
-    const projGlassMat = new THREE.MeshStandardMaterial({
-      color: 0x162230,
-      emissive: new THREE.Color(0x2d3b4e),
-      emissiveIntensity: 0.45,
-      roughness: 0.15,
-      metalness: 0.8
-    });
-    cinemaScreenXState.projGlassMat = projGlassMat;
-    const projGlass = new THREE.Mesh(new THREE.PlaneGeometry(3.45, 1.02), projGlassMat);
-    projGlass.rotation.y = Math.PI;
-    projGlass.position.set(audCenterX, 11.8, zEndWall - 0.13);
-    scene.add(projGlass);
-
-    // 3D Vertical Acoustic Wall Bays & Angled Surround Sound Speakers on BOTH Side Walls (x = -20.8m & x = +3.2m)
     const spkCabinetGeo = new THREE.BoxGeometry(0.32, 0.62, 0.42);
     const spkConeGeo = new THREE.CylinderGeometry(0.11, 0.07, 0.04, 16);
     spkConeGeo.rotateZ(Math.PI / 2);
-    for (let b = 0; b < 6; b++) {
-      const bayZ = -102.5 + b * 4.5;
-      const bayLeft = new THREE.Mesh(new THREE.BoxGeometry(0.18, hallH - 0.6, 3.8), hallWallMat);
-      bayLeft.position.set(hallMinX + 0.09, hallH / 2, bayZ);
-      scene.add(bayLeft);
 
-      const bayRight = new THREE.Mesh(new THREE.BoxGeometry(0.18, hallH - 0.6, 3.8), hallWallMat);
-      bayRight.position.set(hallMaxX - 0.09, hallH / 2, bayZ);
-      scene.add(bayRight);
-    }
-    [-98.0, -92.5, -86.0, -80.5].forEach((sz, idx) => {
-      // Keep all 4 side speakers cleanly tucked below the full-length sloped ScreenX wings
-      const spkY = [6.6, 6.9, 8.3, 9.4][idx];
-      // Left Wall Speaker
-      const spkL = new THREE.Group();
-      spkL.position.set(hallMinX + 0.28, spkY, sz);
-      spkL.rotation.z = -0.22;
-      spkL.add(new THREE.Mesh(spkCabinetGeo, seatObsidianMat));
-      const coneL = new THREE.Mesh(spkConeGeo, ceilShadowMat);
-      coneL.position.set(0.16, -0.06, 0);
-      spkL.add(coneL);
-      scene.add(spkL);
-
-      // Right Wall Speaker (exact mirror)
-      const spkR = new THREE.Group();
-      spkR.position.set(hallMaxX - 0.28, spkY, sz);
-      spkR.rotation.z = 0.22;
-      spkR.add(new THREE.Mesh(spkCabinetGeo, seatObsidianMat));
-      const coneR = new THREE.Mesh(spkConeGeo, ceilShadowMat);
-      coneR.position.set(-0.16, -0.06, 0);
-      spkR.add(coneR);
-      scene.add(spkR);
-    });
-
-    // Sloped Wood/Brass Trim Rail along Left Auditorium Wall beside Incline (x = -20.6m)
-    const wallSlopeCap = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, divLen), doorBrassTrimMat);
-    wallSlopeCap.rotation.x = -divAngle;
-    wallSlopeCap.position.set(hallMinX + 0.20, (5.3 + 8.5) / 2, (stairEndZ + divEndZ) / 2);
-    scene.add(wallSlopeCap);
-
-    // Giant True-Black Cinema Display + Full-Length Sloped 270-Degree ScreenX Panoramic Side Wings
     const displayW = 23.2;
     const displayH = 10.6;
-    const displayY = 13.0; // Spans y = 7.7m to 18.3m under the 19.5m ceiling
+    const displayY = 13.0;
     const microBezelMat = new THREE.MeshStandardMaterial({
       color: 0x070709,
       roughness: 0.65,
       metalness: 0.25,
       side: THREE.DoubleSide
     });
-    const screenBezel = new THREE.Mesh(
-      new THREE.BoxGeometry(displayW + 0.08, displayH + 0.08, 0.12),
-      microBezelMat
-    );
-    screenBezel.position.set(hallCenterX, displayY, zEndWall - hallL + 0.06);
-    scene.add(screenBezel);
 
-    const screenMat = new THREE.MeshBasicMaterial({
-      color: 0x020203,
-      fog: false,
-      side: THREE.DoubleSide
-    });
-    const screenSurface = new THREE.Mesh(
-      new THREE.PlaneGeometry(displayW, displayH),
-      screenMat
-    );
-    screenSurface.position.set(hallCenterX, displayY, zEndWall - hallL + 0.15);
-    scene.add(screenSurface);
-
-    // Full-Length Sloped ScreenX Side Wings (z = -104.9m all the way to -76.2m, clean corner separation)
-    const wingZStart = zEndWall - hallL + 0.1; // -104.9m
-    const wingZSlopeStart = -94.0;
-    const wingZEnd = -76.2;
+    const wingZStart = -hallL + 0.1; // -28.9m local
+    const wingZSlopeStart = -18.0;   // -94.0m in Hall 1
+    const wingZEnd = -0.2;           // -76.2m in Hall 1
     const wingTotalLen = wingZEnd - wingZStart; // 28.7m
     const wingYBotFlat = displayY - displayH / 2; // 7.7m
     const wingYBotBack = 11.2;
@@ -3998,7 +3434,6 @@
       s.lineTo(-pad, wingYTop + pad);
       s.closePath();
       const geo = new THREE.ShapeGeometry(s);
-      // True ScreenX 270 peripheral UV mapping: left wing extends left 28%, right wing extends right 28%
       const posAttr = geo.attributes.position;
       const uvAttr = geo.attributes.uv;
       for (let i = 0; i < posAttr.count; i++) {
@@ -4011,7 +3446,7 @@
         uvAttr.setXY(i, u, (ly - wingYBotFlat) / displayH);
       }
       uvAttr.needsUpdate = true;
-      geo.rotateY(-Math.PI / 2); // Maps shape X (0..28.7) -> +Z
+      geo.rotateY(-Math.PI / 2);
       return geo;
     };
 
@@ -4019,120 +3454,10 @@
     const leftWingScreenGeo = makeSlopedWingGeo(0.0, 'left');
     const rightWingScreenGeo = makeSlopedWingGeo(0.0, 'right');
 
-    const leftWingBezel = new THREE.Mesh(wingBezelGeo, microBezelMat);
-    leftWingBezel.position.set(hallMinX + 0.21, 0, wingZStart);
-    scene.add(leftWingBezel);
-
-    const leftScreenWing = new THREE.Mesh(leftWingScreenGeo, screenMat);
-    leftScreenWing.position.set(hallMinX + 0.25, 0, wingZStart);
-    scene.add(leftScreenWing);
-
-    const rightWingBezel = new THREE.Mesh(wingBezelGeo, microBezelMat);
-    rightWingBezel.position.set(hallMaxX - 0.21, 0, wingZStart);
-    scene.add(rightWingBezel);
-
-    const rightScreenWing = new THREE.Mesh(rightWingScreenGeo, screenMat);
-    rightScreenWing.position.set(hallMaxX - 0.25, 0, wingZStart);
-    scene.add(rightScreenWing);
-
     const CINEMA_PRE_SHOW_ADS = [
       'assets/ads/ad1.mp4',
       'assets/ads/ad2.mp4'
     ];
-    cinemaScreenXState.adsList = CINEMA_PRE_SHOW_ADS;
-
-    // Synchronized Triple-Screen VideoTexture setup for ScreenX (Full-Screen Cover + Sharp LinearFilter)
-    const sxVideo = document.createElement('video');
-    sxVideo.src = 'song/cinema_feature.mp4';
-    sxVideo.loop = false;
-    sxVideo.playsInline = true;
-    sxVideo.preload = 'auto';
-    sxVideo.crossOrigin = 'anonymous';
-    sxVideo.muted = false;
-    cinemaScreenXState.completedSlots = new Set();
-
-    const advanceAdOrStartFeature = () => {
-      const sx = cinemaScreenXState;
-      sx.adIndex += 1;
-      if (sx.adIndex < CINEMA_PRE_SHOW_ADS.length) {
-        sxVideo.src = CINEMA_PRE_SHOW_ADS[sx.adIndex];
-        sxVideo.load();
-        sxVideo.play().catch(() => { });
-        return;
-      }
-      sx.adIndex = -1;
-      sx.adsDone = true;
-      sxVideo.src = sx.featureSrc || 'song/cinema_feature.mp4';
-      sxVideo.load();
-      sx.isPlaying = true;
-      sxVideo.play().catch(() => { });
-      lastSeatBarKey = '';
-    };
-
-    sxVideo.addEventListener('error', () => {
-      const sx = cinemaScreenXState;
-      if (sx.adIndex >= 0) {
-        advanceAdOrStartFeature();
-        return;
-      }
-      if (sx.featureSrc && sx.featureSrc !== 'song/cinema_feature.mp4') {
-        sx.featureSrc = 'song/cinema_feature.mp4';
-        sxVideo.src = 'song/cinema_feature.mp4';
-        sxVideo.load();
-        if (sx.isPlaying) sxVideo.play().catch(() => { });
-      }
-    });
-
-    sxVideo.addEventListener('ended', () => {
-      const sx = cinemaScreenXState;
-      if (sx.adIndex >= 0) {
-        advanceAdOrStartFeature();
-        return;
-      }
-      if (sx.activeSlotKey) {
-        sx.completedSlots.add(sx.activeSlotKey);
-      }
-      sx.isPlaying = false;
-      sx.bumperActive = false;
-      sx.adsDone = false;
-      sx.inIntermission = false;
-      sx.intermissionDone = false;
-      lastSeatBarKey = '';
-    });
-    const sxTex = new THREE.VideoTexture(sxVideo);
-    sxTex.colorSpace = THREE.SRGBColorSpace;
-    sxTex.generateMipmaps = false;
-    sxTex.minFilter = THREE.LinearFilter;
-    sxTex.magFilter = THREE.LinearFilter;
-    if (renderer && renderer.capabilities) {
-      sxTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy() || 1);
-    }
-
-    // Crop/Cover video cleanly to fill 100% of the 22.8m x 10.6m Cinema Display
-    const screenAspect = displayW / displayH;
-    sxVideo.addEventListener('loadedmetadata', () => {
-      if (!sxVideo.videoWidth || !sxVideo.videoHeight) return;
-      const vidAspect = sxVideo.videoWidth / sxVideo.videoHeight;
-      if (vidAspect < screenAspect) {
-        // Video is taller than 2.15:1 -> crop top/bottom so it fills full display width & height
-        const scaleY = vidAspect / screenAspect;
-        sxTex.repeat.set(1, scaleY);
-        sxTex.offset.set(0, (1 - scaleY) / 2);
-      } else {
-        const scaleX = screenAspect / vidAspect;
-        sxTex.repeat.set(scaleX, 1);
-        sxTex.offset.set((1 - scaleX) / 2, 0);
-      }
-      sxTex.needsUpdate = true;
-    });
-
-    cinemaScreenXState.video = sxVideo;
-    cinemaScreenXState.tex = sxTex;
-    cinemaScreenXState.mainMesh = screenSurface;
-    cinemaScreenXState.leftWing = leftScreenWing;
-    cinemaScreenXState.rightWing = rightScreenWing;
-    cinemaScreenXState.idleMat = screenMat;
-    cinemaScreenXState.videoMainMat = new THREE.MeshBasicMaterial({ map: sxTex, color: 0xffffff, fog: false });
 
     // Symmetric Acoustic Wall Feather AlphaMap matching left (0..0.28) and right (0.72..1.0) UV spans identically
     const featherCanv = document.createElement('canvas');
@@ -4150,32 +3475,722 @@
     fCtx.fillRect(0, 0, 256, 32);
     const featherTex = new THREE.CanvasTexture(featherCanv);
 
-    // Side ScreenX wings subtly dimmed (~36%) + feathered into rear darkness + smooth fade-in
-    cinemaScreenXState.videoLeftWingMat = new THREE.MeshBasicMaterial({
-      map: sxTex, color: 0x626875, alphaMap: featherTex, transparent: true, opacity: 0, fog: false, side: THREE.DoubleSide
-    });
-    cinemaScreenXState.videoRightWingMat = new THREE.MeshBasicMaterial({
-      map: sxTex, color: 0x626875, alphaMap: featherTex, transparent: true, opacity: 0, fog: false, side: THREE.DoubleSide
-    });
-    cinemaScreenXState.videoWingMat = cinemaScreenXState.videoLeftWingMat;
+    function buildCinemaHall(cfg) {
+      const sx = cfg.sxState;
+      const hallGroup = new THREE.Group();
+      hallGroup.position.set(cfg.originX, 0, cfg.originZ);
+      hallGroup.rotation.y = cfg.rotY;
+      scene.add(hallGroup);
+      cinemaHalls.push(cfg);
 
-    // Pre-Show "Silence Your Phones · VIEV Dolby Atmos" Intro Canvas Material
-    const preCanv = document.createElement('canvas');
-    preCanv.width = 1024;
-    preCanv.height = 512;
-    const preCtx = preCanv.getContext('2d');
-    const preTex = new THREE.CanvasTexture(preCanv);
-    preTex.colorSpace = THREE.SRGBColorSpace;
-    cinemaScreenXState.preShowCtx = preCtx;
-    cinemaScreenXState.preShowTex = preTex;
-    cinemaScreenXState.preShowMat = new THREE.MeshBasicMaterial({ map: preTex, fog: false });
-    cinemaScreenXState.preShowDoneSlots = new Set();
+      // Per-hall dimmable materials
+      const stepLedMat = new THREE.MeshStandardMaterial({
+        color: 0xffd269,
+        emissive: new THREE.Color(0xe5a825),
+        emissiveIntensity: 0.95,
+        roughness: 0.25
+      });
+      const ceilPanelMat = new THREE.MeshStandardMaterial({
+        map: ceilStarTex,
+        emissiveMap: ceilStarTex,
+        emissive: new THREE.Color(0xfff1d6),
+        emissiveIntensity: 0.55,
+        color: 0xffffff,
+        roughness: 0.92,
+        metalness: 0.04
+      });
+      const ceilCoveLedMat = new THREE.MeshStandardMaterial({
+        color: 0xffe4a8,
+        emissive: new THREE.Color(0xffab36),
+        emissiveIntensity: 1.55,
+        roughness: 0.2
+      });
+      const downlightDiscMat = new THREE.MeshStandardMaterial({
+        color: 0xfff0cc,
+        emissive: new THREE.Color(0xffcf78),
+        emissiveIntensity: 1.8,
+        roughness: 0.15
+      });
+      const seatArmLedMat = new THREE.MeshStandardMaterial({
+        color: 0xffd27a,
+        emissive: new THREE.Color(0xff9d24),
+        emissiveIntensity: 0.50,
+        roughness: 0.25
+      });
 
-    // Warm spotlight illuminating the Premium Wood Wall & Double Doors from corridor
+      // Entry Landing Floor inside Stair Corridor (lz = 0 to -3m, flat y = 0, Cotton Black)
+      const landingDepth = 3.0;
+      const landingGeo = new THREE.PlaneGeometry(stairCorridorW, landingDepth);
+      landingGeo.rotateX(-Math.PI / 2);
+      const landingFloor = new THREE.Mesh(landingGeo, cottonBlackFloorMat);
+      landingFloor.position.set(stairCenterX, 0.004, -landingDepth / 2);
+      hallGroup.add(landingFloor);
+
+      // 14 High-Rise Upstairs Stairs inside Walled Right-Side Corridor (lz = -3.0m to -19.8m, Cotton Black)
+      const stairCount = 14;
+      const stairDepth = 1.2;
+      const stairRise = 0.35;
+      const totalStairHeight = stairCount * stairRise; // 4.90m
+      const stairStartZ = -landingDepth;               // -3.0m
+      const stairEndZ = stairStartZ - stairCount * stairDepth; // -19.8m
+
+      for (let s = 0; s < stairCount; s++) {
+        const topY = (s + 1) * stairRise;
+        const tierZ = stairStartZ - s * stairDepth - stairDepth / 2;
+
+        const stepBox = new THREE.Mesh(
+          new THREE.BoxGeometry(stairCorridorW, topY, stairDepth),
+          cottonBlackFloorMat
+        );
+        stepBox.position.set(stairCenterX, topY / 2, tierZ);
+        hallGroup.add(stepBox);
+
+        const stepLed = new THREE.Mesh(
+          new THREE.BoxGeometry(stairCorridorW - 0.12, 0.035, 0.05),
+          stepLedMat
+        );
+        stepLed.position.set(stairCenterX, topY + 0.008, tierZ + stairDepth / 2 - 0.03);
+        hallGroup.add(stepLed);
+      }
+
+      // Sloped Stair Divider Parapet Wall (stops cleanly at Top VIP Terrace lz = -2.95m)
+      const divEndZ = -2.95;
+      const stairWallShape = new THREE.Shape();
+      stairWallShape.moveTo(stairEndZ, 0);
+      stairWallShape.lineTo(divEndZ, 0);
+      stairWallShape.lineTo(divEndZ, 8.95);
+      stairWallShape.lineTo(stairEndZ, 5.75);
+      stairWallShape.closePath();
+      const stairWallGeo = new THREE.ExtrudeGeometry(stairWallShape, { depth: 0.24, bevelEnabled: false });
+      stairWallGeo.rotateY(-Math.PI / 2);
+      const stairLeftWall = new THREE.Mesh(stairWallGeo, hallWallMat);
+      stairLeftWall.position.set(stairCorridorMinX + 0.12, 0, 0);
+      hallGroup.add(stairLeftWall);
+
+      const divRun = divEndZ - stairEndZ;
+      const divRise = 8.95 - 5.75;
+      const divLen = Math.hypot(divRun, divRise);
+      const divAngle = Math.atan2(divRise, divRun);
+      const divCap = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.08, divLen), doorBrassTrimMat);
+      divCap.rotation.x = -divAngle;
+      divCap.position.set(stairCorridorMinX, (5.75 + 8.95) / 2 + 0.04, (stairEndZ + divEndZ) / 2);
+      hallGroup.add(divCap);
+
+      // Glowing Green "EXIT" Sign above the Cinema Doorway
+      const exitSign = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.28, 0.06), exitSignMat);
+      exitSign.position.set(doorCenterX, doorOpenH + 0.24, -0.25);
+      hallGroup.add(exitSign);
+
+      // 3 Vertical Cylindrical Bronze Wall Sconce Lights along the Right Stair Wall
+      [
+        { z: -5.5, y: 3.4 },
+        { z: -10.5, y: 4.8 },
+        { z: -15.5, y: 6.2 }
+      ].forEach((sc) => {
+        const sBody = new THREE.Mesh(cinemaSconceBodyGeo, doorBrassTrimMat);
+        sBody.position.set(hallMaxX - 0.11, sc.y, sc.z);
+        hallGroup.add(sBody);
+        [-0.27, 0.27].forEach((dy) => {
+          const sGlow = new THREE.Mesh(cinemaSconceGlowGeo, stepLedMat);
+          sGlow.position.set(hallMaxX - 0.11, sc.y + dy, sc.z);
+          hallGroup.add(sGlow);
+        });
+      });
+
+      // Flat Front Stage Floor in front of Giant Cinema Display (lz = -19.8m to -29.0m, y = 4.90m, Cotton Black)
+      const flatHallLen = stairEndZ - (-hallL); // 9.2m
+      const flatUpperDeck = new THREE.Mesh(
+        new THREE.BoxGeometry(hallW, totalStairHeight, flatHallLen),
+        cottonBlackFloorMat
+      );
+      flatUpperDeck.position.set(hallCenterX, totalStairHeight / 2, stairEndZ - flatHallLen / 2);
+      hallGroup.add(flatUpperDeck);
+
+      // Front Auditorium Floor beside the Stairs (lx = -20.8m to -1.6m, lz = 0 to -7.0m, y = 0)
+      const audW = stairCorridorMinX - hallMinX; // 19.2m
+      const audCenterX = (hallMinX + stairCorridorMinX) / 2; // -11.2m
+      const audStageGeo = new THREE.PlaneGeometry(audW, 7.0);
+      audStageGeo.rotateX(-Math.PI / 2);
+      const audStageFloor = new THREE.Mesh(audStageGeo, hallFloorMat);
+      audStageFloor.position.set(audCenterX, 0.004, -3.5);
+      hallGroup.add(audStageFloor);
+
+      // High Luxury Starry-Night Coffered Acoustic Cinema Ceiling (y = 19.5m)
+      const hallCeilGeo = new THREE.PlaneGeometry(hallW, hallL);
+      hallCeilGeo.rotateX(Math.PI / 2);
+      const hallCeil = new THREE.Mesh(hallCeilGeo, ceilShadowMat);
+      hallCeil.position.set(hallCenterX, hallH, hallCenterZ);
+      hallGroup.add(hallCeil);
+
+      function addCeilDownlight(x, y, z) {
+        const rim = new THREE.Mesh(dlRimGeo, downlightRimMat);
+        rim.position.set(x, y - 0.004, z);
+        hallGroup.add(rim);
+        const disc = new THREE.Mesh(dlDiscGeo, downlightDiscMat);
+        disc.position.set(x, y - 0.007, z);
+        hallGroup.add(disc);
+      }
+
+      const outerBandW = 2.1;
+      const outerBandL = 2.4;
+      const outerDropH = 0.36;
+      const outerDropY = hallH - outerDropH / 2;
+
+      const soffitLeft = new THREE.Mesh(new THREE.BoxGeometry(outerBandW, outerDropH, hallL), ceilSoffitMat);
+      soffitLeft.position.set(hallMinX + outerBandW / 2, outerDropY, hallCenterZ);
+      hallGroup.add(soffitLeft);
+
+      const soffitRight = new THREE.Mesh(new THREE.BoxGeometry(outerBandW, outerDropH, hallL), ceilSoffitMat);
+      soffitRight.position.set(hallMaxX - outerBandW / 2, outerDropY, hallCenterZ);
+      hallGroup.add(soffitRight);
+
+      const innerOpenW = hallW - outerBandW * 2;
+      const soffitFront = new THREE.Mesh(new THREE.BoxGeometry(innerOpenW, outerDropH, outerBandL), ceilSoffitMat);
+      soffitFront.position.set(hallCenterX, outerDropY, -outerBandL / 2);
+      hallGroup.add(soffitFront);
+
+      const soffitBack = new THREE.Mesh(new THREE.BoxGeometry(innerOpenW, outerDropH, outerBandL), ceilSoffitMat);
+      soffitBack.position.set(hallCenterX, outerDropY, -hallL + outerBandL / 2);
+      hallGroup.add(soffitBack);
+
+      [-4.2, -11.0, -18.0, -24.8].forEach((lz) => {
+        addCeilDownlight(hallMinX + outerBandW / 2, hallH - outerDropH, lz);
+        addCeilDownlight(hallMaxX - outerBandW / 2, hallH - outerDropH, lz);
+      });
+
+      const innerOpenL = hallL - outerBandL * 2;
+      const coveY = hallH - 0.18;
+      const coveLedThick = 0.08;
+      [
+        { w: coveLedThick, l: innerOpenL, x: hallCenterX - innerOpenW / 2 + 0.05, z: hallCenterZ },
+        { w: coveLedThick, l: innerOpenL, x: hallCenterX + innerOpenW / 2 - 0.05, z: hallCenterZ },
+        { w: innerOpenW, l: coveLedThick, x: hallCenterX, z: hallCenterZ + innerOpenL / 2 - 0.05 },
+        { w: innerOpenW, l: coveLedThick, x: hallCenterX, z: hallCenterZ - innerOpenL / 2 + 0.05 }
+      ].forEach((seg) => {
+        const coveLed = new THREE.Mesh(new THREE.BoxGeometry(seg.w, 0.07, seg.l), ceilCoveLedMat);
+        coveLed.position.set(seg.x, coveY, seg.z);
+        hallGroup.add(coveLed);
+      });
+
+      const innerBand = 1.35;
+      const innerGap = 0.32;
+      const frameW = innerOpenW - innerGap * 2;
+      const frameL = innerOpenL - innerGap * 2;
+      const frameDropH = 0.28;
+      const frameDropY = hallH - frameDropH / 2;
+
+      const frameLeft = new THREE.Mesh(new THREE.BoxGeometry(innerBand, frameDropH, frameL), ceilSoffitMat);
+      frameLeft.position.set(hallCenterX - frameW / 2 + innerBand / 2, frameDropY, hallCenterZ);
+      hallGroup.add(frameLeft);
+
+      const frameRight = new THREE.Mesh(new THREE.BoxGeometry(innerBand, frameDropH, frameL), ceilSoffitMat);
+      frameRight.position.set(hallCenterX + frameW / 2 - innerBand / 2, frameDropY, hallCenterZ);
+      hallGroup.add(frameRight);
+
+      const gridW = frameW - innerBand * 2;
+      const frameFront = new THREE.Mesh(new THREE.BoxGeometry(gridW, frameDropH, innerBand), ceilSoffitMat);
+      frameFront.position.set(hallCenterX, frameDropY, hallCenterZ + frameL / 2 - innerBand / 2);
+      hallGroup.add(frameFront);
+
+      const frameBack = new THREE.Mesh(new THREE.BoxGeometry(gridW, frameDropH, innerBand), ceilSoffitMat);
+      frameBack.position.set(hallCenterX, frameDropY, hallCenterZ - frameL / 2 + innerBand / 2);
+      hallGroup.add(frameBack);
+
+      const gridL = frameL - innerBand * 2;
+      const cols = 4;
+      const rows = 4;
+      const seamGap = 0.12;
+      const panelW = (gridW - seamGap * (cols + 1)) / cols;
+      const panelL = (gridL - seamGap * (rows + 1)) / rows;
+      const panelThick = 0.14;
+      const panelY = hallH - panelThick / 2;
+      const panelGeo = new THREE.BoxGeometry(panelW, panelThick, panelL);
+
+      for (let r = 0; r < rows; r++) {
+        const pz = (hallCenterZ + gridL / 2) - seamGap - panelL / 2 - r * (panelL + seamGap);
+        for (let c = 0; c < cols; c++) {
+          const px = (hallCenterX - gridW / 2) + seamGap + panelW / 2 + c * (panelW + seamGap);
+          const panel = new THREE.Mesh(panelGeo, ceilPanelMat);
+          panel.position.set(px, panelY, pz);
+          hallGroup.add(panel);
+          if (c === 0 || c === cols - 1) {
+            addCeilDownlight(px, hallH - panelThick, pz);
+          }
+        }
+      }
+
+      const coveWash1 = new THREE.PointLight(0xffcf88, 0.75, 22, 1.8);
+      coveWash1.position.set(hallCenterX - 6.0, hallH - 1.4, hallCenterZ + 5.0);
+      hallGroup.add(coveWash1);
+      const coveWash2 = new THREE.PointLight(0xffcf88, 0.75, 22, 1.8);
+      coveWash2.position.set(hallCenterX + 6.0, hallH - 1.4, hallCenterZ - 5.0);
+      hallGroup.add(coveWash2);
+
+      sx.coveMat = ceilCoveLedMat;
+      sx.downlightMat = downlightDiscMat;
+      sx.stepLedMat = stepLedMat;
+      sx.ceilPanelMat = ceilPanelMat;
+      sx.lights = [
+        { light: coveWash1, base: 0.75 },
+        { light: coveWash2, base: 0.75 }
+      ];
+
+      // Back Wall (lz = -29m)
+      const hallBackWall = new THREE.Mesh(new THREE.PlaneGeometry(hallW, hallH), hallWallMat);
+      hallBackWall.position.set(hallCenterX, hallH / 2, -hallL);
+      hallGroup.add(hallBackWall);
+
+      // Left & Right Cinema Walls
+      const hallSideGeo = new THREE.PlaneGeometry(hallL, hallH);
+      hallSideGeo.rotateY(Math.PI / 2);
+      const hallLeftWall = new THREE.Mesh(hallSideGeo, hallWallMat);
+      hallLeftWall.position.set(hallMinX, hallH / 2, hallCenterZ);
+      hallGroup.add(hallLeftWall);
+
+      const hallRightWall = new THREE.Mesh(hallSideGeo, hallWallMat);
+      hallRightWall.position.set(hallMaxX, hallH / 2, hallCenterZ);
+      hallGroup.add(hallRightWall);
+
+      // Front Return Wings closing Cinema Hall cleanly around the corridor & doorway (lz = 0)
+      if (cfg.isCorridorEnd) {
+        const hallFrontLeftW = (-halfW) - hallMinX; // 14.8m (-20.8 to -6.0)
+        const hallFrontLeft = new THREE.Mesh(new THREE.PlaneGeometry(hallFrontLeftW, hallH), hallWallMat);
+        hallFrontLeft.position.set(hallMinX + hallFrontLeftW / 2, hallH / 2, 0);
+        hallGroup.add(hallFrontLeft);
+
+        const hallFrontTop = new THREE.Mesh(new THREE.PlaneGeometry(hallMaxX - (-halfW), hallH - MALL_HEIGHT), hallWallMat);
+        hallFrontTop.position.set((hallMaxX - halfW) / 2, MALL_HEIGHT + (hallH - MALL_HEIGHT) / 2, 0);
+        hallGroup.add(hallFrontTop);
+      } else {
+        const frontLeftStop = doorCenterX - doorOpenW / 2; // -0.4
+        const frontLeftW = frontLeftStop - hallMinX;       // 20.4m (-20.8 to -0.4)
+        const hallFrontLeft = new THREE.Mesh(new THREE.PlaneGeometry(frontLeftW, hallH), hallWallMat);
+        hallFrontLeft.position.set(hallMinX + frontLeftW / 2, hallH / 2, -0.05);
+        hallGroup.add(hallFrontLeft);
+
+        const frontRightStart = doorCenterX + doorOpenW / 2; // +2.0
+        const frontRightW = hallMaxX - frontRightStart;      // 1.2m (+2.0 to +3.2)
+        const hallFrontRight = new THREE.Mesh(new THREE.PlaneGeometry(frontRightW, hallH), hallWallMat);
+        hallFrontRight.position.set(frontRightStart + frontRightW / 2, hallH / 2, -0.05);
+        hallGroup.add(hallFrontRight);
+
+        const hallFrontDoorTop = new THREE.Mesh(new THREE.PlaneGeometry(doorOpenW, hallH - doorOpenH), hallWallMat);
+        hallFrontDoorTop.position.set(doorCenterX, doorOpenH + (hallH - doorOpenH) / 2, -0.05);
+        hallGroup.add(hallFrontDoorTop);
+      }
+
+      // Subtle warm ambient lights inside the Staircase & Auditorium Cinema Hall
+      const hallLight1 = new THREE.PointLight(0xffdfb0, 0.95, 32, 1.8);
+      hallLight1.position.set(stairCenterX, 8.2, -11);
+      hallGroup.add(hallLight1);
+
+      const hallLight2 = new THREE.PointLight(0xffdfb0, 1.0, 36, 1.8);
+      hallLight2.position.set(audCenterX, 10.2, -13.0);
+      hallGroup.add(hallLight2);
+
+      const hallLight3 = new THREE.PointLight(0xffdca8, 0.9, 28, 1.8);
+      hallLight3.position.set(-16.0, 10.6, -22.0);
+      hallGroup.add(hallLight3);
+
+      const hallLight4 = new THREE.PointLight(0xffe2b5, 0.95, 30, 1.8);
+      hallLight4.position.set(-6.0, 10.8, -24.5);
+      hallGroup.add(hallLight4);
+
+      sx.lights.push(
+        { light: hallLight1, base: 0.95 },
+        { light: hallLight2, base: 1.0 },
+        { light: hallLight3, base: 0.9 },
+        { light: hallLight4, base: 0.95 }
+      );
+      sx.seatArmLedMat = seatArmLedMat;
+
+      function addSeatInHall(lx, floorY, lz, label, isVip) {
+        const g = new THREE.Group();
+        g.position.set(lx, floorY, lz);
+        g.rotation.y = Math.PI; // Face -Z local (toward Cinema Screen wall at lz = -29m)
+        buildVievSeat(g, isVip ? vipGeo : seatGeo, isVip, label, seatArmLedMat);
+        hallGroup.add(g);
+
+        const wPos = hallLocalToWorld(cfg, lx, lz);
+        const padX = isVip ? 0.58 : 0.47;
+        const padZFront = isVip ? 0.78 : 0.38;
+        const padZBack = isVip ? 0.45 : 0.38;
+        const c1 = hallLocalToWorld(cfg, lx - padX, lz - padZFront);
+        const c2 = hallLocalToWorld(cfg, lx + padX, lz + padZBack);
+        cinemaSeatColliders.push({
+          hall: cfg.id,
+          minX: Math.min(c1.x, c2.x),
+          maxX: Math.max(c1.x, c2.x),
+          minZ: Math.min(c1.z, c2.z),
+          maxZ: Math.max(c1.z, c2.z),
+          minY: floorY
+        });
+        cinemaSeats.push({
+          hall: cfg.id,
+          label,
+          x: wPos.x,
+          floorY,
+          z: wPos.z,
+          lx,
+          lz,
+          lookYaw: cfg.rotY,
+          isVip
+        });
+      }
+
+      // 7 DENSE LUXURY MULTIPLEX ROWS BESIDE THE STAIRS (lx = -20.8m to -1.6m, lz = -18.0m to -2.95m)
+      const rowStartZ = -18.0;
+      const rowDepth = 2.15;
+      const rowRise = 0.42;
+      const rowCount = 7;
+      const walkwayCenters = [-14.65, -6.80];
+      const walkwayW = 1.60;
+
+      const audEntryDeck = new THREE.Mesh(
+        new THREE.BoxGeometry(audW, totalStairHeight, 1.8),
+        hallFloorMat
+      );
+      audEntryDeck.position.set(audCenterX, totalStairHeight / 2, -18.9);
+      hallGroup.add(audEntryDeck);
+
+      const stdSeatXs = [
+        ...blockSeatXs(-20.45, 4, 1.25),
+        ...blockSeatXs(-13.85, 5, 1.25),
+        ...blockSeatXs(-6.00, 3, 1.25)
+      ];
+
+      for (let r = 0; r < rowCount; r++) {
+        const rowFloorY = totalStairHeight + (r + 1) * rowRise;
+        const rowCenterZ = rowStartZ + r * rowDepth + rowDepth / 2;
+
+        const tierDeck = new THREE.Mesh(
+          new THREE.BoxGeometry(audW - 0.04, rowFloorY, rowDepth),
+          hallFloorMat
+        );
+        tierDeck.position.set(audCenterX - 0.02, rowFloorY / 2, rowCenterZ);
+        hallGroup.add(tierDeck);
+
+        const subStepCount = 3;
+        const subStepDepth = rowDepth / subStepCount;
+        const subStepRise = rowRise / subStepCount;
+        for (let ss = 0; ss < subStepCount; ss++) {
+          const ssTopY = totalStairHeight + r * rowRise + (ss + 1) * subStepRise;
+          const ssZ = (rowStartZ + r * rowDepth) + ss * subStepDepth + subStepDepth / 2;
+          walkwayCenters.forEach((wx) => {
+            const wStep = new THREE.Mesh(
+              new THREE.BoxGeometry(walkwayW, subStepRise, subStepDepth),
+              hallFloorMat
+            );
+            wStep.position.set(wx, ssTopY - subStepRise / 2, ssZ);
+            hallGroup.add(wStep);
+
+            const wLed = new THREE.Mesh(new THREE.BoxGeometry(walkwayW - 0.12, 0.03, 0.045), stepLedMat);
+            wLed.position.set(wx, ssTopY + 0.008, ssZ - subStepDepth / 2 + 0.03);
+            hallGroup.add(wLed);
+          });
+        }
+
+        const rowLetter = String.fromCharCode(65 + r);
+        stdSeatXs.forEach((sxPos, si) => addSeatInHall(sxPos, rowFloorY, rowCenterZ, `${rowLetter}${si + 1}`, false));
+      }
+
+      // Top VIP Special Recliner Terrace Balcony across full Hall Width (y = 8.40m)
+      const vipDeckStartZ = rowStartZ + rowCount * rowDepth; // -2.95m
+      const vipDeckLen = -vipDeckStartZ; // 2.95m (-2.95 to 0)
+      const vipFloorY = totalStairHeight + rowCount * rowRise + 0.56; // 8.40m
+
+      const vipDeck = new THREE.Mesh(
+        new THREE.BoxGeometry(audW - 0.04, vipFloorY, vipDeckLen),
+        hallFloorMat
+      );
+      vipDeck.position.set(audCenterX - 0.02, vipFloorY / 2, vipDeckStartZ + vipDeckLen / 2);
+      hallGroup.add(vipDeck);
+
+      const vipBalconyBridge = new THREE.Mesh(
+        new THREE.BoxGeometry(stairCorridorW, 0.50, vipDeckLen - 0.02),
+        hallWallMat
+      );
+      vipBalconyBridge.position.set(stairCenterX, vipFloorY - 0.25, vipDeckStartZ + 0.01 + (vipDeckLen - 0.02) / 2);
+      hallGroup.add(vipBalconyBridge);
+
+      const vipBridgeCarpet = new THREE.Mesh(
+        new THREE.PlaneGeometry(stairCorridorW, vipDeckLen),
+        hallFloorMat
+      );
+      vipBridgeCarpet.rotation.x = -Math.PI / 2;
+      vipBridgeCarpet.position.set(stairCenterX, vipFloorY + 0.005, vipDeckStartZ + vipDeckLen / 2);
+      hallGroup.add(vipBridgeCarpet);
+
+      const balconyParapetWall = new THREE.Mesh(
+        new THREE.BoxGeometry(stairCorridorW, 1.35, 0.16),
+        hallWallMat
+      );
+      balconyParapetWall.position.set(stairCenterX, vipFloorY - 0.50 + 0.675, vipDeckStartZ + 0.04);
+      hallGroup.add(balconyParapetWall);
+      const balconyWallCap = new THREE.Mesh(
+        new THREE.BoxGeometry(stairCorridorW + 0.02, 0.06, 0.20),
+        doorBrassTrimMat
+      );
+      balconyWallCap.position.set(stairCenterX, vipFloorY + 0.85, vipDeckStartZ + 0.04);
+      hallGroup.add(balconyWallCap);
+
+      const vipStepZone = 1.0;
+      const vipSubCount = 4;
+      const vipSubDepth = vipStepZone / vipSubCount;
+      const vipSubRise = 0.56 / vipSubCount;
+      const row7TopY = totalStairHeight + rowCount * rowRise;
+      for (let vs = 0; vs < vipSubCount; vs++) {
+        const vsTopY = row7TopY + (vs + 1) * vipSubRise;
+        const vsZ = vipDeckStartZ + vs * vipSubDepth + vipSubDepth / 2;
+        walkwayCenters.forEach((wx) => {
+          const wStep = new THREE.Mesh(new THREE.BoxGeometry(walkwayW, vipSubRise, vipSubDepth), hallFloorMat);
+          wStep.position.set(wx, vsTopY - vipSubRise / 2, vsZ);
+          hallGroup.add(wStep);
+
+          const vipLed = new THREE.Mesh(new THREE.BoxGeometry(walkwayW - 0.12, 0.03, 0.045), stepLedMat);
+          vipLed.position.set(wx, vsTopY + 0.008, vsZ - vipSubDepth / 2 + 0.03);
+          hallGroup.add(vipLed);
+        });
+      }
+
+      const vipSeatXs = [
+        ...blockSeatXs(-20.45, 3, 1.65),
+        ...blockSeatXs(-14.20, 5, 1.65),
+        ...blockSeatXs(-2.80, 3, 1.65)
+      ];
+      vipSeatXs.forEach((vx, vi) => addSeatInHall(vx, vipFloorY, -0.95, `V${vi + 1}`, true));
+
+      // Recessed Glass Projection Booth Window
+      const projFrame = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.35, 0.12), seatObsidianMat);
+      projFrame.position.set(audCenterX, 11.8, -0.06);
+      hallGroup.add(projFrame);
+      const projGlassMat = new THREE.MeshStandardMaterial({
+        color: 0x162230,
+        emissive: new THREE.Color(0x2d3b4e),
+        emissiveIntensity: 0.45,
+        roughness: 0.15,
+        metalness: 0.8
+      });
+      sx.projGlassMat = projGlassMat;
+      const projGlass = new THREE.Mesh(new THREE.PlaneGeometry(3.45, 1.02), projGlassMat);
+      projGlass.rotation.y = Math.PI;
+      projGlass.position.set(audCenterX, 11.8, -0.13);
+      hallGroup.add(projGlass);
+
+      // 3D Vertical Acoustic Wall Bays & Angled Surround Sound Speakers on BOTH Side Walls
+      for (let b = 0; b < 6; b++) {
+        const bayZ = -26.5 + b * 4.5;
+        const bayLeft = new THREE.Mesh(new THREE.BoxGeometry(0.18, hallH - 0.6, 3.8), hallWallMat);
+        bayLeft.position.set(hallMinX + 0.09, hallH / 2, bayZ);
+        hallGroup.add(bayLeft);
+
+        const bayRight = new THREE.Mesh(new THREE.BoxGeometry(0.18, hallH - 0.6, 3.8), hallWallMat);
+        bayRight.position.set(hallMaxX - 0.09, hallH / 2, bayZ);
+        hallGroup.add(bayRight);
+      }
+      [-22.0, -16.5, -10.0, -4.5].forEach((sz, idx) => {
+        const spkY = [6.6, 6.9, 8.3, 9.4][idx];
+        const spkL = new THREE.Group();
+        spkL.position.set(hallMinX + 0.28, spkY, sz);
+        spkL.rotation.z = -0.22;
+        spkL.add(new THREE.Mesh(spkCabinetGeo, seatObsidianMat));
+        const coneL = new THREE.Mesh(spkConeGeo, ceilShadowMat);
+        coneL.position.set(0.16, -0.06, 0);
+        spkL.add(coneL);
+        hallGroup.add(spkL);
+
+        const spkR = new THREE.Group();
+        spkR.position.set(hallMaxX - 0.28, spkY, sz);
+        spkR.rotation.z = 0.22;
+        spkR.add(new THREE.Mesh(spkCabinetGeo, seatObsidianMat));
+        const coneR = new THREE.Mesh(spkConeGeo, ceilShadowMat);
+        coneR.position.set(-0.16, -0.06, 0);
+        spkR.add(coneR);
+        hallGroup.add(spkR);
+      });
+
+      // Sloped Wood/Brass Trim Rail along Left Auditorium Wall beside Incline
+      const wallSlopeCap = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, divLen), doorBrassTrimMat);
+      wallSlopeCap.rotation.x = -divAngle;
+      wallSlopeCap.position.set(hallMinX + 0.20, (5.3 + 8.5) / 2, (stairEndZ + divEndZ) / 2);
+      hallGroup.add(wallSlopeCap);
+
+      // Giant True-Black Cinema Display + Full-Length Sloped 270-Degree ScreenX Panoramic Side Wings
+      const screenBezel = new THREE.Mesh(
+        new THREE.BoxGeometry(displayW + 0.08, displayH + 0.08, 0.12),
+        microBezelMat
+      );
+      screenBezel.position.set(hallCenterX, displayY, -hallL + 0.06);
+      hallGroup.add(screenBezel);
+
+      const screenMat = new THREE.MeshBasicMaterial({
+        color: 0x020203,
+        fog: false,
+        side: THREE.DoubleSide
+      });
+      const screenSurface = new THREE.Mesh(
+        new THREE.PlaneGeometry(displayW, displayH),
+        screenMat
+      );
+      screenSurface.position.set(hallCenterX, displayY, -hallL + 0.15);
+      hallGroup.add(screenSurface);
+
+      const leftWingBezel = new THREE.Mesh(wingBezelGeo, microBezelMat);
+      leftWingBezel.position.set(hallMinX + 0.21, 0, wingZStart);
+      hallGroup.add(leftWingBezel);
+
+      const leftScreenWing = new THREE.Mesh(leftWingScreenGeo, screenMat);
+      leftScreenWing.position.set(hallMinX + 0.25, 0, wingZStart);
+      hallGroup.add(leftScreenWing);
+
+      const rightWingBezel = new THREE.Mesh(wingBezelGeo, microBezelMat);
+      rightWingBezel.position.set(hallMaxX - 0.21, 0, wingZStart);
+      hallGroup.add(rightWingBezel);
+
+      const rightScreenWing = new THREE.Mesh(rightWingScreenGeo, screenMat);
+      rightScreenWing.position.set(hallMaxX - 0.25, 0, wingZStart);
+      hallGroup.add(rightScreenWing);
+
+      const scrWorld = hallLocalToWorld(cfg, hallCenterX, -hallL + 0.2);
+      sx.screenWorldPos = { x: scrWorld.x, y: displayY, z: scrWorld.z };
+      sx.adsList = CINEMA_PRE_SHOW_ADS;
+
+      const sxVideo = document.createElement('video');
+      sxVideo.src = 'song/cinema_feature.mp4';
+      sxVideo.loop = false;
+      sxVideo.playsInline = true;
+      sxVideo.preload = 'auto';
+      sxVideo.crossOrigin = 'anonymous';
+      sxVideo.muted = false;
+      sx.completedSlots = new Set();
+
+      const advanceAdOrStartFeature = () => {
+        sx.adIndex += 1;
+        if (sx.adIndex < CINEMA_PRE_SHOW_ADS.length) {
+          sxVideo.src = CINEMA_PRE_SHOW_ADS[sx.adIndex];
+          sxVideo.load();
+          sxVideo.play().catch(() => { });
+          return;
+        }
+        sx.adIndex = -1;
+        sx.adsDone = true;
+        sxVideo.src = sx.featureSrc || 'song/cinema_feature.mp4';
+        sxVideo.load();
+        sx.isPlaying = true;
+        sxVideo.play().catch(() => { });
+        lastSeatBarKey = '';
+      };
+
+      sxVideo.addEventListener('error', () => {
+        if (sx.adIndex >= 0) {
+          advanceAdOrStartFeature();
+          return;
+        }
+        if (sx.featureSrc && sx.featureSrc !== 'song/cinema_feature.mp4') {
+          sx.featureSrc = 'song/cinema_feature.mp4';
+          sxVideo.src = 'song/cinema_feature.mp4';
+          sxVideo.load();
+          if (sx.isPlaying) sxVideo.play().catch(() => { });
+        }
+      });
+
+      sxVideo.addEventListener('ended', () => {
+        if (sx.adIndex >= 0) {
+          advanceAdOrStartFeature();
+          return;
+        }
+        if (sx.activeSlotKey) {
+          sx.completedSlots.add(sx.activeSlotKey);
+        }
+        sx.isPlaying = false;
+        sx.bumperActive = false;
+        sx.adsDone = false;
+        sx.inIntermission = false;
+        sx.intermissionDone = false;
+        lastSeatBarKey = '';
+      });
+      const sxTex = new THREE.VideoTexture(sxVideo);
+      sxTex.colorSpace = THREE.SRGBColorSpace;
+      sxTex.generateMipmaps = false;
+      sxTex.minFilter = THREE.LinearFilter;
+      sxTex.magFilter = THREE.LinearFilter;
+      if (renderer && renderer.capabilities) {
+        sxTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy() || 1);
+      }
+
+      const screenAspect = displayW / displayH;
+      sxVideo.addEventListener('loadedmetadata', () => {
+        if (!sxVideo.videoWidth || !sxVideo.videoHeight) return;
+        const vidAspect = sxVideo.videoWidth / sxVideo.videoHeight;
+        if (vidAspect < screenAspect) {
+          const scaleY = vidAspect / screenAspect;
+          sxTex.repeat.set(1, scaleY);
+          sxTex.offset.set(0, (1 - scaleY) / 2);
+        } else {
+          const scaleX = screenAspect / vidAspect;
+          sxTex.repeat.set(scaleX, 1);
+          sxTex.offset.set((1 - scaleX) / 2, 0);
+        }
+        sxTex.needsUpdate = true;
+      });
+
+      sx.video = sxVideo;
+      sx.tex = sxTex;
+      sx.mainMesh = screenSurface;
+      sx.leftWing = leftScreenWing;
+      sx.rightWing = rightScreenWing;
+      sx.idleMat = screenMat;
+      sx.videoMainMat = new THREE.MeshBasicMaterial({ map: sxTex, color: 0xffffff, fog: false });
+      sx.videoLeftWingMat = new THREE.MeshBasicMaterial({
+        map: sxTex, color: 0x626875, alphaMap: featherTex, transparent: true, opacity: 0, fog: false, side: THREE.DoubleSide
+      });
+      sx.videoRightWingMat = new THREE.MeshBasicMaterial({
+        map: sxTex, color: 0x626875, alphaMap: featherTex, transparent: true, opacity: 0, fog: false, side: THREE.DoubleSide
+      });
+      sx.videoWingMat = sx.videoLeftWingMat;
+
+      const preCanv = document.createElement('canvas');
+      preCanv.width = 1024;
+      preCanv.height = 512;
+      const preCtx = preCanv.getContext('2d');
+      const preTex = new THREE.CanvasTexture(preCanv);
+      preTex.colorSpace = THREE.SRGBColorSpace;
+      sx.preShowCtx = preCtx;
+      sx.preShowTex = preTex;
+      sx.preShowMat = new THREE.MeshBasicMaterial({ map: preTex, fog: false });
+      sx.preShowDoneSlots = new Set();
+    }
+
+    // Build Cinema 1 (via Gate 1 at z = -76.0m) AND Cinema 2 (exact twin via Gate 2 at x = +6.0m, z = -72.8m)
+    buildCinemaHall({
+      id: 1,
+      originX: 0,
+      originZ: zEndWall,
+      rotY: 0,
+      sxState: cinemaScreenXState,
+      doorState: cinemaDoorState,
+      isCorridorEnd: true
+    });
+    buildCinemaHall({
+      id: 2,
+      originX: halfW,
+      originZ: gate2State.doorZ - doorCenterX, // -73.6m so local lx=+0.8 aligns with gate2State.doorZ (-72.8m)
+      rotY: -Math.PI / 2,
+      sxState: cinema2ScreenXState,
+      doorState: gate2State,
+      isCorridorEnd: false
+    });
+
+    // Warm spotlights illuminating Gate 1 & Gate 2 from corridor
     const featureWallSpot = new THREE.PointLight(0xffedd1, 1.1, 16, 2.0);
     featureWallSpot.position.set(0, 3.8, zEndWall + 6);
     scene.add(featureWallSpot);
     cinemaScreenXState.hallBleedLights.push({ light: featureWallSpot, base: 1.1 });
+
+    const gate2WallSpot = new THREE.PointLight(0xffedd1, 0.9, 14, 2.0);
+    gate2WallSpot.position.set(halfW - 3.6, 3.8, gate2State.doorZ);
+    scene.add(gate2WallSpot);
+    cinema2ScreenXState.hallBleedLights.push({ light: gate2WallSpot, base: 0.9 });
 
     // 6. Warm Interior Point Lights along Main Promenade (Refined minimal ambient illumination)
     const lightSpacing = 12;
@@ -4592,8 +4607,10 @@
     // 0. If seated in a cinema seat, keep camera comfortably at seated eye level
     if (seatedState.active && seatedState.seat) {
       const s = seatedState.seat;
-      camera.position.x += ((s.isSphere ? s.x + 0.08 : s.x) - camera.position.x) * 0.22;
-      camera.position.z += ((s.isSphere ? s.z : s.z - 0.08) - camera.position.z) * 0.22;
+      const fwdX = -Math.sin(s.lookYaw || 0);
+      const fwdZ = -Math.cos(s.lookYaw || 0);
+      camera.position.x += ((s.x + fwdX * 0.08) - camera.position.x) * 0.22;
+      camera.position.z += ((s.z + fwdZ * 0.08) - camera.position.z) * 0.22;
       camera.position.y += ((s.floorY + (s.isVip ? 1.16 : 1.18)) - camera.position.y) * 0.22;
       return;
     }
@@ -4606,6 +4623,35 @@
     let totalX = normKeyX + joyX;
     let totalY = normKeyY + joyY;
     const totalMag = Math.hypot(totalX, totalY);
+
+    const getActiveHall = () => {
+      if (camera.position.x > 6.0) return cinemaHalls[1] || null;
+      if (camera.position.z < -76.0) return cinemaHalls[0] || null;
+      return null;
+    };
+
+    const getHallFloorY = (lx, lz, curY) => {
+      if (lz >= 0) return 0;
+      if (lz < -19.8) return 4.90;
+      if (lz >= -2.95 && curY >= 7.0) return 8.40; // Solid Top VIP Balcony across full width
+      if (lx < -1.6) {
+        if (lz >= -1.95) return 8.40;
+        if (lz >= -2.95) {
+          const vipStep = Math.min(3, Math.max(0, Math.floor((lz - (-2.95)) / 0.25)));
+          return 7.84 + (vipStep + 1) * 0.14;
+        }
+        if (lz > -18.0) {
+          const subStep = Math.min(20, Math.max(0, Math.floor((lz - (-18.0)) / (2.15 / 3))));
+          return 4.90 + (subStep + 1) * 0.14;
+        }
+        return 4.90;
+      }
+      if (lz < -3.0) {
+        const stepIdx = Math.min(14, Math.max(0, Math.floor((-3.0 - lz) / 1.2) + 1));
+        return stepIdx * 0.35;
+      }
+      return 0;
+    };
 
     if (totalMag > 0.04) {
       const factor = totalMag > 1 ? totalMag : 1;
@@ -4621,66 +4667,18 @@
       const yaw = camera.rotation.y;
 
       // Direction vectors in X-Z ground plane
-      // Forward (-Z) in camera yaw: (-sin(yaw), -cos(yaw))
-      // Right (+X) in camera yaw:   ( cos(yaw), -sin(yaw))
       const deltaX = (-moveZ * (-Math.sin(yaw)) + moveX * Math.cos(yaw)) * currentSpeed;
       const deltaZ = (-moveZ * (-Math.cos(yaw)) + moveX * (-Math.sin(yaw))) * currentSpeed;
 
-      // Axis-independent collision sliding (diagonal movement slides along walls smoothly)
-      const onVipBalcony = camera.position.z < -76.2 && camera.position.z >= -78.95 && camera.position.y >= 7.0;
-      let nextX = camera.position.x + deltaX;
-
-      if (camera.position.z < -95.8 || onVipBalcony) {
-        // Upper Flat Floor behind stairs OR full-width Top VIP Balcony (-19.8m to +2.55m)
-        nextX = Math.min(2.55, Math.max(-19.8, nextX));
-      } else if (camera.position.z < -76.2) {
-        if (camera.position.x < -1.6) {
-          // Inside Inclined Auditorium Seating Area (-19.8m to -2.2m, separated from stairs by stair divider wall at -1.6m)
-          nextX = Math.min(-2.2, Math.max(-19.8, nextX));
-        } else {
-          // Inside Walled Right-Side Staircase Corridor (-0.95m to +2.55m)
-          nextX = Math.min(2.55, Math.max(-0.95, nextX));
-        }
-      } else if (camera.position.z < -66.0) {
-        // Corridor tail (-5.2m to +5.2m) + Expanded Ticket Room (-19.7m to -6.5m)
-        nextX = Math.min(5.2, Math.max(-19.7, nextX));
-        // Glass Double Doorway collision at x = -6.0m (passable only when open & aligned with doorway)
-        if (Math.abs(nextX - leftRoomDoorState.doorX) < 0.55) {
-          const inGlassDoor = Math.abs(camera.position.z - leftRoomDoorState.doorZ) < 1.35 && leftRoomDoorState.openProgress > 0.35;
-          if (!inGlassDoor) {
-            nextX = camera.position.x;
-          }
-        }
-      } else {
-        nextX = Math.min(5.2, Math.max(-13.2, nextX));
-      }
-      if (nextX < -5.8 && camera.position.z >= -66.0 && [-12, -30, -48].some(divZ => Math.abs(camera.position.z - divZ) < 0.65)) {
-        nextX = camera.position.x;
-      }
-      // Fixed glass storefront window collision (x = -6.0): central 4.4m doorway allows entrance
-      if (nextX < -5.9 && camera.position.x >= -5.9) {
-        if (camera.position.z <= 6.0 && camera.position.z >= -66.0) {
-          const shopIdx = Math.floor((6.0 - camera.position.z) / 18.0);
-          const shopCenterZ = 6.0 - shopIdx * 18.0 - 9.0;
-          if (Math.abs(camera.position.z - shopCenterZ) > 1.95) {
-            nextX = camera.position.x; // Blocked by fixed black tinted glass window!
-          }
-        }
-      }
       // Physical Cinema Seat & Ticket Room Counter/Barrier Collision Helper
       const isBlockedBySeat = (x, z, curY) => {
-        // Solid Ticket Room Counter (-17.8, -71.0), Stanchion Barriers, Planters & Lounge Sofa
         if (z >= -76.0 && z <= -66.0 && x < -6.0) {
-          // Ticket Counter (including rounded end caps)
           if (x >= -18.61 && x <= -16.99 && z >= -74.21 && z <= -67.79) return true;
-          // South & North Stanchion Rope Barriers
           if (x >= -16.86 && x <= -15.04 && ((z >= -70.38 && z <= -69.82) || (z >= -72.18 && z <= -71.62))) return true;
-          // Left & Right Brushed-Gold Planters
           if (x >= -18.12 && x <= -17.28 && ((z >= -67.38 && z <= -66.52) || (z >= -75.48 && z <= -74.62))) return true;
-          // Right-Side Burgundy Velvet Lounge Sofa
           if (x >= -11.95 && x <= -8.45 && z >= -75.95 && z <= -74.62) return true;
         }
-        if ((z >= -76.0 && x <= 6.5) || cinemaSeatColliders.length === 0) return false;
+        if ((z >= -76.0 && x <= 6.0) || cinemaSeatColliders.length === 0) return false;
         const pad = 0.24;
         const approxFloorY = curY - cameraY;
         for (let i = 0; i < cinemaSeatColliders.length; i++) {
@@ -4694,61 +4692,110 @@
         return false;
       };
 
-      if (isBlockedBySeat(nextX, camera.position.z, camera.position.y)) {
-        nextX = camera.position.x;
-      }
-      // Circular Sphere Dome boundary guard removed (handled cleanly by isValidCinema2Pos above)
-      camera.position.x = nextX;
+      const activeHall = getActiveHall();
+      let baseFloorY = 0;
 
-      let nextZ = camera.position.z + deltaZ;
-      nextZ = Math.min(6.0, Math.max(-104.0, nextZ));
-      // Keep player inside Left Dark Chocolate Room along Z (-75.2m to -66.8m)
-      if (camera.position.x < -5.9 && camera.position.z >= -76.0 && camera.position.z <= -66.0) {
-        nextZ = Math.max(-75.2, Math.min(-66.8, nextZ));
-      }
-      if (camera.position.x < -5.8 && camera.position.z >= -66.0 && [-12, -30, -48].some(divZ => Math.abs(nextZ - divZ) < 0.65)) {
-        nextZ = camera.position.z;
-      }
-      // Physical Balcony Railing Guard over Entry Stairs (prevents falling off front edge at z = -78.95m when x > -1.6m)
-      if (onVipBalcony && camera.position.x > -1.6) {
-        nextZ = Math.max(-78.45, Math.min(-76.6, nextZ));
-      } else if (camera.position.x < -1.6 && camera.position.z < -76.2) {
-        nextZ = Math.max(-104.0, Math.min(-76.6, nextZ));
-      } else if (Math.abs(nextZ - cinemaDoorState.doorZ) < 0.55) {
-        const inDoorOpening = Math.abs(camera.position.x - cinemaDoorState.doorX) < 0.85 && cinemaDoorState.openProgress > 0.35;
-        if (!inDoorOpening) {
+      if (activeHall) {
+        // Unified hall-local sliding & collision (identical for Cinema 1 and Cinema 2)
+        const curLoc = worldToHallLocal(activeHall, camera.position.x, camera.position.z);
+        const cosR = Math.cos(activeHall.rotY);
+        const sinR = Math.sin(activeHall.rotY);
+        const dLx = deltaX * cosR - deltaZ * sinR;
+        const dLz = deltaX * sinR + deltaZ * cosR;
+
+        const onVipBalcony = curLoc.lz < -0.2 && curLoc.lz >= -2.95 && camera.position.y >= 7.0;
+        let nextLx = curLoc.lx + dLx;
+        if (curLoc.lz < -19.8 || onVipBalcony) {
+          nextLx = Math.min(2.55, Math.max(-19.8, nextLx));
+        } else if (curLoc.lz < -0.2) {
+          nextLx = curLoc.lx < -1.6
+            ? Math.min(-2.2, Math.max(-19.8, nextLx))
+            : Math.min(2.55, Math.max(-0.95, nextLx));
+        } else {
+          nextLx = Math.min(1.65, Math.max(-0.05, nextLx));
+        }
+        const testWX = hallLocalToWorld(activeHall, nextLx, curLoc.lz);
+        if (isBlockedBySeat(testWX.x, testWX.z, camera.position.y)) {
+          nextLx = curLoc.lx;
+        }
+
+        let nextLz = Math.min(1.0, Math.max(-28.0, curLoc.lz + dLz));
+        if (onVipBalcony && nextLx > -1.6) {
+          nextLz = Math.max(-2.45, Math.min(-0.6, nextLz));
+        } else if (nextLx < -1.6 && curLoc.lz < -0.2) {
+          nextLz = Math.max(-28.0, Math.min(-0.6, nextLz));
+        } else if (nextLz > -0.55) {
+          const inDoorOpening = Math.abs(nextLx - 0.8) < 0.85 && activeHall.doorState.openProgress > 0.35;
+          if (!inDoorOpening && curLoc.lz <= -0.55) {
+            nextLz = curLoc.lz;
+          } else if (curLoc.lz > -0.55) {
+            nextLx = Math.min(1.65, Math.max(-0.05, nextLx));
+          }
+        }
+        const testWZ = hallLocalToWorld(activeHall, nextLx, nextLz);
+        if (isBlockedBySeat(testWZ.x, testWZ.z, camera.position.y)) {
+          nextLz = curLoc.lz;
+        }
+
+        const finalW = hallLocalToWorld(activeHall, nextLx, nextLz);
+        camera.position.x = finalW.x;
+        camera.position.z = finalW.z;
+        baseFloorY = getHallFloorY(nextLx, nextLz, camera.position.y);
+      } else {
+        // Corridor, Shops & Ticket Lounge
+        let nextX = camera.position.x + deltaX;
+        if (camera.position.z < -66.0) {
+          const inGate2 = Math.abs(camera.position.z - gate2State.doorZ) < 0.85 && gate2State.openProgress > 0.35;
+          nextX = Math.min(inGate2 ? 7.2 : 5.2, Math.max(-19.7, nextX));
+          if (Math.abs(nextX - leftRoomDoorState.doorX) < 0.55) {
+            const inGlassDoor = Math.abs(camera.position.z - leftRoomDoorState.doorZ) < 1.35 && leftRoomDoorState.openProgress > 0.35;
+            if (!inGlassDoor) {
+              nextX = camera.position.x;
+            }
+          }
+        } else {
+          nextX = Math.min(5.2, Math.max(-13.2, nextX));
+        }
+        if (camera.position.z < -75.35) {
+          nextX = Math.min(cinemaDoorState.doorX + 0.85, Math.max(cinemaDoorState.doorX - 0.85, nextX));
+        }
+        if (nextX < -5.8 && camera.position.z >= -66.0 && [-12, -30, -48].some(divZ => Math.abs(camera.position.z - divZ) < 0.65)) {
+          nextX = camera.position.x;
+        }
+        if (nextX < -5.9 && camera.position.x >= -5.9) {
+          if (camera.position.z <= 6.0 && camera.position.z >= -66.0) {
+            const shopIdx = Math.floor((6.0 - camera.position.z) / 18.0);
+            const shopCenterZ = 6.0 - shopIdx * 18.0 - 9.0;
+            if (Math.abs(camera.position.z - shopCenterZ) > 1.95) {
+              nextX = camera.position.x;
+            }
+          }
+        }
+        if (isBlockedBySeat(nextX, camera.position.z, camera.position.y)) {
+          nextX = camera.position.x;
+        }
+        camera.position.x = nextX;
+
+        let nextZ = Math.min(6.0, Math.max(-77.2, camera.position.z + deltaZ));
+        if (camera.position.x < -5.9 && camera.position.z >= -76.0 && camera.position.z <= -66.0) {
+          nextZ = Math.max(-75.2, Math.min(-66.8, nextZ));
+        }
+        if (camera.position.x < -5.8 && camera.position.z >= -66.0 && [-12, -30, -48].some(divZ => Math.abs(nextZ - divZ) < 0.65)) {
           nextZ = camera.position.z;
         }
-      }
-      if (isBlockedBySeat(camera.position.x, nextZ, camera.position.y)) {
-        nextZ = camera.position.z;
-      }
-      camera.position.z = nextZ;
-
-      // Walkable Upstairs Height inside Cinema Hall only (z < -76.0m); Main Mall & Shops are always ground level (0)
-      const getCinemaFloorY = (x, z, curY) => {
-        if (z >= -76.0) return 0;
-        if (z < -95.8) return 4.90;
-        if (z >= -78.95 && curY >= 7.0) return 8.40; // Solid Top VIP Balcony across full width
-        if (x < -1.6) {
-          if (z >= -77.95) return 8.40;
-          if (z >= -78.95) {
-            const vipStep = Math.min(3, Math.max(0, Math.floor((z - (-78.95)) / 0.25)));
-            return 7.84 + (vipStep + 1) * 0.14;
+        if (camera.position.x > 5.35) {
+          nextZ = Math.max(gate2State.doorZ - 0.85, Math.min(gate2State.doorZ + 0.85, nextZ));
+        } else if (nextZ < -75.45) {
+          const inDoor1 = Math.abs(camera.position.x - cinemaDoorState.doorX) < 0.85 && cinemaDoorState.openProgress > 0.35;
+          if (!inDoor1) {
+            nextZ = Math.max(-75.45, camera.position.z);
           }
-          if (z > -94.0) {
-            const subStep = Math.min(20, Math.max(0, Math.floor((z - (-94.0)) / (2.15 / 3))));
-            return 4.90 + (subStep + 1) * 0.14;
-          }
-          return 4.90;
         }
-        if (z < -79.0) {
-          const stepIdx = Math.min(14, Math.max(0, Math.floor((-79.0 - z) / 1.2) + 1));
-          return stepIdx * 0.35;
+        if (isBlockedBySeat(camera.position.x, nextZ, camera.position.y)) {
+          nextZ = camera.position.z;
         }
-        return 0;
-      };
-      const baseFloorY = getCinemaFloorY(camera.position.x, camera.position.z, camera.position.y);
+        camera.position.z = nextZ;
+      }
 
       // Subtle natural human walking head bob smoothly tracking upstairs elevation
       walkStepTime += keysPressed.sprint ? 0.22 : 0.14;
@@ -4757,26 +4804,10 @@
     } else {
       // Smooth return to resting eye level on current stair/incline/terrace (or ground 0 in mall/shops)
       let baseFloorY = 0;
-      if (camera.position.z < -76.0) {
-        if (camera.position.z < -95.8) {
-          baseFloorY = 4.90;
-        } else if (camera.position.z >= -78.95 && camera.position.y >= 7.0) {
-          baseFloorY = 8.40;
-        } else if (camera.position.x < -1.6) {
-          if (camera.position.z >= -77.95) baseFloorY = 8.40;
-          else if (camera.position.z >= -78.95) {
-            const vipStep = Math.min(3, Math.max(0, Math.floor((camera.position.z - (-78.95)) / 0.25)));
-            baseFloorY = 7.84 + (vipStep + 1) * 0.14;
-          } else if (camera.position.z > -94.0) {
-            const subStep = Math.min(20, Math.max(0, Math.floor((camera.position.z - (-94.0)) / (2.15 / 3))));
-            baseFloorY = 4.90 + (subStep + 1) * 0.14;
-          } else {
-            baseFloorY = 4.90;
-          }
-        } else if (camera.position.z < -79.0) {
-          const stepIdx = Math.min(14, Math.max(0, Math.floor((-79.0 - camera.position.z) / 1.2) + 1));
-          baseFloorY = stepIdx * 0.35;
-        }
+      const activeHall = getActiveHall();
+      if (activeHall) {
+        const curLoc = worldToHallLocal(activeHall, camera.position.x, camera.position.z);
+        baseFloorY = getHallFloorY(curLoc.lx, curLoc.lz, camera.position.y);
       }
       camera.position.y += ((baseFloorY + cameraY) - camera.position.y) * 0.12;
     }
@@ -5388,17 +5419,20 @@
     updateScheduleLedTexture(force);
   }
 
-  function updateCinemaDoors() {
-    if (!cinemaDoorState.doorGroup || !camera) return;
-    const dist = Math.hypot(camera.position.x - cinemaDoorState.doorX, camera.position.z - cinemaDoorState.doorZ);
-    // Testing mode: Gate 1 opens automatically when approaching
-    cinemaDoorState.targetProgress = dist < 7.5 ? 1 : 0;
-    const diff = cinemaDoorState.targetProgress - cinemaDoorState.openProgress;
+  function updateSingleDoorState(ds) {
+    if (!ds || !ds.doorGroup || !camera) return;
+    const dist = Math.hypot(camera.position.x - ds.doorX, camera.position.z - ds.doorZ);
+    ds.targetProgress = dist < 7.5 ? 1 : 0;
+    const diff = ds.targetProgress - ds.openProgress;
     if (Math.abs(diff) > 0.001) {
-      cinemaDoorState.openProgress += diff * 0.065;
-      const angle = cinemaDoorState.openProgress * (Math.PI * 0.48);
-      cinemaDoorState.doorGroup.rotation.y = angle;
+      ds.openProgress += diff * 0.065;
+      ds.doorGroup.rotation.y = ds.openProgress * (Math.PI * 0.48);
     }
+  }
+
+  function updateCinemaDoors() {
+    updateSingleDoorState(cinemaDoorState);
+    updateSingleDoorState(gate2State);
   }
 
   let lastGatePromptKey = '';
@@ -5418,7 +5452,6 @@
     bar.addEventListener('click', (e) => {
       e.stopPropagation();
       if (ticketBookingState.confirmedTicket) {
-        // Consume 1 ticket for 1 entry, save allowed seats, and open Gate 1 automatically
         cinemaGateAccessState.allowedSeats = [...ticketBookingState.confirmedTicket.seats];
         ticketBookingState.confirmedTicket = null;
         try { localStorage.removeItem('viev_confirmed_ticket'); } catch (_) { }
@@ -5440,9 +5473,13 @@
   function updateCinemaGatePrompt() {
     const bar = ensureCinemaGatePrompt();
     if (!bar || !camera) return;
-    const dist = Math.hypot(camera.position.x - cinemaDoorState.doorX, camera.position.z - cinemaDoorState.doorZ);
+    const dist1 = Math.hypot(camera.position.x - cinemaDoorState.doorX, camera.position.z - cinemaDoorState.doorZ);
+    const dist2 = Math.hypot(camera.position.x - gate2State.doorX, camera.position.z - gate2State.doorZ);
+    const nearGateNum = dist2 < dist1 ? 2 : 1;
+    const dist = Math.min(dist1, dist2);
     const shouldShow = !ticketBookingState.isOpen &&
       camera.position.z >= -76.2 &&
+      camera.position.x <= 6.2 &&
       !cinemaGateAccessState.unlocked &&
       dist < 5.2;
 
@@ -5454,13 +5491,13 @@
       return;
     }
     const denied = performance.now() < cinemaGateAccessState.deniedMsgUntil;
-    const key = denied ? 'denied' : 'ready';
+    const key = (denied ? 'denied' : 'ready') + ':' + nearGateNum;
     if (lastGatePromptKey === key) return;
     lastGatePromptKey = key;
     bar.style.display = 'flex';
     bar.innerHTML = denied
       ? '<span style="color:#f87171;font-size:10px;font-weight:700;">❌ No Ticket · Buy at Counter</span>'
-      : '<span style="color:#f5d580;font-size:10.5px;font-weight:700;letter-spacing:0.04em;">🎫 Show Ticket (Gate 1)</span>';
+      : `<span style="color:#f5d580;font-size:10.5px;font-weight:700;letter-spacing:0.04em;">🎫 Show Ticket (Gate ${nearGateNum})</span>`;
   }
 
   function ensureCinemaSeatBar() {
@@ -5498,20 +5535,8 @@
   // =========================================================================
   // CINEMA WEB AUDIO ENGINE (DOLBY ATMOS EQ, 3D SPATIAL PANNER, REVERB, COMP)
   // =========================================================================
-  const cinemaAudioEngine = {
-    ctx: null,
-    src: null,
-    lowShelf: null,
-    midPeak: null,
-    highShelf: null,
-    convolver: null,
-    wetGain: null,
-    dryGain: null,
-    comp: null,
-    panner: null,
-    modeIdx: 0,
-    modes: ['Atmos', 'Bass', 'Dialogue', 'Pure']
-  };
+  const CINEMA_SOUND_MODES = ['Atmos', 'Bass', 'Dialogue', 'Pure'];
+  let cinemaSoundModeIdx = 0;
 
   function buildHallImpulseResponse(ctx, durationSec = 0.38) {
     const rate = ctx.sampleRate;
@@ -5527,10 +5552,10 @@
     return buf;
   }
 
-  function applyCinemaSoundMode() {
-    const ae = cinemaAudioEngine;
-    if (!ae.ctx) return;
-    const mode = ae.modes[ae.modeIdx];
+  function applyCinemaSoundMode(sx) {
+    const ae = sx && sx.audioEngine;
+    if (!ae || !ae.ctx) return;
+    const mode = CINEMA_SOUND_MODES[cinemaSoundModeIdx];
     const t = ae.ctx.currentTime;
     if (mode === 'Atmos') {
       ae.lowShelf.gain.setTargetAtTime(4.2, t, 0.08);
@@ -5559,74 +5584,68 @@
     }
   }
 
-  function ensureCinemaAudioGraph() {
-    const ae = cinemaAudioEngine;
-    const vid = cinemaScreenXState.video;
+  function ensureCinemaAudioGraph(sx) {
+    sx = sx || cinemaScreenXState;
+    const vid = sx && sx.video;
     if (!vid) return;
-    if (!ae.ctx) {
+    if (!sx.audioEngine) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
       const ctx = new AC();
-      ae.ctx = ctx;
-      ae.src = ctx.createMediaElementSource(vid);
+      const src = ctx.createMediaElementSource(vid);
+      const lowShelf = ctx.createBiquadFilter();
+      lowShelf.type = 'lowshelf';
+      lowShelf.frequency.value = 72;
+      const midPeak = ctx.createBiquadFilter();
+      midPeak.type = 'peaking';
+      midPeak.frequency.value = 2500;
+      midPeak.Q.value = 1.1;
+      const highShelf = ctx.createBiquadFilter();
+      highShelf.type = 'highshelf';
+      highShelf.frequency.value = 6000;
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -16;
+      comp.knee.value = 18;
+      comp.ratio.value = 4;
+      comp.attack.value = 0.005;
+      comp.release.value = 0.22;
+      const convolver = ctx.createConvolver();
+      convolver.buffer = buildHallImpulseResponse(ctx, 0.38);
+      const wetGain = ctx.createGain();
+      const dryGain = ctx.createGain();
+      const panner = ctx.createPanner();
+      panner.panningModel = 'HRTF';
+      panner.distanceModel = 'inverse';
+      panner.refDistance = 12;
+      panner.maxDistance = 60;
+      panner.rolloffFactor = 0.65;
+      const pos = sx.screenWorldPos || { x: -8.8, y: 13.0, z: -104.8 };
+      panner.positionX.value = pos.x;
+      panner.positionY.value = pos.y;
+      panner.positionZ.value = pos.z;
 
-      ae.lowShelf = ctx.createBiquadFilter();
-      ae.lowShelf.type = 'lowshelf';
-      ae.lowShelf.frequency.value = 72;
+      src.connect(lowShelf);
+      lowShelf.connect(midPeak);
+      midPeak.connect(highShelf);
+      highShelf.connect(dryGain);
+      highShelf.connect(convolver);
+      convolver.connect(wetGain);
+      dryGain.connect(comp);
+      wetGain.connect(comp);
+      comp.connect(panner);
+      panner.connect(ctx.destination);
 
-      ae.midPeak = ctx.createBiquadFilter();
-      ae.midPeak.type = 'peaking';
-      ae.midPeak.frequency.value = 2500;
-      ae.midPeak.Q.value = 1.1;
-
-      ae.highShelf = ctx.createBiquadFilter();
-      ae.highShelf.type = 'highshelf';
-      ae.highShelf.frequency.value = 6000;
-
-      ae.comp = ctx.createDynamicsCompressor();
-      ae.comp.threshold.value = -16;
-      ae.comp.knee.value = 18;
-      ae.comp.ratio.value = 4;
-      ae.comp.attack.value = 0.005;
-      ae.comp.release.value = 0.22;
-
-      ae.convolver = ctx.createConvolver();
-      ae.convolver.buffer = buildHallImpulseResponse(ctx, 0.38);
-      ae.wetGain = ctx.createGain();
-      ae.dryGain = ctx.createGain();
-
-      ae.panner = ctx.createPanner();
-      ae.panner.panningModel = 'HRTF';
-      ae.panner.distanceModel = 'inverse';
-      ae.panner.refDistance = 12;
-      ae.panner.maxDistance = 60;
-      ae.panner.rolloffFactor = 0.65;
-      ae.panner.positionX.value = -8.8;
-      ae.panner.positionY.value = 13.0;
-      ae.panner.positionZ.value = -104.8;
-
-      // Chain: src -> lowShelf -> midPeak -> highShelf -> (dry + convolver->wet) -> comp -> panner -> destination
-      ae.src.connect(ae.lowShelf);
-      ae.lowShelf.connect(ae.midPeak);
-      ae.midPeak.connect(ae.highShelf);
-      ae.highShelf.connect(ae.dryGain);
-      ae.highShelf.connect(ae.convolver);
-      ae.convolver.connect(ae.wetGain);
-      ae.dryGain.connect(ae.comp);
-      ae.wetGain.connect(ae.comp);
-      ae.comp.connect(ae.panner);
-      ae.panner.connect(ctx.destination);
-
-      applyCinemaSoundMode();
+      sx.audioEngine = { ctx, src, lowShelf, midPeak, highShelf, convolver, wetGain, dryGain, comp, panner };
+      applyCinemaSoundMode(sx);
     }
-    if (ae.ctx.state === 'suspended') {
-      ae.ctx.resume().catch(() => { });
+    if (sx.audioEngine.ctx.state === 'suspended') {
+      sx.audioEngine.ctx.resume().catch(() => { });
     }
   }
 
-  function updateCinemaSpatialAudioListener() {
-    const ae = cinemaAudioEngine;
-    if (!ae.ctx || !camera || ae.ctx.state !== 'running') return;
+  function updateCinemaSpatialAudioListener(sx) {
+    const ae = sx && sx.audioEngine;
+    if (!ae || !ae.ctx || !camera || ae.ctx.state !== 'running') return;
     const listener = ae.ctx.listener;
     if (listener.positionX) {
       listener.positionX.value = camera.position.x;
@@ -5642,10 +5661,11 @@
     }
   }
 
-  function cycleCinemaSoundMode() {
-    cinemaAudioEngine.modeIdx = (cinemaAudioEngine.modeIdx + 1) % cinemaAudioEngine.modes.length;
-    ensureCinemaAudioGraph();
-    applyCinemaSoundMode();
+  function cycleCinemaSoundMode(sx) {
+    cinemaSoundModeIdx = (cinemaSoundModeIdx + 1) % CINEMA_SOUND_MODES.length;
+    sx = sx || cinemaScreenXState;
+    ensureCinemaAudioGraph(sx);
+    applyCinemaSoundMode(sx);
     lastSeatBarKey = '';
   }
 
@@ -5684,8 +5704,14 @@
       scene.add(seatSnackGroup);
     }
     const s = seatedState.seat;
+    const ry = typeof s.lookYaw === 'number' ? s.lookYaw : 0;
+    const lx = -(s.isVip ? 0.42 : 0.36);
+    const lz = -0.18;
+    const cosR = Math.cos(ry);
+    const sinR = Math.sin(ry);
     seatSnackGroup.visible = true;
-    seatSnackGroup.position.set(s.x - (s.isVip ? 0.42 : 0.36), s.floorY + (s.isVip ? 0.56 : 0.52), s.z - 0.18);
+    seatSnackGroup.rotation.y = ry;
+    seatSnackGroup.position.set(s.x + lx * cosR + lz * sinR, s.floorY + (s.isVip ? 0.56 : 0.52), s.z - lx * sinR + lz * cosR);
   }
 
   function sitInSeat(s) {
@@ -5705,155 +5731,20 @@
     seatedState.seat = null;
     seatFocusZoom = false;
     updateSeatSnacksMesh();
-    // Step out cleanly into the aisle/legroom in front of the seat
-    camera.position.x = s.isSphere ? (s.x + 1.05) : s.x;
-    camera.position.z = s.isSphere ? s.z : (s.z - (s.isVip ? 1.05 : 0.72));
+    const ry = typeof s.lookYaw === 'number' ? s.lookYaw : 0;
+    const fwdX = -Math.sin(ry);
+    const fwdZ = -Math.cos(ry);
+    const step = s.isVip ? 1.05 : 0.72;
+    camera.position.x = s.x + fwdX * step;
+    camera.position.z = s.z + fwdZ * step;
     camera.position.y = s.floorY + cameraY;
     lastSeatBarKey = '';
   }
 
-  function ensureSphereAudioGraph() {
-    const sp = sphereDomeState;
-    if (!sp.video) return;
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
-    if (!sp.audioCtx) {
-      try {
-        const ctx = new AudioCtx();
-        const src = ctx.createMediaElementSource(sp.video);
-        const analyser = ctx.createAnalyser();
-        analyser.fftSize = 256;
-        const panner = ctx.createPanner();
-        panner.panningModel = 'HRTF';
-        panner.distanceModel = 'inverse';
-        panner.refDistance = 12;
-        panner.positionX.value = sp.centerX + 8.5;
-        panner.positionY.value = 4.2;
-        panner.positionZ.value = sp.centerZ;
-        src.connect(analyser);
-        analyser.connect(panner);
-        panner.connect(ctx.destination);
-        sp.audioCtx = ctx;
-        sp.audioSrc = src;
-        sp.analyser = analyser;
-        sp.freqData = new Uint8Array(analyser.frequencyBinCount);
-        sp.panner = panner;
-      } catch (_) { }
-    }
-    if (sp.audioCtx && sp.audioCtx.state === 'suspended') {
-      sp.audioCtx.resume().catch(() => { });
-    }
-  }
-
-  function toggleSpherePlayback() {
-    const sp = sphereDomeState;
-    if (!sp.video) return;
-    ensureSphereAudioGraph();
-    if (sp.isPlaying) {
-      sp.video.pause();
-      sp.isPlaying = false;
-    } else {
-      sp.video.play().then(() => {
-        sp.isPlaying = true;
-        lastSeatBarKey = '';
-      }).catch(() => { });
-      sp.isPlaying = true;
-    }
-    lastSeatBarKey = '';
-  }
-
-  function updateSphereDome() {
-    const sp = sphereDomeState;
-    if (!sp.screenMesh || !camera) return;
-    const insideSphere = camera.position.x > 6.5;
-    if (!insideSphere && sp.isPlaying && sp.video) {
-      sp.video.pause();
-      sp.isPlaying = false;
-      lastSeatBarKey = '';
-    }
-    const wantMat = (sp.isPlaying && sp.videoMat) ? sp.videoMat : sp.idleMat;
-    if (sp.screenMesh.material !== wantMat) {
-      sp.screenMesh.material = wantMat;
-    }
-
-    // 4DX Sub-bass energy from AnalyserNode
-    let bass = 0;
-    if (sp.isPlaying && sp.analyser && sp.freqData) {
-      sp.analyser.getByteFrequencyData(sp.freqData);
-      let sum = 0;
-      for (let i = 0; i < 6; i++) sum += sp.freqData[i];
-      bass = (sum / 6) / 255;
-    }
-
-    // Update 3D spatial listener inside Sphere Dome
-    if (sp.audioCtx && sp.audioCtx.listener && insideSphere) {
-      const l = sp.audioCtx.listener;
-      const fwdX = -Math.sin(currentYaw);
-      const fwdZ = -Math.cos(currentYaw);
-      if (l.positionX) {
-        l.positionX.value = camera.position.x;
-        l.positionY.value = camera.position.y;
-        l.positionZ.value = camera.position.z;
-        l.forwardX.value = fwdX;
-        l.forwardY.value = 0;
-        l.forwardZ.value = fwdZ;
-      }
-    }
-
-    // Smooth Dome dimming + audio-reactive rim pulse
-    const dimTarget = sp.isPlaying ? 1 : 0;
-    const diff = dimTarget - sp.dimCur;
-    if (Math.abs(diff) > 0.001) {
-      sp.dimCur += diff * 0.05;
-    }
-    const mult = Math.max(0, 1 - sp.dimCur);
-    for (let i = 0; i < sp.lights.length; i++) {
-      sp.lights[i].light.intensity = sp.lights[i].base * mult;
-    }
-    if (sp.rimMats) {
-      const pulse = sp.isPlaying ? (0.04 + Math.pow(bass, 2) * 0.45) : mult;
-      for (let i = 0; i < sp.rimMats.length; i++) {
-        sp.rimMats[i].mat.emissiveIntensity = sp.rimMats[i].base * pulse;
-      }
-    }
-
-    // 4DX Wind / Mist / Spark Particles inside Dome
-    if (sp.particles) {
-      const pMat = sp.particles.material;
-      const targetOp = sp.isPlaying ? (0.28 + bass * 0.55) : 0;
-      pMat.opacity += (targetOp - pMat.opacity) * 0.08;
-      if (pMat.opacity > 0.01) {
-        const pos = sp.particles.geometry.attributes.position;
-        const speed = 1 + bass * 3.8;
-        for (let i = 0; i < pos.count; i++) {
-          let x = pos.getX(i) + sp.particleVel[i * 3] * speed;
-          let y = pos.getY(i) + sp.particleVel[i * 3 + 1] * speed;
-          let z = pos.getZ(i) + sp.particleVel[i * 3 + 2] * speed;
-          if (x < 16.0) x = 42.0;
-          if (y < -2.8 || y > 12.0) y = -1.0 + Math.random() * 11.0;
-          if (z < -88.0 || z > -62.0) z = -86.0 + Math.random() * 22.0;
-          pos.setXYZ(i, x, y, z);
-        }
-        pos.needsUpdate = true;
-      }
-    }
-
-    // 4DX Sub-Bass Seat Vibration & Tilt when seated in a Sphere Pod
-    if (seatedState.active && seatedState.seat && seatedState.seat.isSphere && sp.isPlaying && bass > 0.25) {
-      const t = performance.now() * 0.025;
-      const amp = (bass - 0.25) * 0.045;
-      camera.position.y = seatedState.seat.floorY + cameraY + Math.sin(t) * amp;
-      camera.rotation.z = Math.sin(t * 0.7) * amp * 0.35;
-    } else if (camera.rotation.z !== 0) {
-      camera.rotation.z *= 0.82;
-      if (Math.abs(camera.rotation.z) < 0.0005) camera.rotation.z = 0;
-    }
-  }
-
-  function toggleCinemaPlayback() {
-    const sx = cinemaScreenXState;
+  function toggleCinemaPlayback(sx) {
+    sx = sx || cinemaScreenXState;
     if (!sx.video) return;
-    ensureCinemaAudioGraph();
+    ensureCinemaAudioGraph(sx);
     if (sx.inIntermission) {
       sx.inIntermission = false;
       sx.isPlaying = true;
@@ -5884,9 +5775,9 @@
     lastSeatBarKey = '';
   }
 
-  function renderIntermissionCard(secsLeft) {
-    const ctx = cinemaScreenXState.preShowCtx;
-    const tex = cinemaScreenXState.preShowTex;
+  function renderIntermissionCard(sx, secsLeft) {
+    const ctx = sx && sx.preShowCtx;
+    const tex = sx && sx.preShowTex;
     if (!ctx || !tex) return;
     ctx.fillStyle = '#07060a';
     ctx.fillRect(0, 0, 1024, 512);
@@ -5903,14 +5794,15 @@
     tex.needsUpdate = true;
   }
 
-  function toggleScreenXMode() {
-    cinemaScreenXState.screenXEnabled = !cinemaScreenXState.screenXEnabled;
+  function toggleScreenXMode(sx) {
+    sx = sx || cinemaScreenXState;
+    sx.screenXEnabled = !sx.screenXEnabled;
     lastSeatBarKey = '';
   }
 
-  function renderPreShowIntro(showName, secsLeft) {
-    const ctx = cinemaScreenXState.preShowCtx;
-    const tex = cinemaScreenXState.preShowTex;
+  function renderPreShowIntro(sx, showName, secsLeft) {
+    const ctx = sx && sx.preShowCtx;
+    const tex = sx && sx.preShowTex;
     if (!ctx || !tex) return;
     ctx.fillStyle = '#040407';
     ctx.fillRect(0, 0, 1024, 512);
@@ -5933,23 +5825,12 @@
     tex.needsUpdate = true;
   }
 
-  function updateCinemaScreenX() {
-    const sx = cinemaScreenXState;
-    if (!sx.mainMesh || !sx.leftWing || !sx.rightWing) return;
-
-    // Smooth camera FOV zoom when Focus Screen is active + 3D spatial audio listener tracking
-    updateCinemaSpatialAudioListener();
-    if (camera) {
-      const targetFov = (seatedState.active && seatFocusZoom) ? 46 : 65;
-      if (Math.abs(camera.fov - targetFov) > 0.08) {
-        camera.fov += (targetFov - camera.fov) * 0.12;
-        camera.updateProjectionMatrix();
-      }
+  function updateSingleHallScreenX(sx, insideHall, active) {
+    if (!sx || !sx.mainMesh || !sx.leftWing || !sx.rightWing) return;
+    if (insideHall) {
+      updateCinemaSpatialAudioListener(sx);
     }
 
-    // Auto-start & auto-stop Cinema playback strictly once per scheduled slot (with 4s Pre-Show Intro)
-    const active = getActiveScheduledShow();
-    const insideHall = camera && camera.position.z < -76.2;
     const slotKey = active ? `${active.show.id}_${active.slot.label}` : null;
     const alreadyPlayed = slotKey && sx.completedSlots && sx.completedSlots.has(slotKey);
     let showingPreIntro = false;
@@ -5973,7 +5854,7 @@
       const preElapsed = (performance.now() - (sx.preShowStartMs || 0)) / 1000;
       if (!preDone && preElapsed < 4.0) {
         showingPreIntro = true;
-        renderPreShowIntro(active.show.name, 4.0 - preElapsed);
+        renderPreShowIntro(sx, active.show.name, 4.0 - preElapsed);
       } else {
         if (sx.preShowDoneSlots) sx.preShowDoneSlots.add(slotKey);
         if (!sx.isPlaying && !sx.bumperActive && !sx.inIntermission && !sx.video.ended) {
@@ -5993,7 +5874,6 @@
       lastSeatBarKey = '';
     }
 
-    // Auto Intermission at 50% for feature-length movies (>= 30 min)
     if (!sx.intermissionDone && sx.isPlaying && sx.video && sx.video.duration >= 1800 && sx.video.currentTime >= sx.video.duration * 0.5) {
       sx.video.pause();
       sx.isPlaying = false;
@@ -6005,7 +5885,7 @@
     if (sx.inIntermission && sx.video) {
       const iElapsed = (performance.now() - (sx.intermissionStartMs || 0)) / 1000;
       if (iElapsed < 12.0) {
-        renderIntermissionCard(12.0 - iElapsed);
+        renderIntermissionCard(sx, 12.0 - iElapsed);
       } else {
         sx.inIntermission = false;
         sx.isPlaying = true;
@@ -6025,14 +5905,12 @@
       sx.rightWing.material = wantWingVideo ? sx.videoRightWingMat : sx.idleMat;
     }
 
-    // Smooth 1.5s ScreenX Side-Wall Fade-In
     const wingTargetOp = wantWingVideo ? 1.0 : 0.0;
     if (sx.videoLeftWingMat && sx.videoRightWingMat) {
       sx.videoLeftWingMat.opacity += (wingTargetOp - sx.videoLeftWingMat.opacity) * 0.035;
       sx.videoRightWingMat.opacity = sx.videoLeftWingMat.opacity;
     }
 
-    // Staged Theatre Dimming + Ads (45% lights) + Intermission (35% lights) + End-Credits (20% lights)
     const nearEndCredits = sx.adIndex === -1 && sx.isPlaying && sx.video && sx.video.duration >= 60 && sx.video.currentTime >= sx.video.duration - 12;
     let dimTarget = 0;
     if (sx.adIndex >= 0 && sx.isPlaying) dimTarget = 0.55;
@@ -6050,18 +5928,40 @@
         sx.lights[i].light.intensity = sx.lights[i].base * mult2;
       }
       if (sx.ceilPanelMat) sx.ceilPanelMat.emissiveIntensity = 0.55 * mult1;
-      if (sx.globalDir) sx.globalDir.intensity = 0.85 * mult1;
       if (sx.coveMat) sx.coveMat.emissiveIntensity = 1.55 * mult2;
       if (sx.downlightMat) sx.downlightMat.emissiveIntensity = 1.8 * mult2;
       if (sx.projGlassMat) sx.projGlassMat.emissiveIntensity = 0.45 * mult2;
       if (sx.stepLedMat) sx.stepLedMat.emissiveIntensity = 0.95 * (0.01 + 0.99 * mult3);
       if (sx.seatArmLedMat) sx.seatArmLedMat.emissiveIntensity = 0.50 * (0.01 + 0.99 * mult3);
-      if (sx.globalAmbient) sx.globalAmbient.intensity = 0.02 + 0.70 * mult3;
     }
     const bleedMult = insideHall ? Math.max(0, 1 - Math.max(0, Math.min(1, (sx.dimCur - 0.45) / 0.55))) : 1;
     for (let i = 0; i < sx.hallBleedLights.length; i++) {
       sx.hallBleedLights[i].light.intensity = sx.hallBleedLights[i].base * bleedMult;
     }
+  }
+
+  function updateCinemaScreenX() {
+    if (camera) {
+      const targetFov = (seatedState.active && seatFocusZoom) ? 46 : 65;
+      if (Math.abs(camera.fov - targetFov) > 0.08) {
+        camera.fov += (targetFov - camera.fov) * 0.12;
+        camera.updateProjectionMatrix();
+      }
+    }
+
+    const active = getActiveScheduledShow();
+    const insideHall1 = Boolean(camera && camera.position.z < -76.2 && camera.position.x <= 6.0);
+    const insideHall2 = Boolean(camera && camera.position.x > 6.2);
+
+    updateSingleHallScreenX(cinemaScreenXState, insideHall1, active);
+    updateSingleHallScreenX(cinema2ScreenXState, insideHall2, active);
+
+    const activeSx = insideHall2 ? cinema2ScreenXState : (insideHall1 ? cinemaScreenXState : null);
+    const curDim = activeSx ? activeSx.dimCur : 0;
+    const mult1 = Math.max(0, 1 - Math.min(1, curDim / 0.45));
+    const mult3 = Math.max(0, 1 - Math.max(0, Math.min(1, (curDim - 0.45) / 0.55)));
+    if (cinemaScreenXState.globalDir) cinemaScreenXState.globalDir.intensity = 0.85 * mult1;
+    if (cinemaScreenXState.globalAmbient) cinemaScreenXState.globalAmbient.intensity = 0.02 + 0.70 * mult3;
   }
 
   function updateCinemaSeatPrompt() {
@@ -6070,11 +5970,10 @@
     if (!bar) return;
 
     if (seatedState.active && seatedState.seat) {
-      const isSphereSeat = !!seatedState.seat.isSphere;
-      const sx = isSphereSeat ? sphereDomeState : cinemaScreenXState;
-      const active = isSphereSeat ? null : getActiveScheduledShow();
-      const showLabel = isSphereSeat ? 'VIEV SPHERE 4DX' : (active ? active.show.name : 'VIEV FEATURE');
-      const key = `seated:${seatedState.seat.label}:${sx.isPlaying}:${!!sx.inIntermission}:${isSphereSeat}`;
+      const sx = seatedState.seat.hall === 2 ? cinema2ScreenXState : cinemaScreenXState;
+      const active = getActiveScheduledShow();
+      const showLabel = active ? active.show.name : 'VIEV FEATURE';
+      const key = `seated:${seatedState.seat.hall}:${seatedState.seat.label}:${sx.isPlaying}:${!!sx.inIntermission}`;
       if (lastSeatBarKey === key) return;
       lastSeatBarKey = key;
       bar.innerHTML = '';
@@ -6087,12 +5986,11 @@
 
       const playBtn = document.createElement('button');
       playBtn.type = 'button';
-      playBtn.textContent = sx.isPlaying ? '⏸ Pause' : (sx.inIntermission ? '▶ Resume' : (isSphereSeat ? '▶ Play 4DX' : '▶ Play Show'));
+      playBtn.textContent = sx.isPlaying ? '⏸ Pause' : (sx.inIntermission ? '▶ Resume' : '▶ Play Show');
       playBtn.style.cssText = 'padding:3px 8px;border-radius:999px;border:1px solid #f0c966;background:rgba(240,201,102,0.24);color:#ffe49e;font-size:10px;font-weight:700;cursor:pointer;';
       playBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        if (isSphereSeat) toggleSpherePlayback();
-        else toggleCinemaPlayback();
+        toggleCinemaPlayback(sx);
       });
       bar.appendChild(playBtn);
 
@@ -6108,7 +6006,8 @@
       return;
     }
 
-    if (camera.position.z >= -76.0 && camera.position.x <= 6.5) {
+    const curHall = camera.position.x > 6.0 ? 2 : (camera.position.z < -76.0 ? 1 : 0);
+    if (!curHall) {
       if (lastSeatBarKey !== 'hidden') {
         lastSeatBarKey = 'hidden';
         bar.style.display = 'none';
@@ -6116,13 +6015,13 @@
       return;
     }
 
-    // Find closest seat within 3.6m (matching player's tier height)
+    // Find closest seat within 3.6m in the current hall (matching player's tier height)
     let nearest = null;
     let nearestDist = Infinity;
     const approxFloorY = camera.position.y - cameraY;
     for (let i = 0; i < cinemaSeats.length; i++) {
       const s = cinemaSeats[i];
-      if (Math.abs(approxFloorY - s.floorY) > 1.35) continue;
+      if (s.hall !== curHall || Math.abs(approxFloorY - s.floorY) > 1.35) continue;
       const d = Math.hypot(camera.position.x - s.x, camera.position.z - s.z);
       if (d < 3.6 && d < nearestDist) {
         nearestDist = d;
@@ -6138,16 +6037,11 @@
       return;
     }
 
-    // Gather nearby set of seats on the same row/block (up to 5 seats)
-    const nearbySet = nearest.isSphere
-      ? cinemaSeats
-          .filter((s) => s.isSphere && Math.abs(s.x - nearest.x) < 0.5 && Math.abs(s.z - nearest.z) < 4.5)
-          .sort((a, b) => a.z - b.z)
-          .slice(0, 5)
-      : cinemaSeats
-          .filter((s) => !s.isSphere && Math.abs(s.z - nearest.z) < 0.45 && Math.abs(s.x - nearest.x) < 3.4)
-          .sort((a, b) => a.x - b.x)
-          .slice(0, 5);
+    // Gather nearby set of seats on the same row/block (up to 5 seats) using hall-local coordinates
+    const nearbySet = cinemaSeats
+      .filter((s) => s.hall === curHall && Math.abs(s.lz - nearest.lz) < 0.45 && Math.abs(s.lx - nearest.lx) < 3.4)
+      .sort((a, b) => a.lx - b.lx)
+      .slice(0, 5);
 
     const allowed = cinemaGateAccessState.allowedSeats || [];
     const testingOpen = allowed.length === 0 && cinemaGateAccessState.unlocked;
@@ -6700,12 +6594,13 @@
   function updateSeatWayfinderBeacon() {
     if (!scene || !camera) return;
     const allowed = cinemaGateAccessState.allowedSeats || [];
-    const showBeacon = camera.position.z < -76.2 && !seatedState.active && allowed.length > 0;
+    const curHall = camera.position.x > 6.0 ? 2 : (camera.position.z < -76.2 ? 1 : 0);
+    const showBeacon = curHall > 0 && !seatedState.active && allowed.length > 0;
     if (!showBeacon) {
       if (seatWayfinderBeacon) seatWayfinderBeacon.visible = false;
       return;
     }
-    const targetSeat = cinemaSeats.find(s => s.label === allowed[0]);
+    const targetSeat = cinemaSeats.find(s => s.hall === curHall && s.label === allowed[0]);
     if (!targetSeat) {
       if (seatWayfinderBeacon) seatWayfinderBeacon.visible = false;
       return;
@@ -6804,7 +6699,6 @@
     updateCinemaDoors();
     updateLeftRoomDoors();
     updateCinemaScreenX();
-    updateSphereDome();
     updateCinemaSeatPrompt();
     updateTicketCounterPrompt();
     updateLoungeSofaPrompt();
@@ -6872,10 +6766,12 @@
    * Close Dedicated SPACE Overlay & Return to Settings
    */
   function closeSpace() {
-    if (cinemaScreenXState.video && cinemaScreenXState.isPlaying) {
-      cinemaScreenXState.video.pause();
-      cinemaScreenXState.isPlaying = false;
-    }
+    [cinemaScreenXState, cinema2ScreenXState].forEach((sx) => {
+      if (sx.video && sx.isPlaying) {
+        sx.video.pause();
+        sx.isPlaying = false;
+      }
+    });
     if (container) container.style.display = 'none';
     document.body.classList.remove('has-space-active');
     document.documentElement.classList.remove('has-space-active');
