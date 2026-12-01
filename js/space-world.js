@@ -222,53 +222,44 @@
    */
   function createNeroMarquinaMarbleTexture() {
     const canvas = document.createElement('canvas');
-    canvas.width = 1024;
-    canvas.height = 1024;
+    canvas.width = 512;
+    canvas.height = 512;
     const ctx = canvas.getContext('2d');
 
-    // Deep polished obsidian/charcoal base
     ctx.fillStyle = '#0a0c12';
-    ctx.fillRect(0, 0, 1024, 1024);
+    ctx.fillRect(0, 0, 512, 512);
 
-    const imgData = ctx.getImageData(0, 0, 1024, 1024);
-    const data = imgData.data;
-    for (let i = 0; i < data.length; i += 4) {
-      const n = (Math.random() - 0.5) * 12;
-      data[i] = Math.min(255, Math.max(0, data[i] + n + 3));
-      data[i + 1] = Math.min(255, Math.max(0, data[i + 1] + n + 3));
-      data[i + 2] = Math.min(255, Math.max(0, data[i + 2] + n + 5));
+    for (let i = 0; i < 1200; i++) {
+      const s = Math.random() > 0.5 ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.18)';
+      ctx.fillStyle = s;
+      ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
     }
-    ctx.putImageData(imgData, 0, 0);
 
-    // Warm champagne-gold marble veins
     ctx.save();
     ctx.strokeStyle = 'rgba(230, 195, 120, 0.32)';
-    ctx.lineWidth = 3.5;
-    ctx.filter = 'blur(1.5px)';
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(0, 180);
-    ctx.bezierCurveTo(280, 120, 580, 420, 1024, 340);
-    ctx.moveTo(80, 820);
-    ctx.bezierCurveTo(420, 580, 720, 920, 1024, 720);
+    ctx.moveTo(0, 90);
+    ctx.bezierCurveTo(140, 60, 290, 210, 512, 170);
+    ctx.moveTo(40, 410);
+    ctx.bezierCurveTo(210, 290, 360, 460, 512, 360);
     ctx.stroke();
 
-    // Secondary delicate white crystalline veins
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
-    ctx.lineWidth = 1.6;
+    ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(120, 0);
-    ctx.bezierCurveTo(260, 380, 440, 280, 640, 1024);
+    ctx.moveTo(60, 0);
+    ctx.bezierCurveTo(130, 190, 220, 140, 320, 512);
     ctx.stroke();
     ctx.restore();
 
-    // Precision architectural floor tile grid lines (Champagne gold inlay)
     ctx.strokeStyle = 'rgba(212, 175, 55, 0.48)';
-    ctx.lineWidth = 2.5;
-    ctx.strokeRect(0, 0, 1024, 1024);
+    ctx.lineWidth = 1.5;
     ctx.strokeRect(0, 0, 512, 512);
-    ctx.strokeRect(512, 0, 512, 512);
-    ctx.strokeRect(0, 512, 512, 512);
-    ctx.strokeRect(512, 512, 512, 512);
+    ctx.strokeRect(0, 0, 256, 256);
+    ctx.strokeRect(256, 0, 256, 256);
+    ctx.strokeRect(0, 256, 256, 256);
+    ctx.strokeRect(256, 256, 256, 256);
 
     const texture = new THREE.CanvasTexture(canvas);
     texture.wrapS = THREE.RepeatWrapping;
@@ -283,53 +274,43 @@
    */
   function createCalacattaWhiteMarbleTexture() {
     const canvas = document.createElement('canvas');
-    canvas.width = 1024;
-    canvas.height = 1024;
+    canvas.width = 512;
+    canvas.height = 512;
     const ctx = canvas.getContext('2d');
 
-    // Luminous off-white base
-    const grad = ctx.createLinearGradient(0, 0, 1024, 1024);
+    const grad = ctx.createLinearGradient(0, 0, 512, 512);
     grad.addColorStop(0, '#f2f4f8');
     grad.addColorStop(0.5, '#f8f9fb');
     grad.addColorStop(1, '#edf0f5');
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 1024, 1024);
+    ctx.fillRect(0, 0, 512, 512);
 
-    // Natural stone grain
-    const imgData = ctx.getImageData(0, 0, 1024, 1024);
-    const data = imgData.data;
-    for (let i = 0; i < data.length; i += 4) {
-      const n = (Math.random() - 0.5) * 8;
-      data[i] = Math.min(255, Math.max(0, data[i] + n));
-      data[i + 1] = Math.min(255, Math.max(0, data[i + 1] + n));
-      data[i + 2] = Math.min(255, Math.max(0, data[i + 2] + n));
+    for (let i = 0; i < 900; i++) {
+      ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.22)' : 'rgba(180,188,200,0.08)';
+      ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
     }
-    ctx.putImageData(imgData, 0, 0);
 
-    // Soft grey & gold Calacatta veining
     ctx.save();
     ctx.strokeStyle = 'rgba(120, 130, 145, 0.22)';
-    ctx.lineWidth = 4;
-    ctx.filter = 'blur(2.5px)';
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
-    ctx.moveTo(0, 300);
-    ctx.bezierCurveTo(320, 200, 650, 600, 1024, 500);
+    ctx.moveTo(0, 150);
+    ctx.bezierCurveTo(160, 100, 325, 300, 512, 250);
     ctx.stroke();
 
     ctx.strokeStyle = 'rgba(212, 175, 55, 0.18)';
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.moveTo(200, 0);
-    ctx.bezierCurveTo(400, 450, 700, 350, 900, 1024);
+    ctx.moveTo(100, 0);
+    ctx.bezierCurveTo(200, 225, 350, 175, 450, 512);
     ctx.stroke();
     ctx.restore();
 
-    // Subtle large marble slab division seams
     ctx.strokeStyle = 'rgba(0, 0, 0, 0.06)';
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(0, 0, 1024, 1024);
+    ctx.lineWidth = 1;
     ctx.strokeRect(0, 0, 512, 512);
-    ctx.strokeRect(512, 512, 512, 512);
+    ctx.strokeRect(0, 0, 256, 256);
+    ctx.strokeRect(256, 256, 256, 256);
 
     const texture = new THREE.CanvasTexture(canvas);
     texture.wrapS = THREE.RepeatWrapping;
@@ -630,84 +611,70 @@
    */
   function createWhiteWallWithTextTexture() {
     const canvas = document.createElement('canvas');
-    canvas.width = 4096;
-    canvas.height = 512;
+    canvas.width = 2048;
+    canvas.height = 256;
     const ctx = canvas.getContext('2d');
 
-    // Warm Luxury Cream Limestone Wall
-    const bgGrad = ctx.createLinearGradient(0, 0, 0, 512);
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, 256);
     bgGrad.addColorStop(0, '#e8dcc6');
     bgGrad.addColorStop(0.12, '#f3e9d6');
     bgGrad.addColorStop(0.88, '#f3e9d6');
     bgGrad.addColorStop(1, '#e2d4ba');
     ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, 4096, 512);
+    ctx.fillRect(0, 0, 2048, 256);
 
-    // Subtle natural plaster/stone grain
-    const imgData = ctx.getImageData(0, 0, 4096, 512);
-    const data = imgData.data;
-    for (let i = 0; i < data.length; i += 4) {
-      const n = (Math.random() - 0.5) * 6;
-      data[i] = Math.min(255, Math.max(0, data[i] + n));
-      data[i + 1] = Math.min(255, Math.max(0, data[i + 1] + n));
-      data[i + 2] = Math.min(255, Math.max(0, data[i + 2] + n));
+    for (let i = 0; i < 1600; i++) {
+      ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.08)' : 'rgba(120,105,80,0.04)';
+      ctx.fillRect(Math.random() * 2048, Math.random() * 256, 2, 2);
     }
-    ctx.putImageData(imgData, 0, 0);
 
-    // Architectural vertical fluting slat lines across entire promenade
     ctx.strokeStyle = 'rgba(0, 0, 0, 0.035)';
-    ctx.lineWidth = 2;
-    for (let x = 32; x < 4096; x += 32) {
+    ctx.lineWidth = 1;
+    for (let x = 16; x < 2048; x += 16) {
       ctx.beginPath();
-      ctx.moveTo(x, 14);
-      ctx.lineTo(x, 498);
+      ctx.moveTo(x, 7);
+      ctx.lineTo(x, 249);
       ctx.stroke();
     }
 
-    // Architectural gallery panel vertical primary divider seams
     ctx.strokeStyle = 'rgba(212, 175, 55, 0.4)';
-    ctx.lineWidth = 3;
-    for (let x = 1024; x < 4096; x += 1024) {
+    ctx.lineWidth = 1.5;
+    for (let x = 512; x < 2048; x += 512) {
       ctx.beginPath();
       ctx.moveTo(x, 0);
-      ctx.lineTo(x, 512);
+      ctx.lineTo(x, 256);
       ctx.stroke();
     }
 
-    // Top and bottom architectural reveal cove trim
     ctx.fillStyle = 'rgba(255, 235, 180, 0.45)';
-    ctx.fillRect(0, 0, 4096, 10);
+    ctx.fillRect(0, 0, 2048, 5);
     ctx.fillStyle = 'rgba(212, 175, 55, 0.55)';
-    ctx.fillRect(0, 502, 4096, 10);
+    ctx.fillRect(0, 251, 2048, 5);
 
-    // SOLID JET-BLACK ULTRA-BOLD TYPOGRAPHY: ONE CONTINUOUS HORIZONTAL LINE AT NATURAL EYE LEVEL
-    // Starts with "WE" on the left, running continuously to "OTHER" on the right
-    ctx.font = '900 80px -apple-system, BlinkMacSystemFont, "Montserrat", "Cinzel", "Arial Black", "Playfair Display", Georgia, serif';
+    ctx.font = '900 40px -apple-system, BlinkMacSystemFont, "Montserrat", "Cinzel", "Arial Black", "Playfair Display", Georgia, serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
     const words = [
-      { text: 'W E', x: 380 },
-      { text: 'W I L L', x: 980 },
-      { text: 'D E F I N E T L Y', x: 1880 },
-      { text: 'G E T', x: 2700 },
-      { text: 'E A C H', x: 3340 },
-      { text: 'O T H E R', x: 3850 }
+      { text: 'W E', x: 190 },
+      { text: 'W I L L', x: 490 },
+      { text: 'D E F I N E T L Y', x: 940 },
+      { text: 'G E T', x: 1350 },
+      { text: 'E A C H', x: 1670 },
+      { text: 'O T H E R', x: 1925 }
     ];
 
-    const eyeLevelY = 350; // Natural human eye height (~2.0m from floor, not high up on ceiling)
+    const eyeLevelY = 175;
 
     words.forEach(w => {
-      // Subtle ambient contact shadow for clean architectural depth
       ctx.shadowColor = 'rgba(0, 0, 0, 0.22)';
-      ctx.shadowBlur = 6;
-      ctx.shadowOffsetX = 1;
-      ctx.shadowOffsetY = 2;
+      ctx.shadowBlur = 3;
+      ctx.shadowOffsetX = 0.5;
+      ctx.shadowOffsetY = 1;
 
-      // Heavy architectural solid jet black fill + matching stroke for maximum boldness
       ctx.fillStyle = '#050608';
       ctx.strokeStyle = '#050608';
-      ctx.lineWidth = 5;
+      ctx.lineWidth = 2.5;
       ctx.strokeText(w.text, w.x, eyeLevelY);
       ctx.fillText(w.text, w.x, eyeLevelY);
     });
@@ -1714,8 +1681,8 @@
       for (let i = 0; i < uv.count; i++) {
         const u = uv.getX(i);
         const v = uv.getY(i);
-        const worldZ = zMax - u * w;
-        const uWall = (8 - worldZ) / MALL_LENGTH;
+        const worldZ = zMin + u * w;
+        const uWall = (worldZ - (-MALL_LENGTH + 8)) / MALL_LENGTH;
         const vWall = (yMin + v * h) / MALL_HEIGHT;
         uv.setXY(i, uWall, vWall);
       }
@@ -1763,7 +1730,7 @@
     const rightLampZList = [2, -12, -26, -40, -54, -68];
     const sconceBodyGeo = new THREE.BoxGeometry(0.10, 0.045, 1.5);
     const sconceGlowGeo = new THREE.BoxGeometry(0.11, 0.055, 1.44);
-    rightLampZList.forEach(lz => {
+    rightLampZList.forEach((lz, li) => {
       const sconceBody = new THREE.Mesh(sconceBodyGeo, corniceHousingMat);
       sconceBody.position.set(halfW - 0.055, MALL_HEIGHT - 0.24, lz);
       scene.add(sconceBody);
@@ -1773,10 +1740,12 @@
       sconceGlow.position.set(halfW - 0.075, MALL_HEIGHT - 0.29, lz);
       scene.add(sconceGlow);
 
-      // Warm yellow ambient wash onto the upper right cream wall & ceiling corner
-      const yellowWash = new THREE.PointLight(0xffc93c, 0.58, 11, 2.0);
-      yellowWash.position.set(halfW - 0.45, MALL_HEIGHT - 0.42, lz);
-      scene.add(yellowWash);
+      // Warm yellow ambient wash onto the upper right cream wall & ceiling corner (3 balanced lights)
+      if (li % 2 === 1) {
+        const yellowWash = new THREE.PointLight(0xffc93c, 0.70, 18, 1.8);
+        yellowWash.position.set(halfW - 0.55, MALL_HEIGHT - 0.45, lz);
+        scene.add(yellowWash);
+      }
     });
 
     // 4.2. Real Wall-Mounted OLED LED TV Panels on Right Wall Opposite Every Shop (Looping Video + Proximity Low Audio)
@@ -3241,7 +3210,7 @@
       const geo = new THREE.ExtrudeGeometry(shape, {
         depth: width,
         bevelEnabled: true,
-        bevelSegments: 2,
+        bevelSegments: 1,
         steps: 1,
         bevelSize: bevelSize,
         bevelThickness: bevelThick
@@ -3295,7 +3264,92 @@
       return makeSculptedProfile(s, w, 0.04, 0.04);
     };
 
-    const seatGeo = {
+    function mergeSeatGeos(parts) {
+      const geos = parts.map((p) => {
+        const g = p.geo.index ? p.geo.toNonIndexed() : p.geo.clone();
+        if (!g.attributes.normal) g.computeVertexNormals();
+        if (p.rx && !p.pivot) g.rotateX(p.rx);
+        g.translate(p.x || 0, p.y || 0, p.z || 0);
+        if (p.pivot) {
+          if (p.rx) g.rotateX(p.rx);
+          g.translate(p.pivot[0], p.pivot[1], p.pivot[2]);
+        }
+        return g;
+      });
+      let totalVerts = 0;
+      for (let i = 0; i < geos.length; i++) totalVerts += geos[i].attributes.position.count;
+      const pos = new Float32Array(totalVerts * 3);
+      const norm = new Float32Array(totalVerts * 3);
+      const uv = new Float32Array(totalVerts * 2);
+      let off = 0;
+      for (let i = 0; i < geos.length; i++) {
+        const g = geos[i];
+        const count = g.attributes.position.count;
+        pos.set(g.attributes.position.array, off * 3);
+        norm.set(g.attributes.normal.array, off * 3);
+        if (g.attributes.uv) uv.set(g.attributes.uv.array, off * 2);
+        off += count;
+        g.dispose();
+      }
+      const out = new THREE.BufferGeometry();
+      out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      out.setAttribute('normal', new THREE.BufferAttribute(norm, 3));
+      out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      return out;
+    }
+
+    function createMergedSeatBundle(raw, isRecliner) {
+      const recline = isRecliner ? -0.34 : -0.16;
+      const armX = isRecliner ? 0.46 : 0.365;
+      const backPivot = [0, 0.24, -0.22];
+
+      const obsParts = [
+        { geo: raw.base, x: 0, y: 0.035, z: 0 },
+        { geo: raw.backShell, x: 0, y: 0.45, z: -0.05, rx: recline, pivot: backPivot },
+        { geo: raw.armPod, x: -armX, y: 0.03, z: 0.02 },
+        { geo: raw.armPod, x: armX, y: 0.03, z: 0.02 },
+        { geo: raw.cupWell, x: armX, y: isRecliner ? 0.555 : 0.525, z: 0.30 }
+      ];
+      const leatherParts = [
+        { geo: raw.cushion, x: 0, y: 0.04, z: 0.05, rx: isRecliner ? -0.05 : 0 },
+        { geo: raw.backSeg, x: 0, y: 0.02, z: 0.03, rx: recline, pivot: backPivot },
+        { geo: raw.backSeg, x: 0, y: 0.23, z: 0.03, rx: recline, pivot: backPivot },
+        { geo: raw.backSeg, x: 0, y: 0.44, z: 0.03, rx: recline, pivot: backPivot },
+        { geo: raw.headrest, x: 0, y: 0.66, z: 0.05, rx: recline, pivot: backPivot },
+        { geo: raw.armPad, x: -armX, y: isRecliner ? 0.54 : 0.51, z: -0.04 },
+        { geo: raw.armPad, x: armX, y: isRecliner ? 0.54 : 0.51, z: -0.04 }
+      ];
+      if (isRecliner) {
+        leatherParts.push({ geo: raw.footrest, x: 0, y: 0.10, z: 0.56, rx: 0.45 });
+      }
+      const ledParts = [];
+      [-armX, armX].forEach((ax, idx) => {
+        const innerSign = idx === 0 ? 1 : -1;
+        ledParts.push({ geo: raw.armLedV, x: ax + innerSign * 0.045, y: 0.26, z: 0.38 });
+        ledParts.push({ geo: raw.armLedH, x: ax + innerSign * 0.045, y: isRecliner ? 0.515 : 0.485, z: 0.08 });
+      });
+      const brassGeo = mergeSeatGeos([
+        { geo: raw.cupRing, x: armX, y: isRecliner ? 0.572 : 0.542, z: 0.30 }
+      ]);
+
+      const logoDy = isRecliner ? 0.80 : 0.78;
+      const logoDz = isRecliner ? 0.205 : 0.192;
+      const cosR = Math.cos(recline);
+      const sinR = Math.sin(recline);
+      return {
+        obsGeo: mergeSeatGeos(obsParts),
+        leatherGeo: mergeSeatGeos(leatherParts),
+        ledGeo: mergeSeatGeos(ledParts),
+        brassGeo,
+        headLogo: raw.headLogo,
+        logoPos: [0, 0.24 + logoDy * cosR - logoDz * sinR, -0.22 + logoDy * sinR + logoDz * cosR],
+        logoRx: recline
+      };
+    }
+
+    const cupRingStd = new THREE.TorusGeometry(0.044, 0.008, 8, 16);
+    cupRingStd.rotateX(Math.PI / 2);
+    const seatGeo = createMergedSeatBundle({
       base: new THREE.BoxGeometry(0.92, 0.07, 0.72),
       cushion: makeCushionGeo(0.56),
       backShell: new THREE.BoxGeometry(0.62, 0.90, 0.08),
@@ -3306,12 +3360,13 @@
       armPad: makeBolsterGeo(0.14, 0.055, 0.56),
       armLedV: new THREE.BoxGeometry(0.022, 0.40, 0.022),
       armLedH: new THREE.BoxGeometry(0.022, 0.022, 0.50),
-      cupWell: new THREE.CylinderGeometry(0.042, 0.038, 0.03, 16),
-      cupRing: new THREE.TorusGeometry(0.044, 0.008, 10, 20)
-    };
-    seatGeo.cupRing.rotateX(Math.PI / 2);
+      cupWell: new THREE.CylinderGeometry(0.042, 0.038, 0.03, 12),
+      cupRing: cupRingStd
+    }, false);
 
-    const vipGeo = {
+    const cupRingVip = new THREE.TorusGeometry(0.048, 0.009, 8, 16);
+    cupRingVip.rotateX(Math.PI / 2);
+    const vipGeo = createMergedSeatBundle({
       base: new THREE.BoxGeometry(1.14, 0.07, 0.80),
       cushion: makeCushionGeo(0.74),
       backShell: new THREE.BoxGeometry(0.80, 0.96, 0.09),
@@ -3323,80 +3378,20 @@
       armPad: makeBolsterGeo(0.16, 0.06, 0.62),
       armLedV: new THREE.BoxGeometry(0.025, 0.43, 0.025),
       armLedH: new THREE.BoxGeometry(0.025, 0.025, 0.56),
-      cupWell: new THREE.CylinderGeometry(0.046, 0.042, 0.03, 16),
-      cupRing: new THREE.TorusGeometry(0.048, 0.009, 10, 20)
-    };
-    vipGeo.cupRing.rotateX(Math.PI / 2);
+      cupWell: new THREE.CylinderGeometry(0.046, 0.042, 0.03, 12),
+      cupRing: cupRingVip
+    }, true);
 
-    function buildVievSeat(g, geo, isRecliner, label, armLedMat) {
-      const recline = isRecliner ? -0.34 : -0.16;
-      const armX = isRecliner ? 0.46 : 0.365;
+    function buildVievSeat(g, bundle, isRecliner, label, armLedMat) {
+      g.add(new THREE.Mesh(bundle.obsGeo, seatObsidianMat));
+      g.add(new THREE.Mesh(bundle.leatherGeo, seatLeatherMat));
+      g.add(new THREE.Mesh(bundle.ledGeo, armLedMat));
+      g.add(new THREE.Mesh(bundle.brassGeo, doorBrassTrimMat));
 
-      const base = new THREE.Mesh(geo.base, seatObsidianMat);
-      base.position.set(0, 0.035, 0.0);
-      g.add(base);
-
-      const cushion = new THREE.Mesh(geo.cushion, seatLeatherMat);
-      cushion.position.set(0, 0.04, 0.05);
-      if (isRecliner) cushion.rotation.x = -0.05;
-      g.add(cushion);
-
-      const backGroup = new THREE.Group();
-      backGroup.position.set(0, 0.24, -0.22);
-      backGroup.rotation.x = recline;
-
-      const shell = new THREE.Mesh(geo.backShell, seatObsidianMat);
-      shell.position.set(0, 0.45, -0.05);
-      backGroup.add(shell);
-
-      [0.02, 0.23, 0.44].forEach((by) => {
-        const seg = new THREE.Mesh(geo.backSeg, seatLeatherMat);
-        seg.position.set(0, by, 0.03);
-        backGroup.add(seg);
-      });
-
-      const head = new THREE.Mesh(geo.headrest, seatLeatherMat);
-      head.position.set(0, 0.66, 0.05);
-      backGroup.add(head);
-
-      const logoPlane = new THREE.Mesh(geo.headLogo, getSeatHeadMat(label));
-      logoPlane.position.set(0, isRecliner ? 0.80 : 0.78, isRecliner ? 0.205 : 0.192);
-      backGroup.add(logoPlane);
-      g.add(backGroup);
-
-      if (isRecliner) {
-        const foot = new THREE.Mesh(geo.footrest, seatLeatherMat);
-        foot.position.set(0, 0.10, 0.56);
-        foot.rotation.x = 0.45;
-        g.add(foot);
-      }
-
-      [-armX, armX].forEach((ax, idx) => {
-        const pod = new THREE.Mesh(geo.armPod, seatObsidianMat);
-        pod.position.set(ax, 0.03, 0.02);
-        g.add(pod);
-
-        const pad = new THREE.Mesh(geo.armPad, seatLeatherMat);
-        pad.position.set(ax, isRecliner ? 0.54 : 0.51, -0.04);
-        g.add(pad);
-
-        const innerSign = idx === 0 ? 1 : -1;
-        const ledV = new THREE.Mesh(geo.armLedV, armLedMat);
-        ledV.position.set(ax + innerSign * 0.045, 0.26, 0.38);
-        g.add(ledV);
-
-        const ledH = new THREE.Mesh(geo.armLedH, armLedMat);
-        ledH.position.set(ax + innerSign * 0.045, isRecliner ? 0.515 : 0.485, 0.08);
-        g.add(ledH);
-      });
-
-      const cupWell = new THREE.Mesh(geo.cupWell, seatObsidianMat);
-      cupWell.position.set(armX, isRecliner ? 0.555 : 0.525, 0.30);
-      g.add(cupWell);
-
-      const cupRing = new THREE.Mesh(geo.cupRing, doorBrassTrimMat);
-      cupRing.position.set(armX, isRecliner ? 0.572 : 0.542, 0.30);
-      g.add(cupRing);
+      const logoPlane = new THREE.Mesh(bundle.headLogo, getSeatHeadMat(label));
+      logoPlane.position.set(bundle.logoPos[0], bundle.logoPos[1], bundle.logoPos[2]);
+      logoPlane.rotation.x = bundle.logoRx;
+      g.add(logoPlane);
     }
 
     const blockSeatXs = (startX, count, pitch) =>
@@ -3606,13 +3601,14 @@
       flatUpperDeck.position.set(hallCenterX, totalStairHeight / 2, stairEndZ - flatHallLen / 2);
       hallGroup.add(flatUpperDeck);
 
-      // Front Auditorium Floor beside the Stairs (lx = -20.8m to -1.6m, lz = 0 to -7.0m, y = 0)
+      // Front Auditorium Floor beside the Stairs (lx = -20.8m to -1.6m, lz = -frontInset to -7.0m, y = 0)
+      const hallFrontInset = cfg.isCorridorEnd ? 0 : 0.08;
       const audW = stairCorridorMinX - hallMinX; // 19.2m
       const audCenterX = (hallMinX + stairCorridorMinX) / 2; // -11.2m
-      const audStageGeo = new THREE.PlaneGeometry(audW, 7.0);
+      const audStageGeo = new THREE.PlaneGeometry(audW, 7.0 - hallFrontInset);
       audStageGeo.rotateX(-Math.PI / 2);
       const audStageFloor = new THREE.Mesh(audStageGeo, hallFloorMat);
-      audStageFloor.position.set(audCenterX, 0.004, -3.5);
+      audStageFloor.position.set(audCenterX, 0.004, -3.5 - hallFrontInset / 2);
       hallGroup.add(audStageFloor);
 
       // High Luxury Starry-Night Coffered Acoustic Cinema Ceiling (y = 19.5m)
@@ -3719,20 +3715,16 @@
         }
       }
 
-      const coveWash1 = new THREE.PointLight(0xffcf88, 0.75, 22, 1.8);
-      coveWash1.position.set(hallCenterX - 6.0, hallH - 1.4, hallCenterZ + 5.0);
+      const coveWash1 = new THREE.PointLight(0xffcf88, 1.05, 34, 1.6);
+      coveWash1.position.set(hallCenterX, hallH - 2.2, hallCenterZ);
       hallGroup.add(coveWash1);
-      const coveWash2 = new THREE.PointLight(0xffcf88, 0.75, 22, 1.8);
-      coveWash2.position.set(hallCenterX + 6.0, hallH - 1.4, hallCenterZ - 5.0);
-      hallGroup.add(coveWash2);
 
       sx.coveMat = ceilCoveLedMat;
       sx.downlightMat = downlightDiscMat;
       sx.stepLedMat = stepLedMat;
       sx.ceilPanelMat = ceilPanelMat;
       sx.lights = [
-        { light: coveWash1, base: 0.75 },
-        { light: coveWash2, base: 0.75 }
+        { light: coveWash1, base: 1.05 }
       ];
 
       // Back Wall (lz = -29m)
@@ -3779,28 +3771,18 @@
         hallGroup.add(hallFrontDoorTop);
       }
 
-      // Subtle warm ambient lights inside the Staircase & Auditorium Cinema Hall
-      const hallLight1 = new THREE.PointLight(0xffdfb0, 0.95, 32, 1.8);
-      hallLight1.position.set(stairCenterX, 8.2, -11);
+      // Subtle warm ambient lights inside the Staircase & Auditorium Cinema Hall (2 consolidated lights)
+      const hallLight1 = new THREE.PointLight(0xffdfb0, 1.15, 34, 1.6);
+      hallLight1.position.set(stairCenterX, 8.4, -10.5);
       hallGroup.add(hallLight1);
 
-      const hallLight2 = new THREE.PointLight(0xffdfb0, 1.0, 36, 1.8);
-      hallLight2.position.set(audCenterX, 10.2, -13.0);
+      const hallLight2 = new THREE.PointLight(0xffdfb0, 1.25, 38, 1.6);
+      hallLight2.position.set(audCenterX, 11.2, -16.5);
       hallGroup.add(hallLight2);
 
-      const hallLight3 = new THREE.PointLight(0xffdca8, 0.9, 28, 1.8);
-      hallLight3.position.set(-16.0, 10.6, -22.0);
-      hallGroup.add(hallLight3);
-
-      const hallLight4 = new THREE.PointLight(0xffe2b5, 0.95, 30, 1.8);
-      hallLight4.position.set(-6.0, 10.8, -24.5);
-      hallGroup.add(hallLight4);
-
       sx.lights.push(
-        { light: hallLight1, base: 0.95 },
-        { light: hallLight2, base: 1.0 },
-        { light: hallLight3, base: 0.9 },
-        { light: hallLight4, base: 0.95 }
+        { light: hallLight1, base: 1.15 },
+        { light: hallLight2, base: 1.25 }
       );
       sx.seatArmLedMat = seatArmLedMat;
 
@@ -3896,7 +3878,7 @@
 
       // Top VIP Special Recliner Terrace Balcony across full Hall Width (y = 8.40m)
       const vipDeckStartZ = rowStartZ + rowCount * rowDepth; // -2.95m
-      const vipDeckLen = -vipDeckStartZ; // 2.95m (-2.95 to 0)
+      const vipDeckLen = -vipDeckStartZ - hallFrontInset; // 2.95m (inset in Cinema 2 so red carpet never touches corridor wall)
       const vipFloorY = totalStairHeight + rowCount * rowRise + 0.56; // 8.40m
 
       const vipDeck = new THREE.Mesh(
@@ -4059,7 +4041,7 @@
       sxVideo.src = 'song/cinema_feature.mp4';
       sxVideo.loop = false;
       sxVideo.playsInline = true;
-      sxVideo.preload = 'auto';
+      sxVideo.preload = 'metadata';
       sxVideo.crossOrigin = 'anonymous';
       sxVideo.muted = false;
       sx.completedSlots = new Set();
@@ -4192,29 +4174,18 @@
     scene.add(gate2WallSpot);
     cinema2ScreenXState.hallBleedLights.push({ light: gate2WallSpot, base: 0.9 });
 
-    // 6. Warm Interior Point Lights along Main Promenade (Refined minimal ambient illumination)
-    const lightSpacing = 12;
-    const lightCount = Math.floor(MALL_LENGTH / lightSpacing);
-    for (let i = 0; i < lightCount; i++) {
-      const zPos = 8 - i * lightSpacing;
-
-      // Soft architectural cream downlight (minimal cream reflection on floor)
-      const spotLight = new THREE.PointLight(0xf7e3be, 0.58, 14, 2.0);
-      spotLight.position.set(0, MALL_HEIGHT - 0.4, zPos);
+    // 6. Warm Interior Point Lights along Main Promenade (5 consolidated lights for instant WebGL shader compile)
+    [4, -14, -32, -50, -68].forEach((zPos) => {
+      const spotLight = new THREE.PointLight(0xf7e3be, 0.72, 22, 1.7);
+      spotLight.position.set(0.8, MALL_HEIGHT - 0.4, zPos);
       scene.add(spotLight);
-
-      // Soft diffuse cream gallery wall wash
-      const rightLight = new THREE.PointLight(0xf6e2bc, 0.22, 12, 2.0);
-      rightLight.position.set(halfW - 1.5, 3.2, zPos);
-      scene.add(rightLight);
 
       if (zPos <= -50) {
         cinemaScreenXState.hallBleedLights.push(
-          { light: spotLight, base: 0.58 },
-          { light: rightLight, base: 0.22 }
+          { light: spotLight, base: 0.72 }
         );
       }
-    }
+    });
   }
 
   /**
@@ -6757,9 +6728,38 @@
       } catch (_) { }
     }
 
-    initEngine();
-    setTimeout(onWindowResize, 50);
-    setTimeout(onWindowResize, 200);
+    if (renderer) {
+      start();
+      setTimeout(onWindowResize, 50);
+      return;
+    }
+
+    // Paint the SPACE overlay IMMEDIATELY on click, then build & render right after first paint
+    let loader = document.getElementById('space-instant-loader');
+    const stageEl = document.getElementById('space-landscape-stage');
+    if (!loader && stageEl) {
+      loader = document.createElement('div');
+      loader.id = 'space-instant-loader';
+      loader.style.cssText = 'position:absolute;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#0c0e14;color:#f2cf74;font-family:inherit;pointer-events:none;transition:opacity 0.2s ease;';
+      loader.innerHTML = '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#f2cf74" stroke-width="2.4" stroke-linecap="round"><path d="M12 2a10 10 0 1 0 10 10"><animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur="0.7s" repeatCount="indefinite"/></path></svg><span style="font-size:12px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;">Entering VIEV Space</span>';
+      stageEl.appendChild(loader);
+    } else if (loader) {
+      loader.style.opacity = '1';
+      loader.style.display = 'flex';
+    }
+
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        if (!document.body.classList.contains('has-space-active')) return;
+        initEngine();
+        if (loader) {
+          loader.style.opacity = '0';
+          setTimeout(() => { if (loader) loader.style.display = 'none'; }, 220);
+        }
+        setTimeout(onWindowResize, 50);
+        setTimeout(onWindowResize, 200);
+      });
+    });
   }
 
   /**
