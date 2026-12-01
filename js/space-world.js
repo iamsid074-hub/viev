@@ -3624,10 +3624,10 @@
       audStageFloor.position.set(audCenterX, 0.004, -3.5 - hallFrontInset / 2);
       hallGroup.add(audStageFloor);
 
-      // High Luxury Starry-Night Coffered Acoustic Cinema Ceiling (skipped for Cinema 2 full curved dome)
+      // High Luxury Starry-Night Coffered Acoustic Cinema Ceiling (open backdrop above Sphere dome arch in Cinema 2)
       const hallCeilGeo = new THREE.PlaneGeometry(hW, hallL);
       hallCeilGeo.rotateX(Math.PI / 2);
-      const hallCeil = new THREE.Mesh(hallCeilGeo, isDome ? seatObsidianMat : ceilShadowMat);
+      const hallCeil = new THREE.Mesh(hallCeilGeo, ceilShadowMat);
       hallCeil.position.set(hCenterX, hallH, hallCenterZ);
       hallGroup.add(hallCeil);
 
@@ -3990,10 +3990,9 @@
       }
       const spkList = isDome
         ? [
-            { sz: -28.0, y: 5.55 },
             { sz: -22.0, y: 5.65 },
-            { sz: -15.5, y: 6.80 },
-            { sz: -9.5, y: 8.10 },
+            { sz: -16.0, y: 6.75 },
+            { sz: -10.0, y: 8.10 },
             { sz: -4.5, y: 9.20 }
           ]
         : [
@@ -4028,7 +4027,7 @@
       wallSlopeCap.position.set(audMinX + 0.20, (5.3 + 8.5) / 2, (stairEndZ + divEndZ) / 2);
       hallGroup.add(wallSlopeCap);
 
-      // Cinema Screen Display: Expansive Las Vegas Sphere Curved Dome (Cinema 2) or ScreenX (Cinema 1)
+      // Cinema Screen Display: Pole-Free Las Vegas Sphere Curved Canopy Dome (Cinema 2) or ScreenX (Cinema 1)
       const screenMat = new THREE.MeshBasicMaterial({
         color: 0x020203,
         fog: false,
@@ -4040,74 +4039,76 @@
       let domeIdleMat = null;
 
       if (isDome) {
-        const rx = hW / 2 - 0.45; // 23.55m lateral radius across 48m hall
-        const zBack = -0.50;
-        const zCap = -hallL + 0.35 + rx; // -26.10m (front apex reaches -49.65m)
-        const sideLen = zBack - zCap;
-        const arcLen = Math.PI * rx;
-        const totalPerimeter = sideLen * 2 + arcLen;
-        const yBotFront = 6.20;
-        const yBotBack = 11.20;
-        const yTop = hallH - 0.35; // 33.65m
+        const rx = hW / 2 - 0.55;      // 23.45m lateral half-width (-34.65m to +12.25m)
+        const zArcCenter = -27.0;
+        const rZFront = 22.0;          // bottom center reaches z = -49.0m
+        const yBot = 6.20;
         const segU = 112;
-        const segV = 44;
+        const segV = 48;
 
         cfg.domeCenterX = hCenterX;
-        cfg.domeCapZ = zCap;
-        cfg.domeMaxR = rx - 0.65;
+        cfg.domeCapZ = zArcCenter;
+        cfg.domeMaxRx = rx - 0.65;
+        cfg.domeMaxRz = rZFront - 0.65;
 
-        const samplePerimeter = (u) => {
-          const dist = Math.max(0, Math.min(1, u)) * totalPerimeter;
-          let x0, z0, xSpine, zSpine;
-          if (dist <= sideLen) {
-            x0 = hCenterX - rx;
-            z0 = zBack - dist;
-            xSpine = hCenterX;
-            zSpine = z0;
-          } else if (dist <= sideLen + arcLen) {
-            const theta = ((dist - sideLen) / arcLen) * Math.PI;
-            x0 = hCenterX - rx * Math.cos(theta);
-            z0 = zCap - rx * Math.sin(theta);
-            xSpine = hCenterX;
-            zSpine = zCap;
-          } else {
-            const dRight = dist - (sideLen + arcLen);
-            x0 = hCenterX + rx;
-            z0 = zCap + dRight;
-            xSpine = hCenterX;
-            zSpine = z0;
-          }
-          const rampT = Math.max(0, Math.min(1, (z0 - (-20.0)) / (zBack - (-20.0))));
-          const smoothRamp = rampT * rampT * (3 - 2 * rampT);
-          const yBot = yBotFront + smoothRamp * (yBotBack - yBotFront);
-          return { x0, z0, yBot, xSpine, zSpine };
+        const sampleDomePt = (u, v) => {
+          const s = (u - 0.5) * 2; // -1 (left) .. 0 (center) .. +1 (right)
+          const az = s * (Math.PI * 0.50); // full 180-deg concave wrap
+          const alpha = v * (Math.PI * 0.50);
+          const cosA = Math.cos(alpha);
+          const sinA = Math.sin(alpha);
+          const absS = Math.abs(s);
+
+          // Bottom perimeter (elliptical front bowl)
+          const x0 = hCenterX + rx * Math.sin(az);
+          const z0 = zArcCenter - rZFront * Math.cos(az);
+
+          // Top overhead arch: sweeps wide toward sides (z = -4.5m) and crowns high over center (z = -15.5m) with ZERO pole convergence
+          const zTop = -15.5 + 11.0 * Math.pow(absS, 1.5);
+          const yTop = 26.8 + 6.7 * Math.cos(s * Math.PI * 0.48);
+          const xTop = hCenterX + (rx - 0.55) * Math.sin(az);
+
+          return {
+            x: x0 + (xTop - x0) * (1 - cosA),
+            y: yBot + (yTop - yBot) * sinA,
+            z: zTop + (z0 - zTop) * cosA
+          };
         };
 
         const positions = new Float32Array((segU + 1) * (segV + 1) * 3);
         const uvs = new Float32Array((segU + 1) * (segV + 1) * 2);
         const indices = [];
-        const rimPoints = [];
-        const sillLedPoints = [];
+        const bottomRimPts = [];
+        const topArchPts = [];
+        const sillLedPts = [];
+        const leftEdgePts = [];
+        const rightEdgePts = [];
 
         for (let i = 0; i <= segU; i++) {
           const u = i / segU;
-          const p = samplePerimeter(u);
-          const dx = p.x0 - p.xSpine;
-          const dz = p.z0 - p.zSpine;
-          rimPoints.push(new THREE.Vector3(p.x0, p.yBot, p.z0));
-          sillLedPoints.push(new THREE.Vector3(p.x0, p.yBot - 0.11, p.z0));
-
           for (let j = 0; j <= segV; j++) {
             const v = j / segV;
-            const alpha = v * (Math.PI / 2);
-            const c = Math.cos(alpha);
-            const s = Math.sin(alpha);
+            const pt = sampleDomePt(u, v);
             const idx = (i * (segV + 1) + j);
-            positions[idx * 3] = p.xSpine + dx * c;
-            positions[idx * 3 + 1] = p.yBot + (yTop - p.yBot) * s;
-            positions[idx * 3 + 2] = p.zSpine + dz * c;
+            positions[idx * 3] = pt.x;
+            positions[idx * 3 + 1] = pt.y;
+            positions[idx * 3 + 2] = pt.z;
             uvs[idx * 2] = u;
             uvs[idx * 2 + 1] = v;
+
+            if (j === 0) {
+              bottomRimPts.push(new THREE.Vector3(pt.x, pt.y, pt.z));
+              sillLedPts.push(new THREE.Vector3(pt.x, pt.y - 0.11, pt.z));
+            }
+            if (j === segV) {
+              topArchPts.push(new THREE.Vector3(pt.x, pt.y, pt.z));
+            }
+            if (i === 0) {
+              leftEdgePts.push(new THREE.Vector3(pt.x, pt.y, pt.z));
+            }
+            if (i === segU) {
+              rightEdgePts.push(new THREE.Vector3(pt.x, pt.y, pt.z));
+            }
           }
         }
 
@@ -4127,72 +4128,38 @@
         domeGeo.setIndex(indices);
         domeGeo.computeVertexNormals();
 
-        // Matte anti-glare obsidian micro-LED surface with ultra-faint Sphere latitude/longitude curvature cues
-        const idleCanv = document.createElement('canvas');
-        idleCanv.width = 1024;
-        idleCanv.height = 512;
-        const iCtx = idleCanv.getContext('2d');
-        const bgGrad = iCtx.createLinearGradient(0, 512, 0, 0);
-        bgGrad.addColorStop(0.0, '#070910');
-        bgGrad.addColorStop(0.25, '#030408');
-        bgGrad.addColorStop(1.0, '#020205');
-        iCtx.fillStyle = bgGrad;
-        iCtx.fillRect(0, 0, 1024, 512);
-        iCtx.strokeStyle = 'rgba(130, 165, 225, 0.055)';
-        iCtx.lineWidth = 1;
-        for (let gx = 0; gx <= 1024; gx += 32) {
-          iCtx.beginPath();
-          iCtx.moveTo(gx, 0);
-          iCtx.lineTo(gx, 512);
-          iCtx.stroke();
-        }
-        for (let gy = 0; gy <= 512; gy += 32) {
-          iCtx.beginPath();
-          iCtx.moveTo(0, gy);
-          iCtx.lineTo(1024, gy);
-          iCtx.stroke();
-        }
-        const domeIdleTex = new THREE.CanvasTexture(idleCanv);
-        domeIdleTex.colorSpace = THREE.SRGBColorSpace;
+        // Clean pure deep obsidian black anti-glare LED surface (no grid lines, no top merging)
         domeIdleMat = new THREE.MeshStandardMaterial({
-          map: domeIdleTex,
-          emissiveMap: domeIdleTex,
-          emissive: new THREE.Color(0xffffff),
-          emissiveIntensity: 0.72,
-          roughness: 0.96,
-          metalness: 0.0,
+          color: 0x030407,
+          emissive: new THREE.Color(0x010103),
+          roughness: 0.94,
+          metalness: 0.02,
           side: THREE.DoubleSide
         });
         screenSurface = new THREE.Mesh(domeGeo, domeIdleMat);
         hallGroup.add(screenSurface);
 
-        // Curved acoustic front lower plinth connecting flat stage (y = 4.90m) up to curved screen sill (y = 6.20m)
-        const plinthH = yBotFront - totalStairHeight;
+        // Curved acoustic front lower plinth matching elliptical stage footprint (y = 4.90m to 6.20m)
+        const plinthH = yBot - totalStairHeight;
         const frontPlinth = new THREE.Mesh(
-          new THREE.CylinderGeometry(rx + 0.02, rx + 0.02, plinthH, 64, 1, true, Math.PI / 2, Math.PI),
+          new THREE.CylinderGeometry(1, 1, plinthH, 72, 1, true, Math.PI / 2, Math.PI),
           hallWallMat
         );
-        frontPlinth.position.set(hCenterX, totalStairHeight + plinthH / 2, zCap);
+        frontPlinth.scale.set(rx + 0.02, 1, rZFront + 0.02);
+        frontPlinth.position.set(hCenterX, totalStairHeight + plinthH / 2, zArcCenter);
         hallGroup.add(frontPlinth);
 
-        // Micro-bezel border + subtle warm cove hairline along the bottom U-perimeter and rear arch
-        const bottomRimCurve = new THREE.CatmullRomCurve3(rimPoints);
-        hallGroup.add(new THREE.Mesh(new THREE.TubeGeometry(bottomRimCurve, 140, 0.065, 8, false), microBezelMat));
-
-        const sillLedCurve = new THREE.CatmullRomCurve3(sillLedPoints);
-        hallGroup.add(new THREE.Mesh(new THREE.TubeGeometry(sillLedCurve, 140, 0.028, 6, false), ceilCoveLedMat));
-
-        const backArchPts = [];
-        for (let k = 0; k <= 48; k++) {
-          const ang = (k / 48) * Math.PI;
-          backArchPts.push(new THREE.Vector3(
-            hCenterX - rx * Math.cos(ang),
-            yBotBack + (yTop - yBotBack) * Math.sin(ang),
-            zBack
-          ));
-        }
-        const backArchCurve = new THREE.CatmullRomCurve3(backArchPts);
-        hallGroup.add(new THREE.Mesh(new THREE.TubeGeometry(backArchCurve, 56, 0.075, 8, false), microBezelMat));
+        // Micro-bezel architectural trim around bottom sill, curved top arch, and left/right wing edges
+        [
+          { pts: bottomRimPts, segs: 140, rad: 0.07, mat: microBezelMat },
+          { pts: sillLedPts, segs: 140, rad: 0.028, mat: ceilCoveLedMat },
+          { pts: topArchPts, segs: 140, rad: 0.08, mat: microBezelMat },
+          { pts: leftEdgePts, segs: 64, rad: 0.075, mat: microBezelMat },
+          { pts: rightEdgePts, segs: 64, rad: 0.075, mat: microBezelMat }
+        ].forEach((rim) => {
+          const curve = new THREE.CatmullRomCurve3(rim.pts);
+          hallGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, rim.segs, rim.rad, 8, false), rim.mat));
+        });
       } else {
         const screenBezel = new THREE.Mesh(
           new THREE.BoxGeometry(displayW + 0.08, displayH + 0.08, 0.12),
@@ -4968,11 +4935,12 @@
         if (activeHall.isDome && activeHall.domeCapZ !== undefined && nextLz < activeHall.domeCapZ) {
           const dxCap = nextLx - activeHall.domeCenterX;
           const dzCap = nextLz - activeHall.domeCapZ;
-          const distCap = Math.hypot(dxCap, dzCap);
-          const maxDomeR = activeHall.domeMaxR || 22.9;
-          if (distCap > maxDomeR && distCap > 0.001) {
-            nextLx = activeHall.domeCenterX + (dxCap / distCap) * maxDomeR;
-            nextLz = activeHall.domeCapZ + (dzCap / distCap) * maxDomeR;
+          const maxRx = activeHall.domeMaxRx || 22.8;
+          const maxRz = activeHall.domeMaxRz || 21.3;
+          const normR = Math.hypot(dxCap / maxRx, dzCap / maxRz);
+          if (normR > 1.0 && normR > 0.001) {
+            nextLx = activeHall.domeCenterX + dxCap / normR;
+            nextLz = activeHall.domeCapZ + dzCap / normR;
           }
         }
 
