@@ -4242,39 +4242,61 @@
       let domeIdleMat = null;
 
       if (isDome) {
-        const rx = hW / 2 - 0.55;      // 26.65m lateral half-width (-37.85m to +15.45m)
+        const rxMax = hW / 2 - 0.55;   // 26.65m lateral half-width (-37.85m to +15.45m)
         const zVaultStart = -hallFrontInset; // -0.25m behind back wall
-        const zArchEnd = -18.0;        // Display stops 18m BEFORE the back wall for comfortable full-frame viewing
+        const zArchEnd = -18.0;        // Display ends 18m BEFORE the back wall
         const rZFront = (hallL - 1.0) - Math.abs(zArchEnd); // 45.0m (center horizon reaches -63.0m)
-        const yBotFront = 3.90;
-        const yBotBack = 10.50;
+        const yBot = 3.90;
+        const yTopCorner = 24.0;       // Distinct separated Top-Left & Top-Right upper corners
         const yTopPeak = hallH - 0.40; // 37.60m crown arch
         const segU = 112;
-        const segV = 48;
+        const segV = 64;
 
         cfg.domeCenterX = hCenterX;
         cfg.domeCapZ = zArchEnd;
-        cfg.domeMaxRx = rx - 0.75;
-        cfg.domeMaxRz = rZFront - 0.75;
+        cfg.domeMaxRx = rxMax - 0.50;
+        cfg.domeMaxRz = rZFront - 0.50;
 
-        const sampleDomeCol = (u) => {
-          const s = (u - 0.5) * 2; // -1 (left wing) .. 0 (front center) .. +1 (right wing)
-          const az = s * (Math.PI * 0.50);
+        const smooth = (a, b, x) => {
+          const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+          return t * t * (3 - 2 * t);
+        };
+
+        // Layered width profile matching blueprint: narrow bottom -> Step 1 -> Step 2 -> smooth flare to top 2 corners
+        const getFracW = (v) => {
+          return 0.42
+            + 0.17 * smooth(0.11, 0.135, v)
+            + 0.17 * smooth(0.22, 0.245, v)
+            + 0.24 * smooth(0.255, 0.88, v)
+            - 0.025 * smooth(0.91, 1.00, v);
+        };
+
+        const evalBowlSurface = (sActual, v, rPad = 0) => {
+          const az = sActual * (Math.PI * 0.48);
           const sinAz = Math.sin(az);
           const cosAz = Math.max(0, Math.cos(az));
+          const rx = rxMax + rPad;
+          const rZ = rZFront + rPad;
           const x = hCenterX + rx * sinAz;
-          // Gentler curve (exponent 0.58) keeps main screen flatter while curving smoothly into side arch
-          const z0 = zArchEnd - rZFront * Math.pow(cosAz, 0.58);
-          const y0 = yBotFront + (yBotBack - yBotFront) * (1 - Math.pow(cosAz, 0.72));
-          const yTop = yBotBack + (yTopPeak - yBotBack) * Math.pow(cosAz, 0.78);
-          return { x, z0, y0, yTop };
+          const z0 = zArchEnd - rZ * Math.pow(cosAz, 0.58);
+          const yTop = yTopCorner + (yTopPeak - yTopCorner) * Math.pow(cosAz, 0.72);
+          const vMix = 0.65 * v + 0.35 * Math.sin(v * Math.PI * 0.50);
+          const y = yBot + (yTop - yBot) * vMix;
+          const z = zArchEnd + (z0 - zArchEnd) * Math.cos(v * Math.PI * 0.50);
+          return { x, y, z, z0, yTop };
         };
 
         const positions = new Float32Array((segU + 1) * (segV + 1) * 3);
         const uvs = new Float32Array((segU + 1) * (segV + 1) * 2);
         const indices = [];
+
+        const bowlPos = new Float32Array((segU + 1) * (segV + 1) * 3);
+        const bowlUv = new Float32Array((segU + 1) * (segV + 1) * 2);
+
         const bottomRimPts = [];
         const topArchPts = [];
+        const leftEdgePts = [];
+        const rightEdgePts = [];
         const sillLedPts = [];
 
         const plinthPos = new Float32Array((segU + 1) * 2 * 3);
@@ -4287,51 +4309,73 @@
 
         for (let i = 0; i <= segU; i++) {
           const u = i / segU;
-          const col = sampleDomeCol(u);
+          const s = (u - 0.5) * 2; // -1 .. +1
+          const outerPt = evalBowlSurface(s, 1.0, 0.30);
+          const outerBot = evalBowlSurface(s, 0.0, 0.30);
 
-          bottomRimPts.push(new THREE.Vector3(col.x, col.y0, col.z0));
-          sillLedPts.push(new THREE.Vector3(col.x, col.y0 - 0.10, col.z0));
-          topArchPts.push(new THREE.Vector3(col.x, col.yTop, zArchEnd));
-
-          // Matching continuous curved lower acoustic plinth (y = 2.80m up to y0(u) from -18m around -63m)
+          // Lower acoustic plinth (y = 2.80m up to yBot = 3.90m along outer curve)
           const pb = i * 2;
-          plinthPos[pb * 3] = col.x;
+          plinthPos[pb * 3] = outerBot.x;
           plinthPos[pb * 3 + 1] = totalStairHeight;
-          plinthPos[pb * 3 + 2] = col.z0;
+          plinthPos[pb * 3 + 2] = outerBot.z0;
           plinthUv[pb * 2] = u * 18;
           plinthUv[pb * 2 + 1] = 0;
 
           const ptTop = pb + 1;
-          plinthPos[ptTop * 3] = col.x;
-          plinthPos[ptTop * 3 + 1] = col.y0;
-          plinthPos[ptTop * 3 + 2] = col.z0;
+          plinthPos[ptTop * 3] = outerBot.x;
+          plinthPos[ptTop * 3 + 1] = yBot;
+          plinthPos[ptTop * 3 + 2] = outerBot.z0;
           plinthUv[ptTop * 2] = u * 18;
-          plinthUv[ptTop * 2 + 1] = (col.y0 - totalStairHeight) / 4.0;
+          plinthUv[ptTop * 2 + 1] = 0.5;
 
-          // Dark acoustic vaulted auditorium shell bridging back wall (z = -0.25m) to screen arch (z = -18.0m)
-          vaultPos[pb * 3] = col.x;
-          vaultPos[pb * 3 + 1] = col.yTop;
+          // Dark acoustic vaulted auditorium ceiling/arch bridging back wall (z = -0.25m) to screen arch (z = -18.0m)
+          vaultPos[pb * 3] = outerPt.x;
+          vaultPos[pb * 3 + 1] = outerPt.yTop;
           vaultPos[pb * 3 + 2] = zVaultStart;
           vaultUv[pb * 2] = u * 12;
           vaultUv[pb * 2 + 1] = 0;
 
-          vaultPos[ptTop * 3] = col.x;
-          vaultPos[ptTop * 3 + 1] = col.yTop;
+          vaultPos[ptTop * 3] = outerPt.x;
+          vaultPos[ptTop * 3 + 1] = outerPt.yTop;
           vaultPos[ptTop * 3 + 2] = zArchEnd;
           vaultUv[ptTop * 2] = u * 12;
           vaultUv[ptTop * 2 + 1] = 4.5;
 
           for (let j = 0; j <= segV; j++) {
             const v = j / segV;
-            const alpha = v * (Math.PI * 0.50);
-            const cosA = Math.cos(alpha);
-            const sinA = Math.sin(alpha);
+            const fracW = getFracW(v);
+            const sActual = s * fracW;
+            const pt = evalBowlSurface(sActual, v, 0);
             const idx = i * (segV + 1) + j;
-            positions[idx * 3] = col.x;
-            positions[idx * 3 + 1] = col.y0 + (col.yTop - col.y0) * sinA;
-            positions[idx * 3 + 2] = zArchEnd + (col.z0 - zArchEnd) * cosA;
-            uvs[idx * 2] = u;
+
+            positions[idx * 3] = pt.x;
+            positions[idx * 3 + 1] = pt.y;
+            positions[idx * 3 + 2] = pt.z;
+            // Projection-aligned UV keeps video upright and undistorted across stepped layers
+            uvs[idx * 2] = 0.5 + 0.5 * sActual;
             uvs[idx * 2 + 1] = v;
+
+            // Full outer dark acoustic backing bowl (0.30m behind stepped screen so cutouts show dark wall, zero voids)
+            const bPt = evalBowlSurface(s, v, 0.30);
+            bowlPos[idx * 3] = bPt.x;
+            bowlPos[idx * 3 + 1] = bPt.y;
+            bowlPos[idx * 3 + 2] = bPt.z;
+            bowlUv[idx * 2] = u * 18;
+            bowlUv[idx * 2 + 1] = v * 8;
+
+            if (j === 0) {
+              bottomRimPts.push(new THREE.Vector3(pt.x, pt.y, pt.z));
+              sillLedPts.push(new THREE.Vector3(pt.x, pt.y - 0.10, pt.z));
+            }
+            if (j === segV) {
+              topArchPts.push(new THREE.Vector3(pt.x, pt.y, pt.z));
+            }
+            if (i === 0) {
+              leftEdgePts.push(new THREE.Vector3(pt.x, pt.y, pt.z));
+            }
+            if (i === segU) {
+              rightEdgePts.push(new THREE.Vector3(pt.x, pt.y, pt.z));
+            }
           }
         }
 
@@ -4365,7 +4409,14 @@
         screenSurface = new THREE.Mesh(domeGeo, domeIdleMat);
         hallGroup.add(screenSurface);
 
-        // Seamless dark charcoal lower acoustic plinth + rear arched ceiling vault behind zArchEnd
+        // Dark charcoal curved backing shell behind the stepped display + lower plinth + rear ceiling vault
+        const backBowlGeo = new THREE.BufferGeometry();
+        backBowlGeo.setAttribute('position', new THREE.BufferAttribute(bowlPos, 3));
+        backBowlGeo.setAttribute('uv', new THREE.BufferAttribute(bowlUv, 2));
+        backBowlGeo.setIndex(indices);
+        backBowlGeo.computeVertexNormals();
+        hallGroup.add(new THREE.Mesh(backBowlGeo, localWallMat));
+
         const plinthGeo = new THREE.BufferGeometry();
         plinthGeo.setAttribute('position', new THREE.BufferAttribute(plinthPos, 3));
         plinthGeo.setAttribute('uv', new THREE.BufferAttribute(plinthUv, 2));
@@ -4380,20 +4431,20 @@
         vaultGeo.computeVertexNormals();
         hallGroup.add(new THREE.Mesh(vaultGeo, localWallMat));
 
-        // Rear lower side acoustic walls closing left/right wings from z = -0.25m to zArchEnd (-18m)
-        const rearSideH = yBotBack - totalStairHeight;
+        // Rear side acoustic walls closing left/right wings from z = -0.25m to zArchEnd (-18m) up to yTopCorner (24m)
+        const rearSideH = yTopCorner - totalStairHeight;
         const rearSideLen = Math.abs(zArchEnd - zVaultStart);
         [-1, 1].forEach((sideSign) => {
           const rw = new THREE.Mesh(new THREE.PlaneGeometry(rearSideLen, rearSideH), localWallMat);
           rw.rotation.y = sideSign < 0 ? Math.PI / 2 : -Math.PI / 2;
-          rw.position.set(hCenterX + sideSign * rx, totalStairHeight + rearSideH / 2, (zVaultStart + zArchEnd) / 2);
+          rw.position.set(hCenterX + sideSign * (rxMax + 0.30), totalStairHeight + rearSideH / 2, (zVaultStart + zArchEnd) / 2);
           hallGroup.add(rw);
         });
 
-        // Surround speakers mounted cleanly inside the curved lower acoustic plinth & rear side walls
-        [0.08, 0.16, 0.24, 0.76, 0.84, 0.92].forEach((uSpk) => {
-          const col = sampleDomeCol(uSpk);
-          const spkY = Math.min(col.y0 - 0.65, 3.80 + Math.abs(uSpk - 0.5) * 9.0);
+        // Surround speakers mounted cleanly along the dark curved lower acoustic bowl wall
+        [-0.86, -0.74, -0.62, 0.62, 0.74, 0.86].forEach((sSpk) => {
+          const col = evalBowlSurface(sSpk, 0.0, 0.30);
+          const spkY = 5.4 + (Math.abs(sSpk) - 0.6) * 8.0;
           const spk = new THREE.Group();
           const dirX = hCenterX - col.x;
           const dirZ = -22.0 - col.z0;
@@ -4407,11 +4458,13 @@
           hallGroup.add(spk);
         });
 
-        // Smooth architectural bezels along bottom sill + warm indirect cove hairline + proscenium arch
+        // Sleek bezel trim tracing bottom horizon + stepped sides + smooth top arch between top 2 corners
         [
-          { pts: bottomRimPts, segs: 140, rad: 0.07, mat: microBezelMat },
-          { pts: sillLedPts, segs: 140, rad: 0.028, mat: ceilCoveLedMat },
-          { pts: topArchPts, segs: 140, rad: 0.09, mat: microBezelMat }
+          { pts: bottomRimPts, segs: 96, rad: 0.075, mat: microBezelMat },
+          { pts: sillLedPts, segs: 96, rad: 0.028, mat: ceilCoveLedMat },
+          { pts: topArchPts, segs: 128, rad: 0.085, mat: microBezelMat },
+          { pts: leftEdgePts, segs: 112, rad: 0.075, mat: microBezelMat },
+          { pts: rightEdgePts, segs: 112, rad: 0.075, mat: microBezelMat }
         ].forEach((rim) => {
           const curve = new THREE.CatmullRomCurve3(rim.pts);
           hallGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, rim.segs, rim.rad, 8, false), rim.mat));
