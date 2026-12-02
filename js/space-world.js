@@ -4250,7 +4250,7 @@
         const yTopCorner = 24.0;       // Distinct separated Top-Left & Top-Right upper corners
         const yTopPeak = hallH - 0.40; // 37.60m crown arch
         const segU = 112;
-        const segV = 64;
+        const segV = 80;
 
         cfg.domeCenterX = hCenterX;
         cfg.domeCapZ = zArchEnd;
@@ -4262,12 +4262,12 @@
           return t * t * (3 - 2 * t);
         };
 
-        // Layered width profile matching blueprint: narrow bottom -> Step 1 -> Step 2 -> smooth flare to top 2 corners
+        // Layered width profile matching blueprint: narrow bottom -> longer Step 1 -> longer Step 2 -> smooth flare to top 2 corners
         const getFracW = (v) => {
-          return 0.42
-            + 0.17 * smooth(0.11, 0.135, v)
-            + 0.17 * smooth(0.22, 0.245, v)
-            + 0.24 * smooth(0.255, 0.88, v)
+          return 0.38
+            + 0.21 * smooth(0.14, 0.165, v)
+            + 0.21 * smooth(0.29, 0.315, v)
+            + 0.20 * smooth(0.325, 0.89, v)
             - 0.025 * smooth(0.91, 1.00, v);
         };
 
