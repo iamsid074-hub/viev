@@ -3501,7 +3501,7 @@
         roughness: 0.25
       });
 
-      // Entry Landing Floor inside Stair Corridor (lz = 0 to -3m, flat y = 0, Cotton Black)
+      // Entry Landing & Stairs: Classic Cinema 1 Side Staircase OR Cinema 2 Stadium Vomitory Entry (No Blocking Side Walls)
       const landingDepth = 3.0;
       const landingGeo = new THREE.PlaneGeometry(stairCorridorW, landingDepth);
       landingGeo.rotateX(-Math.PI / 2);
@@ -3509,13 +3509,13 @@
       landingFloor.position.set(stairCenterX, 0.004, -landingDepth / 2);
       hallGroup.add(landingFloor);
 
-      // 14 High-Rise Upstairs Stairs inside Walled Right-Side Corridor (lz = -3.0m to -19.8m, Cotton Black)
-      const stairCount = 14;
-      const stairDepth = 1.2;
+      const stairCount = isDome ? 8 : 14;
+      const stairDepth = isDome ? 1.0 : 1.2;
       const stairRise = 0.35;
-      const totalStairHeight = stairCount * stairRise; // 4.90m
+      const totalStairHeight = stairCount * stairRise; // 2.80m (Cinema 2) or 4.90m (Cinema 1)
       const stairStartZ = -landingDepth;               // -3.0m
-      const stairEndZ = stairStartZ - stairCount * stairDepth; // -19.8m
+      const stairEndZ = stairStartZ - stairCount * stairDepth; // -11.0m (Cinema 2) or -19.8m (Cinema 1)
+      const concourseStartZ = isDome ? -24.0 : stairEndZ;
 
       for (let s = 0; s < stairCount; s++) {
         const topY = (s + 1) * stairRise;
@@ -3536,92 +3536,106 @@
         hallGroup.add(stepLed);
       }
 
-      // Sloped Stair Divider Parapet Wall (stops cleanly at Top VIP Terrace lz = -2.95m)
       const divEndZ = -2.95;
-      const stairWallShape = new THREE.Shape();
-      stairWallShape.moveTo(stairEndZ, 0);
-      stairWallShape.lineTo(divEndZ, 0);
-      stairWallShape.lineTo(divEndZ, 8.95);
-      stairWallShape.lineTo(stairEndZ, 5.75);
-      stairWallShape.closePath();
-      const stairWallGeo = new THREE.ExtrudeGeometry(stairWallShape, { depth: 0.24, bevelEnabled: false });
-      stairWallGeo.rotateY(-Math.PI / 2);
-      const stairLeftWall = new THREE.Mesh(stairWallGeo, hallWallMat);
-      stairLeftWall.position.set(stairCorridorMinX + 0.12, 0, 0);
-      hallGroup.add(stairLeftWall);
-
       const divRun = divEndZ - stairEndZ;
       const divRise = 8.95 - 5.75;
       const divLen = Math.hypot(divRun, divRise);
       const divAngle = Math.atan2(divRise, divRun);
-      const divCap = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.08, divLen), doorBrassTrimMat);
-      divCap.rotation.x = -divAngle;
-      divCap.position.set(stairCorridorMinX, (5.75 + 8.95) / 2 + 0.04, (stairEndZ + divEndZ) / 2);
-      hallGroup.add(divCap);
+
+      if (isDome) {
+        // Tunnel exit walkway from stair top (-11.0m) out onto open front concourse (-24.0m) at y = 2.80m
+        const tunnelRun = Math.abs(concourseStartZ - stairEndZ);
+        const tunnelWalk = new THREE.Mesh(
+          new THREE.BoxGeometry(stairCorridorW, totalStairHeight, tunnelRun),
+          cottonBlackFloorMat
+        );
+        tunnelWalk.position.set(stairCenterX, totalStairHeight / 2, (stairEndZ + concourseStartZ) / 2);
+        hallGroup.add(tunnelWalk);
+
+        // Low enclosure strictly beneath the upper rows (y = 0..6.0m) so NO wall sticks out into the wide open auditorium
+        const tunnelCheekH = 6.0;
+        const tunnelCheekR = new THREE.Mesh(
+          new THREE.BoxGeometry(0.20, tunnelCheekH, 18.0),
+          localWallMat
+        );
+        tunnelCheekR.position.set(stairRightX - 0.10, tunnelCheekH / 2, -9.0);
+        hallGroup.add(tunnelCheekR);
+
+        const tunnelCheekL = new THREE.Mesh(
+          new THREE.BoxGeometry(0.20, tunnelCheekH, 18.0),
+          localWallMat
+        );
+        tunnelCheekL.position.set(stairCorridorMinX + 0.10, tunnelCheekH / 2, -9.0);
+        hallGroup.add(tunnelCheekL);
+      } else {
+        // Sloped Stair Divider Parapet Wall (Cinema 1)
+        const stairWallShape = new THREE.Shape();
+        stairWallShape.moveTo(stairEndZ, 0);
+        stairWallShape.lineTo(divEndZ, 0);
+        stairWallShape.lineTo(divEndZ, 8.95);
+        stairWallShape.lineTo(stairEndZ, 5.75);
+        stairWallShape.closePath();
+        const stairWallGeo = new THREE.ExtrudeGeometry(stairWallShape, { depth: 0.24, bevelEnabled: false });
+        stairWallGeo.rotateY(-Math.PI / 2);
+        const stairLeftWall = new THREE.Mesh(stairWallGeo, hallWallMat);
+        stairLeftWall.position.set(stairCorridorMinX + 0.12, 0, 0);
+        hallGroup.add(stairLeftWall);
+
+        const divCap = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.08, divLen), doorBrassTrimMat);
+        divCap.rotation.x = -divAngle;
+        divCap.position.set(stairCorridorMinX, (5.75 + 8.95) / 2 + 0.04, (stairEndZ + divEndZ) / 2);
+        hallGroup.add(divCap);
+      }
 
       // Glowing Green "EXIT" Sign above the Cinema Doorway
       const exitSign = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.28, 0.06), exitSignMat);
       exitSign.position.set(doorCenterX, doorOpenH + 0.24, -0.25);
       hallGroup.add(exitSign);
 
-      // 3 Vertical Cylindrical Bronze Wall Sconce Lights along the Right Stair Wall
+      // 3 Vertical Cylindrical Bronze Wall Sconce Lights along the Entry Stair Wall
       [
-        { z: -5.5, y: 3.4 },
-        { z: -10.5, y: 4.8 },
-        { z: -15.5, y: 6.2 }
+        { z: -5.5, y: isDome ? 2.4 : 3.4 },
+        { z: isDome ? -9.5 : -10.5, y: isDome ? 3.8 : 4.8 },
+        { z: isDome ? -14.5 : -15.5, y: isDome ? 4.4 : 6.2 }
       ].forEach((sc) => {
         const sBody = new THREE.Mesh(cinemaSconceBodyGeo, doorBrassTrimMat);
-        sBody.position.set(stairRightX - 0.11, sc.y, sc.z);
+        sBody.position.set(stairRightX - 0.22, sc.y, sc.z);
         hallGroup.add(sBody);
         [-0.27, 0.27].forEach((dy) => {
           const sGlow = new THREE.Mesh(cinemaSconceGlowGeo, stepLedMat);
-          sGlow.position.set(stairRightX - 0.11, sc.y + dy, sc.z);
+          sGlow.position.set(stairRightX - 0.22, sc.y + dy, sc.z);
           hallGroup.add(sGlow);
         });
       });
 
-      // Flat Front Stage Floor in front of Giant Cinema Display (y = 4.90m, Cotton Black)
-      const flatHallLen = stairEndZ - (-hallL);
+      // Flat Front Stage Floor in front of Giant Cinema Display (Cotton Black)
+      const flatHallLen = concourseStartZ - (-hallL);
       const flatUpperDeck = new THREE.Mesh(
         new THREE.BoxGeometry(hW, totalStairHeight, flatHallLen),
         cottonBlackFloorMat
       );
-      flatUpperDeck.position.set(hCenterX, totalStairHeight / 2, stairEndZ - flatHallLen / 2);
+      flatUpperDeck.position.set(hCenterX, totalStairHeight / 2, concourseStartZ - flatHallLen / 2);
       hallGroup.add(flatUpperDeck);
 
-      // Expanded Left & Right Side Wing Stage Promenades + Bowl Enclosures for Wide Sphere Theatre (Cinema 2)
+      // Open Left & Right Side Wings for Sphere Theatre (Cinema 2) — NO side walls blocking view
       if (isDome) {
         if (audMinX - hMinX > 0.5) {
           const leftWingW = audMinX - hMinX;
           const leftSideDeck = new THREE.Mesh(
-            new THREE.BoxGeometry(leftWingW, totalStairHeight, -stairEndZ),
+            new THREE.BoxGeometry(leftWingW, totalStairHeight, -concourseStartZ),
             cottonBlackFloorMat
           );
-          leftSideDeck.position.set(hMinX + leftWingW / 2, totalStairHeight / 2, stairEndZ / 2);
+          leftSideDeck.position.set(hMinX + leftWingW / 2, totalStairHeight / 2, concourseStartZ / 2);
           hallGroup.add(leftSideDeck);
-
-          const leftBowlWall = new THREE.Mesh(
-            new THREE.BoxGeometry(0.24, 9.2, -stairEndZ - 0.05),
-            localWallMat
-          );
-          leftBowlWall.position.set(audMinX - 0.12, 4.6, stairEndZ / 2 - 0.025);
-          hallGroup.add(leftBowlWall);
         }
         if (hMaxX - stairRightX > 0.5) {
           const rightWingW = hMaxX - stairRightX;
           const rightSideDeck = new THREE.Mesh(
-            new THREE.BoxGeometry(rightWingW, totalStairHeight, -stairEndZ),
+            new THREE.BoxGeometry(rightWingW, totalStairHeight, -concourseStartZ),
             cottonBlackFloorMat
           );
-          rightSideDeck.position.set(stairRightX + rightWingW / 2, totalStairHeight / 2, stairEndZ / 2);
+          rightSideDeck.position.set(stairRightX + rightWingW / 2, totalStairHeight / 2, concourseStartZ / 2);
           hallGroup.add(rightSideDeck);
-
-          const rightStairWall = new THREE.Mesh(
-            new THREE.BoxGeometry(0.24, 11.2, -stairEndZ - 0.05),
-            localWallMat
-          );
-          rightStairWall.position.set(stairRightX + 0.12, 5.6, stairEndZ / 2 - 0.025);
-          hallGroup.add(rightStairWall);
         }
       }
 
@@ -3801,11 +3815,11 @@
 
       // Subtle warm ambient lights inside the Staircase & Auditorium Cinema Hall (2 consolidated lights)
       const hallLight1 = new THREE.PointLight(0xffdfb0, 1.15, 36, 1.55);
-      hallLight1.position.set(stairCenterX, 8.4, -10.5);
+      hallLight1.position.set(stairCenterX, isDome ? 5.2 : 8.4, -10.5);
       hallGroup.add(hallLight1);
 
-      const hallLight2 = new THREE.PointLight(0xffdfb0, 1.35, Math.max(40, hallL * 1.3), 1.5);
-      hallLight2.position.set(audCenterX, Math.max(11.2, hallH * 0.56), -hallL * 0.54);
+      const hallLight2 = new THREE.PointLight(0xffdfb0, 1.35, Math.max(48, hallL * 1.3), 1.45);
+      hallLight2.position.set(audCenterX, isDome ? 24.5 : Math.max(11.2, hallH * 0.56), isDome ? -14.0 : -hallL * 0.54);
       hallGroup.add(hallLight2);
 
       sx.lights.push(
@@ -3817,7 +3831,7 @@
       function addSeatInHall(lx, floorY, lz, label, isVip) {
         const g = new THREE.Group();
         g.position.set(lx, floorY, lz);
-        g.rotation.y = Math.PI; // Face -Z local (toward Cinema Screen wall at lz = -29m)
+        g.rotation.y = Math.PI; // Face -Z local (toward Cinema Screen)
         buildVievSeat(g, isVip ? vipGeo : seatGeo, isVip, label, seatArmLedMat);
         hallGroup.add(g);
 
@@ -3848,131 +3862,247 @@
         });
       }
 
-      // 7 DENSE LUXURY MULTIPLEX ROWS BESIDE THE STAIRS (lx = -20.8m to -1.6m, lz = -18.0m to -2.95m)
-      const rowStartZ = -18.0;
-      const rowDepth = 2.15;
-      const rowRise = 0.42;
-      const rowCount = 7;
-      const walkwayCenters = [-14.65, -6.80];
-      const walkwayW = 1.60;
+      if (isDome) {
+        // STEEP LAS VEGAS SPHERE STADIUM SEATING: 14 Rows climbing from y = 4.00m (front) up to y = 20.80m (Top VIP Sky Terrace)
+        const dRowStartZ = -24.0;
+        const dRowDepth = 1.50;
+        const dRowRise = 1.20;
+        const dRowCount = 14;
+        const dWalkways = [-14.80, -7.80];
+        const dWalkwayW = 1.50;
 
-      const audEntryDeck = new THREE.Mesh(
-        new THREE.BoxGeometry(audW, totalStairHeight, 1.8),
-        hallFloorMat
-      );
-      audEntryDeck.position.set(audCenterX, totalStairHeight / 2, -18.9);
-      hallGroup.add(audEntryDeck);
+        const lowerRowXs = [
+          ...blockSeatXs(-20.45, 4, 1.25),
+          ...blockSeatXs(-13.85, 4, 1.25),
+          ...blockSeatXs(-6.85, 3, 1.25)
+        ];
+        const upperRowXs = [
+          ...blockSeatXs(-20.45, 4, 1.25),
+          ...blockSeatXs(-13.85, 4, 1.25),
+          ...blockSeatXs(-6.85, 4, 1.25),
+          ...blockSeatXs(-1.25, 3, 1.25)
+        ];
 
-      const stdSeatXs = [
-        ...blockSeatXs(-20.45, 4, 1.25),
-        ...blockSeatXs(-13.85, 5, 1.25),
-        ...blockSeatXs(-6.00, 3, 1.25)
-      ];
+        for (let r = 0; r < dRowCount; r++) {
+          const rowFloorY = totalStairHeight + (r + 1) * dRowRise; // 4.00m -> 19.60m
+          const rowCenterZ = dRowStartZ + r * dRowDepth + dRowDepth / 2;
+          const isOverTunnel = rowCenterZ >= -18.0; // Rows 4..13 span cleanly over the entry tunnel across [-20.8, +2.8]
 
-      for (let r = 0; r < rowCount; r++) {
-        const rowFloorY = totalStairHeight + (r + 1) * rowRise;
-        const rowCenterZ = rowStartZ + r * rowDepth + rowDepth / 2;
+          // Main left-center stepped tier (from y = 2.80m up to rowFloorY)
+          const leftSlabH = rowFloorY - totalStairHeight;
+          const leftSlabW = isOverTunnel ? (stairCorridorMinX - audMinX) : (-2.0 - audMinX);
+          const leftSlab = new THREE.Mesh(
+            new THREE.BoxGeometry(leftSlabW, leftSlabH, dRowDepth),
+            hallFloorMat
+          );
+          leftSlab.position.set(audMinX + leftSlabW / 2, totalStairHeight + leftSlabH / 2, rowCenterZ);
+          hallGroup.add(leftSlab);
 
-        const tierDeck = new THREE.Mesh(
-          new THREE.BoxGeometry(audW - 0.04, rowFloorY, rowDepth),
-          hallFloorMat
-        );
-        tierDeck.position.set(audCenterX - 0.02, rowFloorY / 2, rowCenterZ);
-        hallGroup.add(tierDeck);
-
-        const subStepCount = 3;
-        const subStepDepth = rowDepth / subStepCount;
-        const subStepRise = rowRise / subStepCount;
-        for (let ss = 0; ss < subStepCount; ss++) {
-          const ssTopY = totalStairHeight + r * rowRise + (ss + 1) * subStepRise;
-          const ssZ = (rowStartZ + r * rowDepth) + ss * subStepDepth + subStepDepth / 2;
-          walkwayCenters.forEach((wx) => {
-            const wStep = new THREE.Mesh(
-              new THREE.BoxGeometry(walkwayW, subStepRise, subStepDepth),
+          // Upper right stadium span crossing smoothly above the entry tunnel (y = 6.00m up to rowFloorY)
+          if (isOverTunnel) {
+            const bridgeBaseY = 6.00;
+            const bridgeH = rowFloorY - bridgeBaseY;
+            const bridgeW = 2.8 - stairCorridorMinX;
+            const bridgeSlab = new THREE.Mesh(
+              new THREE.BoxGeometry(bridgeW, bridgeH, dRowDepth),
               hallFloorMat
             );
-            wStep.position.set(wx, ssTopY - subStepRise / 2, ssZ);
-            hallGroup.add(wStep);
+            bridgeSlab.position.set(stairCorridorMinX + bridgeW / 2, bridgeBaseY + bridgeH / 2, rowCenterZ);
+            hallGroup.add(bridgeSlab);
+          }
 
-            const wLed = new THREE.Mesh(new THREE.BoxGeometry(walkwayW - 0.12, 0.03, 0.045), stepLedMat);
-            wLed.position.set(wx, ssTopY + 0.008, ssZ - subStepDepth / 2 + 0.03);
-            hallGroup.add(wLed);
+          // 4 smooth sub-steps per row (0.30m rise each) with warm amber step LEDs
+          const subCount = 4;
+          const subDepth = dRowDepth / subCount;
+          const subRise = dRowRise / subCount;
+          for (let ss = 0; ss < subCount; ss++) {
+            const ssTopY = totalStairHeight + r * dRowRise + (ss + 1) * subRise;
+            const ssZ = (dRowStartZ + r * dRowDepth) + ss * subDepth + subDepth / 2;
+            dWalkways.forEach((wx) => {
+              const wStep = new THREE.Mesh(new THREE.BoxGeometry(dWalkwayW, subRise, subDepth), hallFloorMat);
+              wStep.position.set(wx, ssTopY - subRise / 2, ssZ);
+              hallGroup.add(wStep);
+              const wLed = new THREE.Mesh(new THREE.BoxGeometry(dWalkwayW - 0.12, 0.03, 0.045), stepLedMat);
+              wLed.position.set(wx, ssTopY + 0.008, ssZ - subDepth / 2 + 0.03);
+              hallGroup.add(wLed);
+            });
+          }
+
+          const rowLetter = String.fromCharCode(65 + r);
+          const rowSeats = isOverTunnel ? upperRowXs : lowerRowXs;
+          rowSeats.forEach((sxPos, si) => addSeatInHall(sxPos, rowFloorY, rowCenterZ, `${rowLetter}${si + 1}`, false));
+        }
+
+        // Top VIP Sky Terrace (lz = -3.0m to -0.08m, y = 20.80m extreme panoramic overlook)
+        const vipStartZ = dRowStartZ + dRowCount * dRowDepth; // -3.0m
+        const vipLen = -vipStartZ - hallFrontInset;
+        const vipTopY = totalStairHeight + dRowCount * dRowRise + 1.20; // 20.80m
+
+        const vipLeftH = vipTopY - totalStairHeight;
+        const vipLeftW = stairCorridorMinX - audMinX;
+        const vipLeftDeck = new THREE.Mesh(new THREE.BoxGeometry(vipLeftW, vipLeftH, vipLen), hallFloorMat);
+        vipLeftDeck.position.set(audMinX + vipLeftW / 2, totalStairHeight + vipLeftH / 2, vipStartZ + vipLen / 2);
+        hallGroup.add(vipLeftDeck);
+
+        const vipRightBaseY = 6.00;
+        const vipRightH = vipTopY - vipRightBaseY;
+        const vipRightW = 2.8 - stairCorridorMinX;
+        const vipRightDeck = new THREE.Mesh(new THREE.BoxGeometry(vipRightW, vipRightH, vipLen), hallFloorMat);
+        vipRightDeck.position.set(stairCorridorMinX + vipRightW / 2, vipRightBaseY + vipRightH / 2, vipStartZ + vipLen / 2);
+        hallGroup.add(vipRightDeck);
+
+        const vipSubCount = 4;
+        const vipSubDepth = 1.0 / vipSubCount;
+        const vipSubRise = 1.20 / vipSubCount;
+        const rowTopBaseY = totalStairHeight + dRowCount * dRowRise;
+        for (let vs = 0; vs < vipSubCount; vs++) {
+          const vsTopY = rowTopBaseY + (vs + 1) * vipSubRise;
+          const vsZ = vipStartZ + vs * vipSubDepth + vipSubDepth / 2;
+          dWalkways.forEach((wx) => {
+            const wStep = new THREE.Mesh(new THREE.BoxGeometry(dWalkwayW, vipSubRise, vipSubDepth), hallFloorMat);
+            wStep.position.set(wx, vsTopY - vipSubRise / 2, vsZ);
+            hallGroup.add(wStep);
+            const vipLed = new THREE.Mesh(new THREE.BoxGeometry(dWalkwayW - 0.12, 0.03, 0.045), stepLedMat);
+            vipLed.position.set(wx, vsTopY + 0.008, vsZ - vipSubDepth / 2 + 0.03);
+            hallGroup.add(vipLed);
           });
         }
 
-        const rowLetter = String.fromCharCode(65 + r);
-        stdSeatXs.forEach((sxPos, si) => addSeatInHall(sxPos, rowFloorY, rowCenterZ, `${rowLetter}${si + 1}`, false));
+        const domeVipXs = [
+          ...blockSeatXs(-20.45, 3, 1.65),
+          ...blockSeatXs(-13.85, 4, 1.65),
+          ...blockSeatXs(-6.85, 3, 1.65),
+          ...blockSeatXs(-1.25, 2, 1.65)
+        ];
+        domeVipXs.forEach((vx, vi) => addSeatInHall(vx, vipTopY, -1.10, `V${vi + 1}`, true));
+      } else {
+        // 7 DENSE LUXURY MULTIPLEX ROWS BESIDE THE STAIRS (Cinema 1)
+        const rowStartZ = -18.0;
+        const rowDepth = 2.15;
+        const rowRise = 0.42;
+        const rowCount = 7;
+        const walkwayCenters = [-14.65, -6.80];
+        const walkwayW = 1.60;
+
+        const audEntryDeck = new THREE.Mesh(
+          new THREE.BoxGeometry(audW, totalStairHeight, 1.8),
+          hallFloorMat
+        );
+        audEntryDeck.position.set(audCenterX, totalStairHeight / 2, -18.9);
+        hallGroup.add(audEntryDeck);
+
+        const stdSeatXs = [
+          ...blockSeatXs(-20.45, 4, 1.25),
+          ...blockSeatXs(-13.85, 5, 1.25),
+          ...blockSeatXs(-6.00, 3, 1.25)
+        ];
+
+        for (let r = 0; r < rowCount; r++) {
+          const rowFloorY = totalStairHeight + (r + 1) * rowRise;
+          const rowCenterZ = rowStartZ + r * rowDepth + rowDepth / 2;
+
+          const tierDeck = new THREE.Mesh(
+            new THREE.BoxGeometry(audW - 0.04, rowFloorY, rowDepth),
+            hallFloorMat
+          );
+          tierDeck.position.set(audCenterX - 0.02, rowFloorY / 2, rowCenterZ);
+          hallGroup.add(tierDeck);
+
+          const subStepCount = 3;
+          const subStepDepth = rowDepth / subStepCount;
+          const subStepRise = rowRise / subStepCount;
+          for (let ss = 0; ss < subStepCount; ss++) {
+            const ssTopY = totalStairHeight + r * rowRise + (ss + 1) * subStepRise;
+            const ssZ = (rowStartZ + r * rowDepth) + ss * subStepDepth + subStepDepth / 2;
+            walkwayCenters.forEach((wx) => {
+              const wStep = new THREE.Mesh(
+                new THREE.BoxGeometry(walkwayW, subStepRise, subStepDepth),
+                hallFloorMat
+              );
+              wStep.position.set(wx, ssTopY - subStepRise / 2, ssZ);
+              hallGroup.add(wStep);
+
+              const wLed = new THREE.Mesh(new THREE.BoxGeometry(walkwayW - 0.12, 0.03, 0.045), stepLedMat);
+              wLed.position.set(wx, ssTopY + 0.008, ssZ - subStepDepth / 2 + 0.03);
+              hallGroup.add(wLed);
+            });
+          }
+
+          const rowLetter = String.fromCharCode(65 + r);
+          stdSeatXs.forEach((sxPos, si) => addSeatInHall(sxPos, rowFloorY, rowCenterZ, `${rowLetter}${si + 1}`, false));
+        }
+
+        // Top VIP Special Recliner Terrace Balcony across full Hall Width (y = 8.40m)
+        const vipDeckStartZ = rowStartZ + rowCount * rowDepth; // -2.95m
+        const vipDeckLen = -vipDeckStartZ - hallFrontInset; // 2.95m
+        const vipFloorY = totalStairHeight + rowCount * rowRise + 0.56; // 8.40m
+
+        const vipDeck = new THREE.Mesh(
+          new THREE.BoxGeometry(audW - 0.04, vipFloorY, vipDeckLen),
+          hallFloorMat
+        );
+        vipDeck.position.set(audCenterX - 0.02, vipFloorY / 2, vipDeckStartZ + vipDeckLen / 2);
+        hallGroup.add(vipDeck);
+
+        const vipBalconyBridge = new THREE.Mesh(
+          new THREE.BoxGeometry(stairCorridorW, 0.50, vipDeckLen - 0.02),
+          hallWallMat
+        );
+        vipBalconyBridge.position.set(stairCenterX, vipFloorY - 0.25, vipDeckStartZ + 0.01 + (vipDeckLen - 0.02) / 2);
+        hallGroup.add(vipBalconyBridge);
+
+        const vipBridgeCarpet = new THREE.Mesh(
+          new THREE.PlaneGeometry(stairCorridorW, vipDeckLen),
+          hallFloorMat
+        );
+        vipBridgeCarpet.rotation.x = -Math.PI / 2;
+        vipBridgeCarpet.position.set(stairCenterX, vipFloorY + 0.005, vipDeckStartZ + vipDeckLen / 2);
+        hallGroup.add(vipBridgeCarpet);
+
+        const balconyParapetWall = new THREE.Mesh(
+          new THREE.BoxGeometry(stairCorridorW, 1.35, 0.16),
+          hallWallMat
+        );
+        balconyParapetWall.position.set(stairCenterX, vipFloorY - 0.50 + 0.675, vipDeckStartZ + 0.04);
+        hallGroup.add(balconyParapetWall);
+        const balconyWallCap = new THREE.Mesh(
+          new THREE.BoxGeometry(stairCorridorW + 0.02, 0.06, 0.20),
+          doorBrassTrimMat
+        );
+        balconyWallCap.position.set(stairCenterX, vipFloorY + 0.85, vipDeckStartZ + 0.04);
+        hallGroup.add(balconyWallCap);
+
+        const vipStepZone = 1.0;
+        const vipSubCount = 4;
+        const vipSubDepth = vipStepZone / vipSubCount;
+        const vipSubRise = 0.56 / vipSubCount;
+        const row7TopY = totalStairHeight + rowCount * rowRise;
+        for (let vs = 0; vs < vipSubCount; vs++) {
+          const vsTopY = row7TopY + (vs + 1) * vipSubRise;
+          const vsZ = vipDeckStartZ + vs * vipSubDepth + vipSubDepth / 2;
+          walkwayCenters.forEach((wx) => {
+            const wStep = new THREE.Mesh(new THREE.BoxGeometry(walkwayW, vipSubRise, vipSubDepth), hallFloorMat);
+            wStep.position.set(wx, vsTopY - vipSubRise / 2, vsZ);
+            hallGroup.add(wStep);
+
+            const vipLed = new THREE.Mesh(new THREE.BoxGeometry(walkwayW - 0.12, 0.03, 0.045), stepLedMat);
+            vipLed.position.set(wx, vsTopY + 0.008, vsZ - vipSubDepth / 2 + 0.03);
+            hallGroup.add(vipLed);
+          });
+        }
+
+        const vipSeatXs = [
+          ...blockSeatXs(-20.45, 3, 1.65),
+          ...blockSeatXs(-14.20, 5, 1.65),
+          ...blockSeatXs(-2.80, 3, 1.65)
+        ];
+        vipSeatXs.forEach((vx, vi) => addSeatInHall(vx, vipFloorY, -0.95, `V${vi + 1}`, true));
       }
-
-      // Top VIP Special Recliner Terrace Balcony across full Hall Width (y = 8.40m)
-      const vipDeckStartZ = rowStartZ + rowCount * rowDepth; // -2.95m
-      const vipDeckLen = -vipDeckStartZ - hallFrontInset; // 2.95m (inset in Cinema 2 so red carpet never touches corridor wall)
-      const vipFloorY = totalStairHeight + rowCount * rowRise + 0.56; // 8.40m
-
-      const vipDeck = new THREE.Mesh(
-        new THREE.BoxGeometry(audW - 0.04, vipFloorY, vipDeckLen),
-        hallFloorMat
-      );
-      vipDeck.position.set(audCenterX - 0.02, vipFloorY / 2, vipDeckStartZ + vipDeckLen / 2);
-      hallGroup.add(vipDeck);
-
-      const vipBalconyBridge = new THREE.Mesh(
-        new THREE.BoxGeometry(stairCorridorW, 0.50, vipDeckLen - 0.02),
-        hallWallMat
-      );
-      vipBalconyBridge.position.set(stairCenterX, vipFloorY - 0.25, vipDeckStartZ + 0.01 + (vipDeckLen - 0.02) / 2);
-      hallGroup.add(vipBalconyBridge);
-
-      const vipBridgeCarpet = new THREE.Mesh(
-        new THREE.PlaneGeometry(stairCorridorW, vipDeckLen),
-        hallFloorMat
-      );
-      vipBridgeCarpet.rotation.x = -Math.PI / 2;
-      vipBridgeCarpet.position.set(stairCenterX, vipFloorY + 0.005, vipDeckStartZ + vipDeckLen / 2);
-      hallGroup.add(vipBridgeCarpet);
-
-      const balconyParapetWall = new THREE.Mesh(
-        new THREE.BoxGeometry(stairCorridorW, 1.35, 0.16),
-        hallWallMat
-      );
-      balconyParapetWall.position.set(stairCenterX, vipFloorY - 0.50 + 0.675, vipDeckStartZ + 0.04);
-      hallGroup.add(balconyParapetWall);
-      const balconyWallCap = new THREE.Mesh(
-        new THREE.BoxGeometry(stairCorridorW + 0.02, 0.06, 0.20),
-        doorBrassTrimMat
-      );
-      balconyWallCap.position.set(stairCenterX, vipFloorY + 0.85, vipDeckStartZ + 0.04);
-      hallGroup.add(balconyWallCap);
-
-      const vipStepZone = 1.0;
-      const vipSubCount = 4;
-      const vipSubDepth = vipStepZone / vipSubCount;
-      const vipSubRise = 0.56 / vipSubCount;
-      const row7TopY = totalStairHeight + rowCount * rowRise;
-      for (let vs = 0; vs < vipSubCount; vs++) {
-        const vsTopY = row7TopY + (vs + 1) * vipSubRise;
-        const vsZ = vipDeckStartZ + vs * vipSubDepth + vipSubDepth / 2;
-        walkwayCenters.forEach((wx) => {
-          const wStep = new THREE.Mesh(new THREE.BoxGeometry(walkwayW, vipSubRise, vipSubDepth), hallFloorMat);
-          wStep.position.set(wx, vsTopY - vipSubRise / 2, vsZ);
-          hallGroup.add(wStep);
-
-          const vipLed = new THREE.Mesh(new THREE.BoxGeometry(walkwayW - 0.12, 0.03, 0.045), stepLedMat);
-          vipLed.position.set(wx, vsTopY + 0.008, vsZ - vipSubDepth / 2 + 0.03);
-          hallGroup.add(vipLed);
-        });
-      }
-
-      const vipSeatXs = [
-        ...blockSeatXs(-20.45, 3, 1.65),
-        ...blockSeatXs(-14.20, 5, 1.65),
-        ...blockSeatXs(-2.80, 3, 1.65)
-      ];
-      vipSeatXs.forEach((vx, vi) => addSeatInHall(vx, vipFloorY, -0.95, `V${vi + 1}`, true));
 
       // Recessed Glass Projection Booth Window
+      const projY = isDome ? 24.4 : 11.8;
       const projFrame = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.35, 0.12), seatObsidianMat);
-      projFrame.position.set(audCenterX, 11.8, -0.06);
+      projFrame.position.set(audCenterX, projY, -0.06);
       hallGroup.add(projFrame);
       const projGlassMat = new THREE.MeshStandardMaterial({
         color: 0x162230,
@@ -3984,7 +4114,7 @@
       sx.projGlassMat = projGlassMat;
       const projGlass = new THREE.Mesh(new THREE.PlaneGeometry(3.45, 1.02), projGlassMat);
       projGlass.rotation.y = Math.PI;
-      projGlass.position.set(audCenterX, 11.8, -0.13);
+      projGlass.position.set(audCenterX, projY, -0.13);
       hallGroup.add(projGlass);
 
       // 3D Vertical Acoustic Wall Bays & Angled Surround Sound Speakers on BOTH Side Walls
@@ -4025,13 +4155,12 @@
           spkR.add(coneR);
           hallGroup.add(spkR);
         });
+        // Sloped Wood/Brass Trim Rail along Left Auditorium Wall beside Incline (Cinema 1)
+        const wallSlopeCap = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, divLen), doorBrassTrimMat);
+        wallSlopeCap.rotation.x = -divAngle;
+        wallSlopeCap.position.set(audMinX + 0.20, (5.3 + 8.5) / 2, (stairEndZ + divEndZ) / 2);
+        hallGroup.add(wallSlopeCap);
       }
-
-      // Sloped Wood/Brass Trim Rail along Left Auditorium Seating Bowl Edge
-      const wallSlopeCap = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, divLen), doorBrassTrimMat);
-      wallSlopeCap.rotation.x = -divAngle;
-      wallSlopeCap.position.set(audMinX + 0.20, (5.3 + 8.5) / 2, (stairEndZ + divEndZ) / 2);
-      hallGroup.add(wallSlopeCap);
 
       // Cinema Screen Display: Smooth Closed-to-Rear-Arch Las Vegas Sphere Dome (Cinema 2) or ScreenX (Cinema 1)
       const screenMat = new THREE.MeshBasicMaterial({
@@ -4048,7 +4177,7 @@
         const rx = hW / 2 - 0.55; // 23.45m lateral half-width (-34.65m to +12.25m)
         const zBack = -0.25;          // Flush against dark rear wall (zero floating sharp edges or rear gaps)
         const rZFront = 48.75;        // Front horizon center reaches z = -49.0m
-        const yBotFront = 6.20;
+        const yBotFront = 3.90;       // Low horizon sill above 2.80m stage for clear sightlines from all 14 rows & VIP
         const yBotBack = 11.20;
         const yTopPeak = hallH - 0.35; // 33.65m crown arch
         const segU = 112;
@@ -4837,8 +4966,27 @@
       return null;
     };
 
-    const getHallFloorY = (lx, lz, curY) => {
+    const getHallFloorY = (hall, lx, lz, curY) => {
       if (lz >= 0) return 0;
+      if (hall && hall.isDome) {
+        const inEntryTunnel = (lx >= -1.6 && lx <= 3.2 && lz >= -18.0 && curY < 6.0);
+        if (inEntryTunnel) {
+          if (lz >= -3.0) return 0;
+          if (lz >= -11.0) return Math.min(8, Math.max(1, Math.floor((-3.0 - lz) / 1.0) + 1)) * 0.35;
+          return 2.80;
+        }
+        if (lz < -24.0 || lx < -20.8 || lx > 2.8) return 2.80;
+        if (lz >= -2.0 && curY >= 19.0) return 20.80;
+        if (lz >= -3.0 && curY >= 17.5) {
+          const vipStep = Math.min(3, Math.max(0, Math.floor((lz - (-3.0)) / 0.25)));
+          return 19.60 + (vipStep + 1) * 0.30;
+        }
+        if (lz >= -18.0 || lx <= -2.0) {
+          const subStep = Math.min(55, Math.max(0, Math.floor((lz - (-24.0)) / 0.375)));
+          return 2.80 + (subStep + 1) * 0.30;
+        }
+        return 2.80;
+      }
       if (lz < -19.8 || lx < -20.8 || lx > 3.2) return 4.90;
       if (lz >= -2.95 && curY >= 7.0) return 8.40; // Solid Top VIP Balcony across full width
       if (lx < -1.6) {
@@ -4910,66 +5058,93 @@
         const dLx = deltaX * cosR - deltaZ * sinR;
         const dLz = deltaX * sinR + deltaZ * cosR;
 
-        const onVipBalcony = curLoc.lz < -0.2 && curLoc.lz >= -2.95 && camera.position.y >= 7.0;
         const wingMinX = (activeHall.hallMinX !== undefined ? activeHall.hallMinX : -20.8) + 1.0;
         const wingMaxX = (activeHall.hallMaxX !== undefined ? activeHall.hallMaxX : 3.2) - 1.0;
         let nextLx = curLoc.lx + dLx;
-        if (curLoc.lz < -19.8) {
-          nextLx = Math.min(wingMaxX, Math.max(wingMinX, nextLx));
-        } else if (curLoc.lx < -20.8) {
-          nextLx = Math.min(-21.2, Math.max(wingMinX, nextLx));
-        } else if (curLoc.lx > 3.2) {
-          nextLx = Math.min(wingMaxX, Math.max(3.6, nextLx));
-        } else if (onVipBalcony) {
-          nextLx = Math.min(2.55, Math.max(-19.8, nextLx));
-        } else if (curLoc.lz < -0.2) {
-          nextLx = curLoc.lx < -1.6
-            ? Math.min(-2.2, Math.max(-19.8, nextLx))
-            : Math.min(2.55, Math.max(-0.95, nextLx));
-        } else {
-          nextLx = Math.min(1.65, Math.max(-0.05, nextLx));
-        }
-        const testWX = hallLocalToWorld(activeHall, nextLx, curLoc.lz);
-        if (isBlockedBySeat(testWX.x, testWX.z, camera.position.y)) {
-          nextLx = curLoc.lx;
-        }
-
+        let nextLz = curLoc.lz + dLz;
         const maxHallFwdZ = -((activeHall.hallL || 29.0) - 1.0);
-        let nextLz = Math.min(1.0, Math.max(maxHallFwdZ, curLoc.lz + dLz));
-        if (onVipBalcony && nextLx > -1.6 && nextLx <= 3.2) {
-          nextLz = Math.max(-2.45, Math.min(-0.6, nextLz));
-        } else if ((nextLx < -20.8 || nextLx > 3.2) && curLoc.lz < -0.2) {
-          nextLz = Math.max(maxHallFwdZ, Math.min(-1.0, nextLz));
-        } else if (nextLx < -1.6 && curLoc.lz < -0.2) {
-          nextLz = Math.max(maxHallFwdZ, Math.min(-0.6, nextLz));
-        } else if (nextLz > -0.55) {
-          const inDoorOpening = Math.abs(nextLx - 0.8) < 0.85 && activeHall.doorState.openProgress > 0.35;
-          if (!inDoorOpening && curLoc.lz <= -0.55) {
-            nextLz = curLoc.lz;
-          } else if (curLoc.lz > -0.55) {
+
+        if (activeHall.isDome) {
+          const inTunnel = curLoc.lx >= -1.6 && curLoc.lx <= 3.2 && curLoc.lz >= -18.0 && camera.position.y < 6.0;
+          if (inTunnel) {
+            nextLx = Math.min(2.55, Math.max(-1.05, nextLx));
+            nextLz = Math.min(1.0, Math.max(maxHallFwdZ, nextLz));
+            if (nextLz > -0.55) {
+              const inDoorOpening = Math.abs(nextLx - 0.8) < 0.85 && activeHall.doorState.openProgress > 0.35;
+              if (!inDoorOpening && curLoc.lz <= -0.55) nextLz = curLoc.lz;
+              else if (curLoc.lz > -0.55) nextLx = Math.min(1.65, Math.max(-0.05, nextLx));
+            }
+          } else if (curLoc.lz < -24.0) {
+            nextLx = Math.min(wingMaxX, Math.max(wingMinX, nextLx));
+            nextLz = Math.min(-0.6, Math.max(maxHallFwdZ, nextLz));
+          } else if (curLoc.lx < -20.8) {
+            nextLx = Math.min(-21.2, Math.max(wingMinX, nextLx));
+            nextLz = Math.min(-1.0, Math.max(maxHallFwdZ, nextLz));
+          } else if (curLoc.lx > 2.8) {
+            nextLx = Math.min(wingMaxX, Math.max(3.6, nextLx));
+            nextLz = Math.min(-1.0, Math.max(maxHallFwdZ, nextLz));
+          } else {
+            // On the steep stadium bowl tiers (clamp sides so player stays on stairs/rows cleanly)
+            const tierMaxX = curLoc.lz < -18.0 ? -2.35 : 2.50;
+            nextLx = Math.min(tierMaxX, Math.max(-20.4, nextLx));
+            nextLz = Math.min(-0.55, Math.max(maxHallFwdZ, nextLz));
+          }
+
+          const testWX = hallLocalToWorld(activeHall, nextLx, curLoc.lz);
+          if (isBlockedBySeat(testWX.x, testWX.z, camera.position.y)) nextLx = curLoc.lx;
+          const testWZ = hallLocalToWorld(activeHall, nextLx, nextLz);
+          if (isBlockedBySeat(testWZ.x, testWZ.z, camera.position.y)) nextLz = curLoc.lz;
+
+          if (activeHall.domeCapZ !== undefined && nextLz < activeHall.domeCapZ) {
+            const dxCap = nextLx - activeHall.domeCenterX;
+            const dzCap = nextLz - activeHall.domeCapZ;
+            const maxRx = activeHall.domeMaxRx || 22.7;
+            const maxRz = activeHall.domeMaxRz || 48.0;
+            const normR = Math.hypot(dxCap / maxRx, dzCap / maxRz);
+            if (normR > 1.0 && normR > 0.001) {
+              nextLx = activeHall.domeCenterX + dxCap / normR;
+              nextLz = activeHall.domeCapZ + dzCap / normR;
+            }
+          }
+        } else {
+          const onVipBalcony = curLoc.lz < -0.2 && curLoc.lz >= -2.95 && camera.position.y >= 7.0;
+          if (curLoc.lz < -19.8 || onVipBalcony) {
+            nextLx = Math.min(2.55, Math.max(-19.8, nextLx));
+          } else if (curLoc.lz < -0.2) {
+            nextLx = curLoc.lx < -1.6
+              ? Math.min(-2.2, Math.max(-19.8, nextLx))
+              : Math.min(2.55, Math.max(-0.95, nextLx));
+          } else {
             nextLx = Math.min(1.65, Math.max(-0.05, nextLx));
           }
-        }
-        const testWZ = hallLocalToWorld(activeHall, nextLx, nextLz);
-        if (isBlockedBySeat(testWZ.x, testWZ.z, camera.position.y)) {
-          nextLz = curLoc.lz;
-        }
-        if (activeHall.isDome && activeHall.domeCapZ !== undefined && nextLz < activeHall.domeCapZ) {
-          const dxCap = nextLx - activeHall.domeCenterX;
-          const dzCap = nextLz - activeHall.domeCapZ;
-          const maxRx = activeHall.domeMaxRx || 22.8;
-          const maxRz = activeHall.domeMaxRz || 21.3;
-          const normR = Math.hypot(dxCap / maxRx, dzCap / maxRz);
-          if (normR > 1.0 && normR > 0.001) {
-            nextLx = activeHall.domeCenterX + dxCap / normR;
-            nextLz = activeHall.domeCapZ + dzCap / normR;
+          const testWX = hallLocalToWorld(activeHall, nextLx, curLoc.lz);
+          if (isBlockedBySeat(testWX.x, testWX.z, camera.position.y)) {
+            nextLx = curLoc.lx;
+          }
+
+          nextLz = Math.min(1.0, Math.max(maxHallFwdZ, curLoc.lz + dLz));
+          if (onVipBalcony && nextLx > -1.6 && nextLx <= 3.2) {
+            nextLz = Math.max(-2.45, Math.min(-0.6, nextLz));
+          } else if (nextLx < -1.6 && curLoc.lz < -0.2) {
+            nextLz = Math.max(maxHallFwdZ, Math.min(-0.6, nextLz));
+          } else if (nextLz > -0.55) {
+            const inDoorOpening = Math.abs(nextLx - 0.8) < 0.85 && activeHall.doorState.openProgress > 0.35;
+            if (!inDoorOpening && curLoc.lz <= -0.55) {
+              nextLz = curLoc.lz;
+            } else if (curLoc.lz > -0.55) {
+              nextLx = Math.min(1.65, Math.max(-0.05, nextLx));
+            }
+          }
+          const testWZ = hallLocalToWorld(activeHall, nextLx, nextLz);
+          if (isBlockedBySeat(testWZ.x, testWZ.z, camera.position.y)) {
+            nextLz = curLoc.lz;
           }
         }
 
         const finalW = hallLocalToWorld(activeHall, nextLx, nextLz);
         camera.position.x = finalW.x;
         camera.position.z = finalW.z;
-        baseFloorY = getHallFloorY(nextLx, nextLz, camera.position.y);
+        baseFloorY = getHallFloorY(activeHall, nextLx, nextLz, camera.position.y);
       } else {
         // Corridor, Shops & Ticket Lounge
         let nextX = camera.position.x + deltaX;
@@ -5036,7 +5211,7 @@
       const activeHall = getActiveHall();
       if (activeHall) {
         const curLoc = worldToHallLocal(activeHall, camera.position.x, camera.position.z);
-        baseFloorY = getHallFloorY(curLoc.lx, curLoc.lz, camera.position.y);
+        baseFloorY = getHallFloorY(activeHall, curLoc.lx, curLoc.lz, camera.position.y);
       }
       camera.position.y += ((baseFloorY + cameraY) - camera.position.y) * 0.12;
     }
