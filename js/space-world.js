@@ -3455,6 +3455,17 @@
       scene.add(hallGroup);
       cinemaHalls.push(cfg);
 
+      // Cinema 2 uses deeper charcoal acoustic walls so the dark Sphere dome blends without harsh light-grey contrast
+      const localWallMat = isDome
+        ? new THREE.MeshStandardMaterial({
+            map: wallAccTex,
+            color: 0x3b3d46,
+            roughness: 0.94,
+            metalness: 0.02,
+            side: THREE.DoubleSide
+          })
+        : hallWallMat;
+
       // Per-hall dimmable materials
       const stepLedMat = new THREE.MeshStandardMaterial({
         color: 0xffd269,
@@ -3591,7 +3602,7 @@
 
           const leftBowlWall = new THREE.Mesh(
             new THREE.BoxGeometry(0.24, 9.2, -stairEndZ - 0.05),
-            hallWallMat
+            localWallMat
           );
           leftBowlWall.position.set(audMinX - 0.12, 4.6, stairEndZ / 2 - 0.025);
           hallGroup.add(leftBowlWall);
@@ -3607,7 +3618,7 @@
 
           const rightStairWall = new THREE.Mesh(
             new THREE.BoxGeometry(0.24, 11.2, -stairEndZ - 0.05),
-            hallWallMat
+            localWallMat
           );
           rightStairWall.position.set(stairRightX + 0.12, 5.6, stairEndZ / 2 - 0.025);
           hallGroup.add(rightStairWall);
@@ -3624,10 +3635,10 @@
       audStageFloor.position.set(audCenterX, 0.004, -3.5 - hallFrontInset / 2);
       hallGroup.add(audStageFloor);
 
-      // High Luxury Starry-Night Coffered Acoustic Cinema Ceiling (open backdrop above Sphere dome arch in Cinema 2)
+      // High Luxury Starry-Night Coffered Acoustic Cinema Ceiling (dark obsidian backdrop for Cinema 2 dome)
       const hallCeilGeo = new THREE.PlaneGeometry(hW, hallL);
       hallCeilGeo.rotateX(Math.PI / 2);
-      const hallCeil = new THREE.Mesh(hallCeilGeo, ceilShadowMat);
+      const hallCeil = new THREE.Mesh(hallCeilGeo, isDome ? seatObsidianMat : ceilShadowMat);
       hallCeil.position.set(hCenterX, hallH, hallCenterZ);
       hallGroup.add(hallCeil);
 
@@ -3745,45 +3756,45 @@
       ];
 
       // Back Wall
-      const hallBackWall = new THREE.Mesh(new THREE.PlaneGeometry(hW, hallH), hallWallMat);
+      const hallBackWall = new THREE.Mesh(new THREE.PlaneGeometry(hW, hallH), localWallMat);
       hallBackWall.position.set(hCenterX, hallH / 2, -hallL);
       hallGroup.add(hallBackWall);
 
       // Left & Right Cinema Walls
       const hallSideGeo = new THREE.PlaneGeometry(hallL, hallH);
       hallSideGeo.rotateY(Math.PI / 2);
-      const hallLeftWall = new THREE.Mesh(hallSideGeo, hallWallMat);
+      const hallLeftWall = new THREE.Mesh(hallSideGeo, localWallMat);
       hallLeftWall.position.set(hMinX, hallH / 2, hallCenterZ);
       hallGroup.add(hallLeftWall);
 
-      const hallRightWall = new THREE.Mesh(hallSideGeo, hallWallMat);
+      const hallRightWall = new THREE.Mesh(hallSideGeo, localWallMat);
       hallRightWall.position.set(hMaxX, hallH / 2, hallCenterZ);
       hallGroup.add(hallRightWall);
 
       // Front Return Wings closing Cinema Hall cleanly around the corridor & doorway (lz = 0)
       if (cfg.isCorridorEnd) {
         const hallFrontLeftW = (-halfW) - hMinX; // 14.8m (-20.8 to -6.0)
-        const hallFrontLeft = new THREE.Mesh(new THREE.PlaneGeometry(hallFrontLeftW, hallH), hallWallMat);
+        const hallFrontLeft = new THREE.Mesh(new THREE.PlaneGeometry(hallFrontLeftW, hallH), localWallMat);
         hallFrontLeft.position.set(hMinX + hallFrontLeftW / 2, hallH / 2, 0);
         hallGroup.add(hallFrontLeft);
 
-        const hallFrontTop = new THREE.Mesh(new THREE.PlaneGeometry(hMaxX - (-halfW), hallH - MALL_HEIGHT), hallWallMat);
+        const hallFrontTop = new THREE.Mesh(new THREE.PlaneGeometry(hMaxX - (-halfW), hallH - MALL_HEIGHT), localWallMat);
         hallFrontTop.position.set((hMaxX - halfW) / 2, MALL_HEIGHT + (hallH - MALL_HEIGHT) / 2, 0);
         hallGroup.add(hallFrontTop);
       } else {
         const frontLeftStop = doorCenterX - doorOpenW / 2; // -0.4
         const frontLeftW = frontLeftStop - hMinX;
-        const hallFrontLeft = new THREE.Mesh(new THREE.PlaneGeometry(frontLeftW, hallH), hallWallMat);
+        const hallFrontLeft = new THREE.Mesh(new THREE.PlaneGeometry(frontLeftW, hallH), localWallMat);
         hallFrontLeft.position.set(hMinX + frontLeftW / 2, hallH / 2, -0.08);
         hallGroup.add(hallFrontLeft);
 
         const frontRightStart = doorCenterX + doorOpenW / 2; // +2.0
         const frontRightW = hMaxX - frontRightStart;
-        const hallFrontRight = new THREE.Mesh(new THREE.PlaneGeometry(frontRightW, hallH), hallWallMat);
+        const hallFrontRight = new THREE.Mesh(new THREE.PlaneGeometry(frontRightW, hallH), localWallMat);
         hallFrontRight.position.set(frontRightStart + frontRightW / 2, hallH / 2, -0.08);
         hallGroup.add(hallFrontRight);
 
-        const hallFrontDoorTop = new THREE.Mesh(new THREE.PlaneGeometry(doorOpenW, hallH - doorOpenH), hallWallMat);
+        const hallFrontDoorTop = new THREE.Mesh(new THREE.PlaneGeometry(doorOpenW, hallH - doorOpenH), localWallMat);
         hallFrontDoorTop.position.set(doorCenterX, doorOpenH + (hallH - doorOpenH) / 2, -0.08);
         hallGroup.add(hallFrontDoorTop);
       }
@@ -3977,49 +3988,44 @@
       hallGroup.add(projGlass);
 
       // 3D Vertical Acoustic Wall Bays & Angled Surround Sound Speakers on BOTH Side Walls
-      const bayCount = Math.max(6, Math.round((hallL - 2.0) / 4.5));
-      for (let b = 0; b < bayCount; b++) {
-        const bayZ = -(hallL - 2.5) + b * ((hallL - 6.5) / Math.max(1, bayCount - 1));
-        const bayLeft = new THREE.Mesh(new THREE.BoxGeometry(0.18, hallH - 0.6, 3.8), hallWallMat);
-        bayLeft.position.set(hMinX + 0.09, hallH / 2, bayZ);
-        hallGroup.add(bayLeft);
+      if (!isDome) {
+        const bayCount = Math.max(6, Math.round((hallL - 2.0) / 4.5));
+        for (let b = 0; b < bayCount; b++) {
+          const bayZ = -(hallL - 2.5) + b * ((hallL - 6.5) / Math.max(1, bayCount - 1));
+          const bayLeft = new THREE.Mesh(new THREE.BoxGeometry(0.18, hallH - 0.6, 3.8), localWallMat);
+          bayLeft.position.set(hMinX + 0.09, hallH / 2, bayZ);
+          hallGroup.add(bayLeft);
 
-        const bayRight = new THREE.Mesh(new THREE.BoxGeometry(0.18, hallH - 0.6, 3.8), hallWallMat);
-        bayRight.position.set(hMaxX - 0.09, hallH / 2, bayZ);
-        hallGroup.add(bayRight);
+          const bayRight = new THREE.Mesh(new THREE.BoxGeometry(0.18, hallH - 0.6, 3.8), localWallMat);
+          bayRight.position.set(hMaxX - 0.09, hallH / 2, bayZ);
+          hallGroup.add(bayRight);
+        }
+        const spkList = [
+          { sz: -22.0, y: 6.6 },
+          { sz: -16.5, y: 6.9 },
+          { sz: -10.0, y: 8.3 },
+          { sz: -4.5, y: 9.4 }
+        ];
+        spkList.forEach(({ sz, y: spkY }) => {
+          const spkL = new THREE.Group();
+          spkL.position.set(hMinX + 0.28, spkY, sz);
+          spkL.rotation.z = -0.22;
+          spkL.add(new THREE.Mesh(spkCabinetGeo, seatObsidianMat));
+          const coneL = new THREE.Mesh(spkConeGeo, ceilShadowMat);
+          coneL.position.set(0.16, -0.06, 0);
+          spkL.add(coneL);
+          hallGroup.add(spkL);
+
+          const spkR = new THREE.Group();
+          spkR.position.set(hMaxX - 0.28, spkY, sz);
+          spkR.rotation.z = 0.22;
+          spkR.add(new THREE.Mesh(spkCabinetGeo, seatObsidianMat));
+          const coneR = new THREE.Mesh(spkConeGeo, ceilShadowMat);
+          coneR.position.set(-0.16, -0.06, 0);
+          spkR.add(coneR);
+          hallGroup.add(spkR);
+        });
       }
-      const spkList = isDome
-        ? [
-            { sz: -22.0, y: 5.65 },
-            { sz: -16.0, y: 6.75 },
-            { sz: -10.0, y: 8.10 },
-            { sz: -4.5, y: 9.20 }
-          ]
-        : [
-            { sz: -22.0, y: 6.6 },
-            { sz: -16.5, y: 6.9 },
-            { sz: -10.0, y: 8.3 },
-            { sz: -4.5, y: 9.4 }
-          ];
-      spkList.forEach(({ sz, y: spkY }) => {
-        const spkL = new THREE.Group();
-        spkL.position.set(hMinX + 0.28, spkY, sz);
-        spkL.rotation.z = -0.22;
-        spkL.add(new THREE.Mesh(spkCabinetGeo, seatObsidianMat));
-        const coneL = new THREE.Mesh(spkConeGeo, ceilShadowMat);
-        coneL.position.set(0.16, -0.06, 0);
-        spkL.add(coneL);
-        hallGroup.add(spkL);
-
-        const spkR = new THREE.Group();
-        spkR.position.set(hMaxX - 0.28, spkY, sz);
-        spkR.rotation.z = 0.22;
-        spkR.add(new THREE.Mesh(spkCabinetGeo, seatObsidianMat));
-        const coneR = new THREE.Mesh(spkConeGeo, ceilShadowMat);
-        coneR.position.set(-0.16, -0.06, 0);
-        spkR.add(coneR);
-        hallGroup.add(spkR);
-      });
 
       // Sloped Wood/Brass Trim Rail along Left Auditorium Seating Bowl Edge
       const wallSlopeCap = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, divLen), doorBrassTrimMat);
@@ -4027,7 +4033,7 @@
       wallSlopeCap.position.set(audMinX + 0.20, (5.3 + 8.5) / 2, (stairEndZ + divEndZ) / 2);
       hallGroup.add(wallSlopeCap);
 
-      // Cinema Screen Display: Pole-Free Las Vegas Sphere Curved Canopy Dome (Cinema 2) or ScreenX (Cinema 1)
+      // Cinema Screen Display: Smooth Closed-to-Rear-Arch Las Vegas Sphere Dome (Cinema 2) or ScreenX (Cinema 1)
       const screenMat = new THREE.MeshBasicMaterial({
         color: 0x020203,
         fog: false,
@@ -4039,40 +4045,30 @@
       let domeIdleMat = null;
 
       if (isDome) {
-        const rx = hW / 2 - 0.55;      // 23.45m lateral half-width (-34.65m to +12.25m)
-        const zArcCenter = -27.0;
-        const rZFront = 22.0;          // bottom center reaches z = -49.0m
-        const yBot = 6.20;
+        const rx = hW / 2 - 0.55; // 23.45m lateral half-width (-34.65m to +12.25m)
+        const zBack = -0.25;          // Flush against dark rear wall (zero floating sharp edges or rear gaps)
+        const rZFront = 48.75;        // Front horizon center reaches z = -49.0m
+        const yBotFront = 6.20;
+        const yBotBack = 11.20;
+        const yTopPeak = hallH - 0.35; // 33.65m crown arch
         const segU = 112;
         const segV = 48;
 
         cfg.domeCenterX = hCenterX;
-        cfg.domeCapZ = zArcCenter;
-        cfg.domeMaxRx = rx - 0.65;
-        cfg.domeMaxRz = rZFront - 0.65;
+        cfg.domeCapZ = zBack;
+        cfg.domeMaxRx = rx - 0.75;
+        cfg.domeMaxRz = rZFront - 0.75;
 
-        const sampleDomePt = (u, v) => {
-          const s = (u - 0.5) * 2; // -1 (left) .. 0 (center) .. +1 (right)
-          const az = s * (Math.PI * 0.50); // full 180-deg concave wrap
-          const alpha = v * (Math.PI * 0.50);
-          const cosA = Math.cos(alpha);
-          const sinA = Math.sin(alpha);
-          const absS = Math.abs(s);
-
-          // Bottom perimeter (elliptical front bowl)
-          const x0 = hCenterX + rx * Math.sin(az);
-          const z0 = zArcCenter - rZFront * Math.cos(az);
-
-          // Top overhead arch: sweeps wide toward sides (z = -4.5m) and crowns high over center (z = -15.5m) with ZERO pole convergence
-          const zTop = -15.5 + 11.0 * Math.pow(absS, 1.5);
-          const yTop = 26.8 + 6.7 * Math.cos(s * Math.PI * 0.48);
-          const xTop = hCenterX + (rx - 0.55) * Math.sin(az);
-
-          return {
-            x: x0 + (xTop - x0) * (1 - cosA),
-            y: yBot + (yTop - yBot) * sinA,
-            z: zTop + (z0 - zTop) * cosA
-          };
+        const sampleDomeCol = (u) => {
+          const s = (u - 0.5) * 2; // -1 (left rear) .. 0 (front center) .. +1 (right rear)
+          const az = s * (Math.PI * 0.50);
+          const sinAz = Math.sin(az);
+          const cosAz = Math.cos(az);
+          const x = hCenterX + rx * sinAz;
+          const z0 = zBack - rZFront * cosAz;
+          const y0 = yBotFront + (yBotBack - yBotFront) * (1 - cosAz);
+          const yTop = yBotBack + (yTopPeak - yBotBack) * cosAz;
+          return { x, z0, y0, yTop };
         };
 
         const positions = new Float32Array((segU + 1) * (segV + 1) * 3);
@@ -4081,38 +4077,51 @@
         const bottomRimPts = [];
         const topArchPts = [];
         const sillLedPts = [];
-        const leftEdgePts = [];
-        const rightEdgePts = [];
+
+        const plinthPos = new Float32Array((segU + 1) * 2 * 3);
+        const plinthUv = new Float32Array((segU + 1) * 2 * 2);
+        const plinthIdx = [];
 
         for (let i = 0; i <= segU; i++) {
           const u = i / segU;
+          const col = sampleDomeCol(u);
+
+          bottomRimPts.push(new THREE.Vector3(col.x, col.y0, col.z0));
+          sillLedPts.push(new THREE.Vector3(col.x, col.y0 - 0.10, col.z0));
+          topArchPts.push(new THREE.Vector3(col.x, col.yTop, zBack));
+
+          // Matching continuous curved lower acoustic plinth (y = 4.90m up to y0(u))
+          const pb = i * 2;
+          plinthPos[pb * 3] = col.x;
+          plinthPos[pb * 3 + 1] = totalStairHeight;
+          plinthPos[pb * 3 + 2] = col.z0;
+          plinthUv[pb * 2] = u * 16;
+          plinthUv[pb * 2 + 1] = 0;
+
+          const ptTop = pb + 1;
+          plinthPos[ptTop * 3] = col.x;
+          plinthPos[ptTop * 3 + 1] = col.y0;
+          plinthPos[ptTop * 3 + 2] = col.z0;
+          plinthUv[ptTop * 2] = u * 16;
+          plinthUv[ptTop * 2 + 1] = (col.y0 - totalStairHeight) / 4.0;
+
           for (let j = 0; j <= segV; j++) {
             const v = j / segV;
-            const pt = sampleDomePt(u, v);
-            const idx = (i * (segV + 1) + j);
-            positions[idx * 3] = pt.x;
-            positions[idx * 3 + 1] = pt.y;
-            positions[idx * 3 + 2] = pt.z;
+            const alpha = v * (Math.PI * 0.50);
+            const cosA = Math.cos(alpha);
+            const sinA = Math.sin(alpha);
+            const idx = i * (segV + 1) + j;
+            positions[idx * 3] = col.x;
+            positions[idx * 3 + 1] = col.y0 + (col.yTop - col.y0) * sinA;
+            positions[idx * 3 + 2] = zBack + (col.z0 - zBack) * cosA;
             uvs[idx * 2] = u;
             uvs[idx * 2 + 1] = v;
-
-            if (j === 0) {
-              bottomRimPts.push(new THREE.Vector3(pt.x, pt.y, pt.z));
-              sillLedPts.push(new THREE.Vector3(pt.x, pt.y - 0.11, pt.z));
-            }
-            if (j === segV) {
-              topArchPts.push(new THREE.Vector3(pt.x, pt.y, pt.z));
-            }
-            if (i === 0) {
-              leftEdgePts.push(new THREE.Vector3(pt.x, pt.y, pt.z));
-            }
-            if (i === segU) {
-              rightEdgePts.push(new THREE.Vector3(pt.x, pt.y, pt.z));
-            }
           }
         }
 
         for (let i = 0; i < segU; i++) {
+          const pb = i * 2;
+          plinthIdx.push(pb, pb + 2, pb + 1, pb + 2, pb + 3, pb + 1);
           for (let j = 0; j < segV; j++) {
             const a = i * (segV + 1) + j;
             const b = (i + 1) * (segV + 1) + j;
@@ -4128,7 +4137,7 @@
         domeGeo.setIndex(indices);
         domeGeo.computeVertexNormals();
 
-        // Clean pure deep obsidian black anti-glare LED surface (no grid lines, no top merging)
+        // Deep pure matte obsidian LED surface (no grid lines, no top pole merging)
         domeIdleMat = new THREE.MeshStandardMaterial({
           color: 0x030407,
           emissive: new THREE.Color(0x010103),
@@ -4139,23 +4148,36 @@
         screenSurface = new THREE.Mesh(domeGeo, domeIdleMat);
         hallGroup.add(screenSurface);
 
-        // Curved acoustic front lower plinth matching elliptical stage footprint (y = 4.90m to 6.20m)
-        const plinthH = yBot - totalStairHeight;
-        const frontPlinth = new THREE.Mesh(
-          new THREE.CylinderGeometry(1, 1, plinthH, 72, 1, true, Math.PI / 2, Math.PI),
-          hallWallMat
-        );
-        frontPlinth.scale.set(rx + 0.02, 1, rZFront + 0.02);
-        frontPlinth.position.set(hCenterX, totalStairHeight + plinthH / 2, zArcCenter);
-        hallGroup.add(frontPlinth);
+        // Seamless dark charcoal lower acoustic plinth directly below the Sphere screen rim
+        const plinthGeo = new THREE.BufferGeometry();
+        plinthGeo.setAttribute('position', new THREE.BufferAttribute(plinthPos, 3));
+        plinthGeo.setAttribute('uv', new THREE.BufferAttribute(plinthUv, 2));
+        plinthGeo.setIndex(plinthIdx);
+        plinthGeo.computeVertexNormals();
+        hallGroup.add(new THREE.Mesh(plinthGeo, localWallMat));
 
-        // Micro-bezel architectural trim around bottom sill, curved top arch, and left/right wing edges
+        // Surround speakers mounted cleanly inside the curved lower acoustic plinth
+        [0.08, 0.16, 0.24, 0.76, 0.84, 0.92].forEach((uSpk) => {
+          const col = sampleDomeCol(uSpk);
+          const spkY = Math.min(col.y0 - 0.65, 5.55 + Math.abs(uSpk - 0.5) * 7.0);
+          const spk = new THREE.Group();
+          const dirX = hCenterX - col.x;
+          const dirZ = -18.0 - col.z0;
+          const inv = 1 / Math.max(0.001, Math.hypot(dirX, dirZ));
+          spk.position.set(col.x + dirX * inv * 0.24, spkY, col.z0 + dirZ * inv * 0.24);
+          spk.rotation.y = Math.atan2(dirX, dirZ) + Math.PI / 2;
+          spk.add(new THREE.Mesh(spkCabinetGeo, seatObsidianMat));
+          const cone = new THREE.Mesh(spkConeGeo, ceilShadowMat);
+          cone.position.set(-0.16, -0.05, 0);
+          spk.add(cone);
+          hallGroup.add(spk);
+        });
+
+        // Smooth architectural bezels along bottom sill + warm indirect cove hairline + flush rear ceiling arch
         [
           { pts: bottomRimPts, segs: 140, rad: 0.07, mat: microBezelMat },
           { pts: sillLedPts, segs: 140, rad: 0.028, mat: ceilCoveLedMat },
-          { pts: topArchPts, segs: 140, rad: 0.08, mat: microBezelMat },
-          { pts: leftEdgePts, segs: 64, rad: 0.075, mat: microBezelMat },
-          { pts: rightEdgePts, segs: 64, rad: 0.075, mat: microBezelMat }
+          { pts: topArchPts, segs: 140, rad: 0.08, mat: microBezelMat }
         ].forEach((rim) => {
           const curve = new THREE.CatmullRomCurve3(rim.pts);
           hallGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, rim.segs, rim.rad, 8, false), rim.mat));
