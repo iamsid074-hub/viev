@@ -189,6 +189,9 @@
       intermissionDone: false,
       intermissionStartMs: 0,
       screenXEnabled: true,
+      fxEnabled: true,
+      fx4D: null,
+      screenBounceLight: null,
       dimCur: 0,
       lights: [],
       hallBleedLights: [],
@@ -3455,16 +3458,14 @@
       scene.add(hallGroup);
       cinemaHalls.push(cfg);
 
-      // Cinema 2 uses deeper charcoal acoustic walls so the dark Sphere dome blends without harsh light-grey contrast
-      const localWallMat = isDome
-        ? new THREE.MeshStandardMaterial({
-            map: wallAccTex,
-            color: 0x3b3d46,
-            roughness: 0.94,
-            metalness: 0.02,
-            side: THREE.DoubleSide
-          })
-        : hallWallMat;
+      // Rich acoustic charcoal slate walls (deeper tone for Sphere & 4D Cinema 1)
+      const localWallMat = new THREE.MeshStandardMaterial({
+        map: wallAccTex,
+        color: isDome ? 0x3b3d46 : 0x70737c,
+        roughness: 0.93,
+        metalness: 0.03,
+        side: THREE.DoubleSide
+      });
 
       // Per-hall dimmable materials
       const stepLedMat = new THREE.MeshStandardMaterial({
@@ -4536,6 +4537,157 @@
         rightScreenWing = new THREE.Mesh(rightWingScreenGeo, screenMat);
         rightScreenWing.position.set(hMaxX - 0.25, 0, wingZStart);
         hallGroup.add(rightScreenWing);
+
+        // CINEMA 1: 4D LIVING ENVIRONMENT RIG (Particles + Volumetric Stage Beams + Aurora Sky + Neon Aisle Waves)
+        const c1Bounce = new THREE.PointLight(0x7fa6ff, 0.0, 56, 1.35);
+        c1Bounce.position.set(hCenterX, 13.0, -21.0);
+        hallGroup.add(c1Bounce);
+        sx.screenBounceLight = c1Bounce;
+
+        // 1) Soft radial glow sprite texture for floating atmospheric particles inside the hall
+        const pCanv = document.createElement('canvas');
+        pCanv.width = 64;
+        pCanv.height = 64;
+        const pCtx = pCanv.getContext('2d');
+        const pGrad = pCtx.createRadialGradient(32, 32, 0, 32, 32, 32);
+        pGrad.addColorStop(0.0, 'rgba(255,255,255,1)');
+        pGrad.addColorStop(0.32, 'rgba(255,245,220,0.65)');
+        pGrad.addColorStop(1.0, 'rgba(255,255,255,0)');
+        pCtx.fillStyle = pGrad;
+        pCtx.fillRect(0, 0, 64, 64);
+        const particleTex = new THREE.CanvasTexture(pCanv);
+
+        const pCount = 420;
+        const pPos = new Float32Array(pCount * 3);
+        const pSpeeds = new Float32Array(pCount);
+        const pPhases = new Float32Array(pCount);
+        for (let pi = 0; pi < pCount; pi++) {
+          pPos[pi * 3] = -20.0 + Math.random() * 22.2;
+          pPos[pi * 3 + 1] = 5.4 + Math.random() * 13.4;
+          pPos[pi * 3 + 2] = -28.0 + Math.random() * 25.8;
+          pSpeeds[pi] = 0.006 + Math.random() * 0.014;
+          pPhases[pi] = Math.random() * Math.PI * 2;
+        }
+        const pGeo = new THREE.BufferGeometry();
+        pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+        const particleMat = new THREE.PointsMaterial({
+          map: particleTex,
+          color: 0x9ec5ff,
+          size: 0.24,
+          transparent: true,
+          opacity: 0.0,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+        const particleSys = new THREE.Points(pGeo, particleMat);
+        hallGroup.add(particleSys);
+
+        // 2) Volumetric gradient alpha texture for 4 sweeping overhead concert light beams
+        const bCanv = document.createElement('canvas');
+        bCanv.width = 64;
+        bCanv.height = 128;
+        const bCtx = bCanv.getContext('2d');
+        const bGrad = bCtx.createLinearGradient(0, 0, 0, 128);
+        bGrad.addColorStop(0.0, 'rgba(255,255,255,0.65)');
+        bGrad.addColorStop(0.55, 'rgba(255,255,255,0.22)');
+        bGrad.addColorStop(1.0, 'rgba(255,255,255,0)');
+        bCtx.fillStyle = bGrad;
+        bCtx.fillRect(0, 0, 64, 128);
+        const beamAlphaTex = new THREE.CanvasTexture(bCanv);
+
+        const beamGeo = new THREE.CylinderGeometry(0.14, 3.2, 22.0, 18, 1, true);
+        beamGeo.translate(0, -11.0, 0); // Pivot at emitter top
+        const beamMat = new THREE.MeshBasicMaterial({
+          color: 0x8cb8ff,
+          alphaMap: beamAlphaTex,
+          transparent: true,
+          opacity: 0.0,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          side: THREE.DoubleSide
+        });
+        const beams = [-18.5, -12.8, -5.2, 1.2].map((bx, bi) => {
+          const bm = new THREE.Mesh(beamGeo, beamMat);
+          bm.position.set(bx, 18.7, -27.2);
+          hallGroup.add(bm);
+          return { mesh: bm, baseX: bx, idx: bi };
+        });
+
+        // 3) Overhead shimmering Aurora sky plane under Cinema 1 skylight
+        const aCanv = document.createElement('canvas');
+        aCanv.width = 256;
+        aCanv.height = 256;
+        const aCtx = aCanv.getContext('2d');
+        const aGrad = aCtx.createLinearGradient(0, 0, 256, 256);
+        aGrad.addColorStop(0.0, 'rgba(40,120,255,0)');
+        aGrad.addColorStop(0.3, 'rgba(95,215,255,0.65)');
+        aGrad.addColorStop(0.55, 'rgba(180,100,255,0.55)');
+        aGrad.addColorStop(0.8, 'rgba(95,240,200,0.45)');
+        aGrad.addColorStop(1.0, 'rgba(40,120,255,0)');
+        aCtx.fillStyle = aGrad;
+        aCtx.fillRect(0, 0, 256, 256);
+        const auroraTex = new THREE.CanvasTexture(aCanv);
+        auroraTex.wrapS = THREE.RepeatWrapping;
+        auroraTex.wrapT = THREE.RepeatWrapping;
+        const auroraMat = new THREE.MeshBasicMaterial({
+          map: auroraTex,
+          color: 0xffffff,
+          transparent: true,
+          opacity: 0.0,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          side: THREE.DoubleSide
+        });
+        const auroraMesh = new THREE.Mesh(new THREE.PlaneGeometry(17.5, 20.5), auroraMat);
+        auroraMesh.rotation.x = Math.PI / 2;
+        auroraMesh.position.set(hCenterX, 18.85, hallCenterZ);
+        hallGroup.add(auroraMesh);
+
+        // 4) Neon Floor & Aisle Beat-Wave Strips rippling from front screen right past the seats
+        const aisleWaves = [];
+        const wavePositions = [
+          { x: hCenterX, y: 4.92, z: -27.8, w: 18.0 },
+          { x: hCenterX, y: 4.92, z: -24.6, w: 18.0 },
+          { x: hCenterX, y: 4.92, z: -21.4, w: 18.0 }
+        ];
+        [-14.65, -6.80].forEach((wx) => {
+          for (let wr = 0; wr < 7; wr++) {
+            wavePositions.push({
+              x: wx,
+              y: 4.90 + (wr + 1) * 0.42 + 0.025,
+              z: -18.0 + wr * 2.15 + 1.05,
+              w: 1.46
+            });
+          }
+        });
+        wavePositions.forEach((wp, wi) => {
+          const wMat = new THREE.MeshBasicMaterial({
+            color: 0x70b5ff,
+            transparent: true,
+            opacity: 0.0,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          });
+          const wMesh = new THREE.Mesh(new THREE.PlaneGeometry(wp.w, 0.22), wMat);
+          wMesh.rotation.x = -Math.PI / 2;
+          wMesh.position.set(wp.x, wp.y, wp.z);
+          hallGroup.add(wMesh);
+          aisleWaves.push({ mat: wMat, mesh: wMesh, distNorm: Math.abs(wp.z + 28.0) / 26.0, idx: wi });
+        });
+
+        sx.fx4D = {
+          particleGeo: pGeo,
+          particleMat,
+          pPos,
+          pSpeeds,
+          pPhases,
+          pCount,
+          beamMat,
+          beams,
+          auroraMat,
+          auroraTex,
+          aisleWaves
+        };
       }
 
       const scrWorld = hallLocalToWorld(cfg, hCenterX, -hallL + 0.2);
@@ -6211,6 +6363,10 @@
       comp.ratio.value = 4;
       comp.attack.value = 0.005;
       comp.release.value = 0.22;
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 64;
+      analyser.smoothingTimeConstant = 0.78;
+      const freqData = new Uint8Array(analyser.frequencyBinCount);
       const convolver = ctx.createConvolver();
       convolver.buffer = buildHallImpulseResponse(ctx, 0.38);
       const wetGain = ctx.createGain();
@@ -6234,10 +6390,11 @@
       convolver.connect(wetGain);
       dryGain.connect(comp);
       wetGain.connect(comp);
-      comp.connect(panner);
+      comp.connect(analyser);
+      analyser.connect(panner);
       panner.connect(ctx.destination);
 
-      sx.audioEngine = { ctx, src, lowShelf, midPeak, highShelf, convolver, wetGain, dryGain, comp, panner };
+      sx.audioEngine = { ctx, src, lowShelf, midPeak, highShelf, convolver, wetGain, dryGain, comp, analyser, freqData, panner };
       applyCinemaSoundMode(sx);
     }
     if (sx.audioEngine.ctx.state === 'suspended') {
@@ -6553,8 +6710,25 @@
       sx.hallBleedLights[i].light.intensity = sx.hallBleedLights[i].base * bleedMult;
     }
 
-    // Dynamic ambient bounce light reacting softly to movie colors in Cinema 2 Sphere
-    if (sx.screenBounceLight) {
+    // Dynamic ambient bounce light + Cinema 1 4D Living Environment (Particles, Beams, Aurora, Aisle Waves)
+    if (sx.screenBounceLight || sx.fx4D) {
+      let bass = 0;
+      let energy = 0;
+      const nowSec = performance.now() * 0.001;
+      if (insideHall && sx.isPlaying && sx.audioEngine && sx.audioEngine.analyser && sx.audioEngine.freqData) {
+        sx.audioEngine.analyser.getByteFrequencyData(sx.audioEngine.freqData);
+        const fd = sx.audioEngine.freqData;
+        let bSum = 0;
+        let eSum = 0;
+        for (let bi = 0; bi < 4 && bi < fd.length; bi++) bSum += fd[bi];
+        for (let ei = 0; ei < 16 && ei < fd.length; ei++) eSum += fd[ei];
+        bass = bSum / (4 * 255);
+        energy = eSum / (16 * 255);
+      } else if (insideHall && sx.isPlaying) {
+        bass = 0.30 + 0.22 * Math.sin(nowSec * 3.2);
+        energy = 0.35 + 0.20 * Math.cos(nowSec * 2.1);
+      }
+
       if (insideHall && sx.isPlaying && sx.video && sx.video.readyState >= 2) {
         const nowMs = performance.now();
         if (!sx._lastBounceMs || nowMs - sx._lastBounceMs >= 260) {
@@ -6581,19 +6755,71 @@
             bb = bb / (n * 255);
             const lum = 0.299 * rr + 0.587 * gg + 0.114 * bb;
             sx._targetBounceColor = sx._targetBounceColor || new THREE.Color();
-            sx._targetBounceColor.setRGB(Math.max(0.15, rr), Math.max(0.15, gg), Math.max(0.2, bb));
-            sx._targetBounceInt = 0.45 + Math.min(1.6, lum * 2.1);
+            sx._targetBounceColor.setRGB(Math.max(0.18, rr), Math.max(0.18, gg), Math.max(0.24, bb));
+            sx._targetBounceInt = 0.45 + Math.min(1.8, lum * 2.2) + bass * 0.45;
           } catch (_) {
-            sx._targetBounceInt = 0.65;
+            sx._targetBounceInt = 0.70;
           }
         }
-        if (sx._targetBounceColor) {
-          sx.screenBounceLight.color.lerp(sx._targetBounceColor, 0.08);
+        if (sx.screenBounceLight) {
+          if (sx._targetBounceColor) sx.screenBounceLight.color.lerp(sx._targetBounceColor, 0.09);
+          const tInt = (sx._targetBounceInt || 0.70) + bass * 0.5;
+          sx.screenBounceLight.intensity += (tInt - sx.screenBounceLight.intensity) * 0.09;
         }
-        const tInt = sx._targetBounceInt || 0.65;
-        sx.screenBounceLight.intensity += (tInt - sx.screenBounceLight.intensity) * 0.08;
-      } else {
+      } else if (sx.screenBounceLight) {
         sx.screenBounceLight.intensity += (0 - sx.screenBounceLight.intensity) * 0.08;
+      }
+
+      if (sx.fx4D) {
+        const fx = sx.fx4D;
+        const active4D = insideHall && sx.fxEnabled && sx.isPlaying;
+        const sceneCol = (sx.screenBounceLight && sx.screenBounceLight.color) || sx._targetBounceColor;
+
+        // Floating volumetric particles inside Cinema 1 around audience & aisles
+        const pTargetOp = active4D ? (0.52 + bass * 0.42) : (insideHall && sx.fxEnabled ? 0.10 : 0.0);
+        fx.particleMat.opacity += (pTargetOp - fx.particleMat.opacity) * 0.06;
+        if (sceneCol && active4D) fx.particleMat.color.lerp(sceneCol, 0.07);
+        if (insideHall && fx.particleMat.opacity > 0.01) {
+          const posArr = fx.pPos;
+          const boost = active4D ? (1.0 + bass * 3.0) : 0.45;
+          for (let i = 0; i < fx.pCount; i++) {
+            const ph = fx.pPhases[i];
+            posArr[i * 3 + 1] += fx.pSpeeds[i] * boost;
+            posArr[i * 3] += Math.sin(nowSec * 0.9 + ph) * 0.008;
+            posArr[i * 3 + 2] += Math.cos(nowSec * 0.7 + ph) * 0.010;
+            if (posArr[i * 3 + 1] > 18.8) {
+              posArr[i * 3 + 1] = 5.4;
+              posArr[i * 3] = -20.0 + ((i * 73) % 220) * 0.10;
+            }
+          }
+          fx.particleGeo.attributes.position.needsUpdate = true;
+        }
+
+        // Volumetric sweeping concert light cones
+        const bTargetOp = active4D ? (0.12 + bass * 0.24 + energy * 0.10) : 0.0;
+        fx.beamMat.opacity += (bTargetOp - fx.beamMat.opacity) * 0.08;
+        if (sceneCol && active4D) fx.beamMat.color.lerp(sceneCol, 0.08);
+        if (fx.beamMat.opacity > 0.005) {
+          fx.beams.forEach((b) => {
+            b.mesh.rotation.x = 0.58 + 0.16 * Math.sin(nowSec * 0.85 + b.idx * 1.4);
+            b.mesh.rotation.z = 0.22 * Math.cos(nowSec * 0.65 + b.idx * 1.9);
+          });
+        }
+
+        // Overhead aurora sky glow
+        const aTargetOp = active4D ? (0.24 + energy * 0.36) : 0.0;
+        fx.auroraMat.opacity += (aTargetOp - fx.auroraMat.opacity) * 0.05;
+        if (sceneCol && active4D) fx.auroraMat.color.lerp(sceneCol, 0.06);
+        fx.auroraTex.offset.x = (nowSec * 0.018) % 1;
+        fx.auroraTex.offset.y = (nowSec * 0.012) % 1;
+
+        // Travelling beat-ripple neon waves from stage up both aisles
+        fx.aisleWaves.forEach((w) => {
+          const wavePulse = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(nowSec * 5.2 - w.distNorm * 8.0));
+          const wTargetOp = active4D ? wavePulse * (0.22 + bass * 0.68) : 0.0;
+          w.mat.opacity += (wTargetOp - w.mat.opacity) * 0.12;
+          if (sceneCol && active4D) w.mat.color.lerp(sceneCol, 0.10);
+        });
       }
     }
   }
@@ -6670,7 +6896,8 @@
       const sx = seatedState.seat.hall === 2 ? cinema2ScreenXState : cinemaScreenXState;
       const active = getActiveScheduledShow();
       const showLabel = active ? active.show.name : 'VIEV FEATURE';
-      const key = `seated:${seatedState.seat.hall}:${seatedState.seat.label}:${sx.isPlaying}:${!!sx.inIntermission}:${seatFocusZoom}`;
+      const soundLabel = CINEMA_SOUND_MODES[cinemaSoundModeIdx];
+      const key = `seated:${seatedState.seat.hall}:${seatedState.seat.label}:${sx.isPlaying}:${!!sx.inIntermission}:${seatFocusZoom}:${sx.fxEnabled}:${sx.screenXEnabled}:${soundLabel}`;
       if (lastSeatBarKey === key) return;
       lastSeatBarKey = key;
       bar.innerHTML = '';
@@ -6691,7 +6918,28 @@
       });
       bar.appendChild(playBtn);
 
-      if (seatedState.seat.hall === 2) {
+      if (seatedState.seat.hall === 1) {
+        const fxBtn = document.createElement('button');
+        fxBtn.type = 'button';
+        fxBtn.textContent = sx.fxEnabled ? '4D Scene: ON' : '4D Scene: OFF';
+        fxBtn.style.cssText = 'padding:3px 8px;border-radius:999px;border:1px solid rgba(158,197,232,0.45);background:rgba(158,197,232,0.16);color:#d7e9ff;font-size:10px;font-weight:600;cursor:pointer;';
+        fxBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          sx.fxEnabled = !sx.fxEnabled;
+          lastSeatBarKey = '';
+        });
+        bar.appendChild(fxBtn);
+
+        const sxBtn = document.createElement('button');
+        sxBtn.type = 'button';
+        sxBtn.textContent = sx.screenXEnabled ? '270° Wings: ON' : '270° Wings: OFF';
+        sxBtn.style.cssText = 'padding:3px 8px;border-radius:999px;border:1px solid rgba(255,255,255,0.22);background:rgba(255,255,255,0.10);color:#fff;font-size:10px;font-weight:600;cursor:pointer;';
+        sxBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          toggleScreenXMode(sx);
+        });
+        bar.appendChild(sxBtn);
+      } else if (seatedState.seat.hall === 2) {
         const fovBtn = document.createElement('button');
         fovBtn.type = 'button';
         fovBtn.textContent = seatFocusZoom ? 'Wide View' : 'Focus View';
@@ -6703,6 +6951,18 @@
         });
         bar.appendChild(fovBtn);
       }
+
+      const sndBtn = document.createElement('button');
+      sndBtn.type = 'button';
+      sndBtn.textContent = `EQ: ${soundLabel}`;
+      sndBtn.style.cssText = 'padding:3px 8px;border-radius:999px;border:1px solid rgba(255,255,255,0.22);background:rgba(255,255,255,0.10);color:#fff;font-size:10px;font-weight:600;cursor:pointer;';
+      sndBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        cinemaSoundModeIdx = (cinemaSoundModeIdx + 1) % CINEMA_SOUND_MODES.length;
+        applyCinemaSoundMode(sx);
+        lastSeatBarKey = '';
+      });
+      bar.appendChild(sndBtn);
 
       const standBtn = document.createElement('button');
       standBtn.type = 'button';
