@@ -158,6 +158,7 @@
   }
   const seatedState = { active: false, seat: null };
   let lastSeatBarKey = '';
+  const DEFAULT_CINEMA_VIDEO_SRC = 'video/WhatsApp%20Video%202026-12-15%20at%203.29.08%20AM.mp4';
   function createCinemaScreenXState() {
     return {
       video: null,
@@ -184,7 +185,7 @@
       bumperStartMs: 0,
       adIndex: -1,
       adsDone: false,
-      featureSrc: 'song/cinema_feature.mp4',
+      featureSrc: DEFAULT_CINEMA_VIDEO_SRC,
       inIntermission: false,
       intermissionDone: false,
       intermissionStartMs: 0,
@@ -4695,7 +4696,7 @@
       sx.adsList = CINEMA_PRE_SHOW_ADS;
 
       const sxVideo = document.createElement('video');
-      sxVideo.src = 'song/cinema_feature.mp4';
+      sxVideo.src = DEFAULT_CINEMA_VIDEO_SRC;
       sxVideo.loop = false;
       sxVideo.playsInline = true;
       sxVideo.preload = 'metadata';
@@ -4713,7 +4714,7 @@
         }
         sx.adIndex = -1;
         sx.adsDone = true;
-        sxVideo.src = sx.featureSrc || 'song/cinema_feature.mp4';
+        sxVideo.src = sx.featureSrc || DEFAULT_CINEMA_VIDEO_SRC;
         sxVideo.load();
         sx.isPlaying = true;
         sxVideo.play().catch(() => { });
@@ -4725,9 +4726,9 @@
           advanceAdOrStartFeature();
           return;
         }
-        if (sx.featureSrc && sx.featureSrc !== 'song/cinema_feature.mp4') {
-          sx.featureSrc = 'song/cinema_feature.mp4';
-          sxVideo.src = 'song/cinema_feature.mp4';
+        if (sx.featureSrc && sx.featureSrc !== DEFAULT_CINEMA_VIDEO_SRC) {
+          sx.featureSrc = DEFAULT_CINEMA_VIDEO_SRC;
+          sxVideo.src = DEFAULT_CINEMA_VIDEO_SRC;
           sxVideo.load();
           if (sx.isPlaying) sxVideo.play().catch(() => { });
         }
@@ -5976,7 +5977,7 @@
       id: 'drishyam_conclusion',
       name: 'DRISHYAM: THE CONCLUSION',
       sub: 'SCREENX 270° · DOLBY ATMOS',
-      videoSrc: 'shows/drishyam_conclusion.mp4',
+      videoSrc: DEFAULT_CINEMA_VIDEO_SRC,
       slots: [
         { label: '30 NOV · 10:00 PM', date: '2026-11-30', startMin: 22 * 60, endMin: 27 * 60 }
       ]
@@ -6517,7 +6518,7 @@
       sx.video.pause();
       sx.isPlaying = false;
     } else if (!sx.adsDone && sx.adIndex === -1 && sx.video.currentTime < 1.0 && !sx.video.ended && sx.adsList && sx.adsList.length > 0) {
-      sx.featureSrc = sx.featureSrc || sx.video.getAttribute('src') || 'song/cinema_feature.mp4';
+      sx.featureSrc = sx.featureSrc || sx.video.getAttribute('src') || DEFAULT_CINEMA_VIDEO_SRC;
       sx.adIndex = 0;
       sx.video.src = sx.adsList[0];
       sx.video.load();
