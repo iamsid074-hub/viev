@@ -6390,10 +6390,12 @@
       convolver.connect(wetGain);
       dryGain.connect(comp);
       wetGain.connect(comp);
+      comp.connect(panner);
       comp.connect(analyser);
       analyser.connect(panner);
       panner.connect(ctx.destination);
 
+      sx.audioEngine = { ctx, src, lowShelf, midPeak, highShelf, convolver, wetGain, dryGain, comp, panner };
       sx.audioEngine = { ctx, src, lowShelf, midPeak, highShelf, convolver, wetGain, dryGain, comp, analyser, freqData, panner };
       applyCinemaSoundMode(sx);
     }
@@ -6896,8 +6898,7 @@
       const sx = seatedState.seat.hall === 2 ? cinema2ScreenXState : cinemaScreenXState;
       const active = getActiveScheduledShow();
       const showLabel = active ? active.show.name : 'VIEV FEATURE';
-      const soundLabel = CINEMA_SOUND_MODES[cinemaSoundModeIdx];
-      const key = `seated:${seatedState.seat.hall}:${seatedState.seat.label}:${sx.isPlaying}:${!!sx.inIntermission}:${seatFocusZoom}:${sx.fxEnabled}:${sx.screenXEnabled}:${soundLabel}`;
+      const key = `seated:${seatedState.seat.hall}:${seatedState.seat.label}:${sx.isPlaying}:${!!sx.inIntermission}:${seatFocusZoom}`;
       if (lastSeatBarKey === key) return;
       lastSeatBarKey = key;
       bar.innerHTML = '';
@@ -6918,28 +6919,7 @@
       });
       bar.appendChild(playBtn);
 
-      if (seatedState.seat.hall === 1) {
-        const fxBtn = document.createElement('button');
-        fxBtn.type = 'button';
-        fxBtn.textContent = sx.fxEnabled ? '4D Scene: ON' : '4D Scene: OFF';
-        fxBtn.style.cssText = 'padding:3px 8px;border-radius:999px;border:1px solid rgba(158,197,232,0.45);background:rgba(158,197,232,0.16);color:#d7e9ff;font-size:10px;font-weight:600;cursor:pointer;';
-        fxBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          sx.fxEnabled = !sx.fxEnabled;
-          lastSeatBarKey = '';
-        });
-        bar.appendChild(fxBtn);
-
-        const sxBtn = document.createElement('button');
-        sxBtn.type = 'button';
-        sxBtn.textContent = sx.screenXEnabled ? '270° Wings: ON' : '270° Wings: OFF';
-        sxBtn.style.cssText = 'padding:3px 8px;border-radius:999px;border:1px solid rgba(255,255,255,0.22);background:rgba(255,255,255,0.10);color:#fff;font-size:10px;font-weight:600;cursor:pointer;';
-        sxBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          toggleScreenXMode(sx);
-        });
-        bar.appendChild(sxBtn);
-      } else if (seatedState.seat.hall === 2) {
+      if (seatedState.seat.hall === 2) {
         const fovBtn = document.createElement('button');
         fovBtn.type = 'button';
         fovBtn.textContent = seatFocusZoom ? 'Wide View' : 'Focus View';
@@ -6951,18 +6931,6 @@
         });
         bar.appendChild(fovBtn);
       }
-
-      const sndBtn = document.createElement('button');
-      sndBtn.type = 'button';
-      sndBtn.textContent = `EQ: ${soundLabel}`;
-      sndBtn.style.cssText = 'padding:3px 8px;border-radius:999px;border:1px solid rgba(255,255,255,0.22);background:rgba(255,255,255,0.10);color:#fff;font-size:10px;font-weight:600;cursor:pointer;';
-      sndBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        cinemaSoundModeIdx = (cinemaSoundModeIdx + 1) % CINEMA_SOUND_MODES.length;
-        applyCinemaSoundMode(sx);
-        lastSeatBarKey = '';
-      });
-      bar.appendChild(sndBtn);
 
       const standBtn = document.createElement('button');
       standBtn.type = 'button';
