@@ -354,6 +354,8 @@
       baseScrollY: 0,
       glowC1: [99, 102, 241],
       glowC2: [56, 189, 248],
+      glowX: 312,
+      glowY: 356,
       cardScales: {},
       hitRegions: [],
       activeShow: null
@@ -826,19 +828,39 @@
     ctx.fillStyle = '#05060a';
     ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
 
-    // Rich vivid ambient glows blooming across black background for the currently selected show
-    const glowA = ctx.createRadialGradient(420, 320, 30, 520, 380, 980);
-    glowA.addColorStop(0, `rgba(${r1}, ${g1}, ${b1}, 0.44)`);
-    glowA.addColorStop(0.45, `rgba(${r1}, ${g1}, ${b1}, 0.16)`);
-    glowA.addColorStop(1, 'rgba(5, 6, 10, 0)');
-    ctx.fillStyle = glowA;
+    // Smoothly track the EXACT selected show card/row so the glow lives ONLY around it
+    let targetGx = SCREEN_W * 0.5;
+    let targetGy = SCREEN_H - 69;
+    if (st.activeTab === 'home') {
+      const cW = 452, cH = 248, cGap = 38, lPad = 86;
+      if (st.homeRowFocus === 0) {
+        targetGx = lPad + st.recentIdx * (cW + cGap) - st.recentScrollX + cW * 0.5;
+        targetGy = 232 + cH * 0.5;
+      } else if (st.homeRowFocus === 1) {
+        targetGx = lPad + st.trendIdx * (cW + cGap) - st.trendScrollX + cW * 0.5;
+        targetGy = 612 + cH * 0.5;
+      }
+    } else if (st.homeRowFocus !== 2) {
+      targetGx = SCREEN_W * 0.5;
+      targetGy = Math.max(240, Math.min(880, 224 + st.baseIdx * 144 - st.baseScrollY + 62));
+    }
+    st.glowX += (targetGx - st.glowX) * 0.16;
+    st.glowY += (targetGy - st.glowY) * 0.16;
+
+    // Localized multi-stop radial glow: bright near the focused show, cleanly fading out to pure black
+    const glowNear = ctx.createRadialGradient(st.glowX, st.glowY, 60, st.glowX, st.glowY, 440);
+    glowNear.addColorStop(0.0, `rgba(${r1}, ${g1}, ${b1}, 0.62)`);
+    glowNear.addColorStop(0.38, `rgba(${r1}, ${g1}, ${b1}, 0.34)`);
+    glowNear.addColorStop(0.68, `rgba(${r1}, ${g1}, ${b1}, 0.10)`);
+    glowNear.addColorStop(1.0, 'rgba(5, 6, 10, 0)');
+    ctx.fillStyle = glowNear;
     ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
 
-    const glowB = ctx.createRadialGradient(1480, 760, 40, 1420, 700, 920);
-    glowB.addColorStop(0, `rgba(${r2}, ${g2}, ${b2}, 0.36)`);
-    glowB.addColorStop(0.5, `rgba(${r2}, ${g2}, ${b2}, 0.12)`);
-    glowB.addColorStop(1, 'rgba(5, 6, 10, 0)');
-    ctx.fillStyle = glowB;
+    const glowAccent = ctx.createRadialGradient(st.glowX + 110, st.glowY + 55, 30, st.glowX + 110, st.glowY + 55, 320);
+    glowAccent.addColorStop(0.0, `rgba(${r2}, ${g2}, ${b2}, 0.34)`);
+    glowAccent.addColorStop(0.55, `rgba(${r2}, ${g2}, ${b2}, 0.11)`);
+    glowAccent.addColorStop(1.0, 'rgba(5, 6, 10, 0)');
+    ctx.fillStyle = glowAccent;
     ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
 
     // Top-Right "VIEV +" Header + Top-Left Live Date/Time
@@ -890,7 +912,7 @@
 
       ctx.save();
       ctx.beginPath();
-      ctx.rect(0, 212, SCREEN_W, 330);
+      ctx.rect(0, 198, SCREEN_W, 355);
       ctx.clip();
       recentShows.forEach((sh, i) => {
         const cx = leftPad + i * (cardW + cardGap) - st.recentScrollX;
@@ -912,7 +934,7 @@
 
       ctx.save();
       ctx.beginPath();
-      ctx.rect(0, 592, SCREEN_W, 330);
+      ctx.rect(0, 578, SCREEN_W, 360);
       ctx.clip();
       trendingShows.forEach((sh, i) => {
         const cx = leftPad + i * (cardW + cardGap) - st.trendScrollX;
