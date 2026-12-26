@@ -4542,7 +4542,88 @@
       sxVideo.preload = 'auto';
       sxVideo.crossOrigin = 'anonymous';
       sxVideo.muted = false;
+      sxVideo.style.cssText = 'position:fixed;left:-9999px;top:-9999px;width:2px;height:2px;opacity:0.001;pointer-events:none;';
+      if (document.body && !sxVideo.parentNode) document.body.appendChild(sxVideo);
       sx.completedSlots = new Set();
+      sx._playToken = 0;
+
+      const startCinemaMediaUrl = (url, fallbackUrl) => {
+        const myToken = ++sx._playToken;
+        sx.featureSrc = url;
+        sx.adsDone = true;
+        sx.adIndex = -1;
+        sx.inIntermission = false;
+        sx.isPlaying = true;
+        try {
+          ensureCinemaAudioGraph(sx);
+          if (sx.audioEngine && sx.audioEngine.ctx && sx.audioEngine.ctx.state === 'suspended') {
+            sx.audioEngine.ctx.resume().catch(() => { });
+          }
+        } catch (_) { }
+
+        let settled = false;
+        const onReady = () => {
+          if (settled || myToken !== sx._playToken) return;
+          if (sx.video.readyState >= 2 && sx.tvOs && sx.tvOs.mode === 'loading') {
+            sx.tvOs.mode = 'playing';
+            lastSeatBarKey = '';
+          }
+        };
+
+        const cleanupListeners = () => {
+          sx.video.removeEventListener('canplay', tryStartPlay);
+          sx.video.removeEventListener('playing', onReady);
+          sx.video.removeEventListener('loadeddata', onReady);
+          sx.video.removeEventListener('error', onMediaErr);
+        };
+
+        const onMediaErr = () => {
+          if (myToken !== sx._playToken) return;
+          cleanupListeners();
+          if (fallbackUrl && fallbackUrl !== url) {
+            startCinemaMediaUrl(fallbackUrl, null);
+          } else {
+            sx.isPlaying = false;
+            if (sx.tvOs && window.vievCinemaTvOs) window.vievCinemaTvOs.returnToOsFromVideo(sx.tvOs);
+          }
+        };
+
+        const tryStartPlay = () => {
+          if (myToken !== sx._playToken) return;
+          const p = sx.video.play();
+          if (p && typeof p.then === 'function') {
+            p.then(() => {
+              onReady();
+            }).catch((err) => {
+              if (myToken !== sx._playToken) return;
+              if (err && err.name === 'NotAllowedError') {
+                sx.video.muted = true;
+                sx.video.play().then(() => {
+                  onReady();
+                  const unmuteOnce = () => {
+                    if (sx.video) sx.video.muted = false;
+                  };
+                  window.addEventListener('pointerdown', unmuteOnce, { once: true, passive: true });
+                  window.addEventListener('keydown', unmuteOnce, { once: true });
+                }).catch(onMediaErr);
+              } else if (err && err.name !== 'AbortError') {
+                onMediaErr();
+              }
+            });
+          }
+        };
+
+        sx.video.pause();
+        sx.video.muted = false;
+        sx.video.addEventListener('canplay', tryStartPlay, { once: true });
+        sx.video.addEventListener('playing', onReady);
+        sx.video.addEventListener('loadeddata', onReady);
+        sx.video.addEventListener('error', onMediaErr, { once: true });
+        sx.video.src = url;
+        sx.video.load();
+        tryStartPlay();
+      };
+      sx._startCinemaMediaUrl = startCinemaMediaUrl;
 
       sxVideo.addEventListener('playing', () => {
         if (sx.isPlaying) {
@@ -4599,7 +4680,8 @@
         broadcastCinemaSyncState(sx, 'ended');
       });
       const sxTex = new THREE.VideoTexture(sxVideo);
-      sxTex.colorSpace = THREE.SRGBColorSpace;
+      if (THREE.sRGBEncoding !== undefined) sxTex.encoding = THREE.sRGBEncoding;
+      if (THREE.SRGBColorSpace) sxTex.colorSpace = THREE.SRGBColorSpace;
       sxTex.generateMipmaps = false;
       sxTex.minFilter = THREE.LinearFilter;
       sxTex.magFilter = THREE.LinearFilter;
@@ -4659,23 +4741,13 @@
       sx.tvOs = window.vievCinemaTvOs && typeof window.vievCinemaTvOs.createHallOsState === 'function'
         ? window.vievCinemaTvOs.createHallOsState(sx.hallNum, (show) => {
           if (!show || !sx.video) return;
-          sx.featureSrc = show.src || DEFAULT_CINEMA_VIDEO_SRC;
-          sx._fallbackShowSrc = show.fallbackSrc || DEFAULT_CINEMA_VIDEO_SRC;
-          sx.adsDone = true;
-          sx.adIndex = -1;
-          sx.inIntermission = false;
-          sx.video.src = sx.featureSrc;
-          sx.video.load();
-          ensureCinemaAudioGraph(sx);
-          sx.isPlaying = true;
-          sx.video.play().catch(() => {
-            if (sx._fallbackShowSrc && sx.featureSrc !== sx._fallbackShowSrc) {
-              sx.featureSrc = sx._fallbackShowSrc;
-              sx.video.src = sx._fallbackShowSrc;
-              sx.video.load();
-              sx.video.play().catch(() => { });
-            }
-          });
+          const fb = (show.fallbackSrc && !show.fallbackSrc.match(/\.(jpg|jpeg|png|webp)$/i))
+            ? show.fallbackSrc
+            : DEFAULT_CINEMA_VIDEO_SRC;
+          sx._fallbackShowSrc = fb;
+          if (typeof sx._startCinemaMediaUrl === 'function') {
+            sx._startCinemaMediaUrl(show.src || DEFAULT_CINEMA_VIDEO_SRC, fb);
+          }
           lastSeatBarKey = '';
           broadcastCinemaSyncState(sx, 'play');
         })
@@ -5077,15 +5149,18 @@
             window.vievCinemaTvOs.powerOn(hallSx.tvOs);
           } else if (hallSx.tvOs.mode === 'playing') {
             toggleCinemaPlayback(hallSx);
-          } else {
+          } else if (hallSx.tvOs.mode === 'os') {
+            window.vievCinemaTvOs.handleNavKey(hallSx.tvOs, 'Space');
+          } else if (hallSx.tvOs.mode === 'booting') {
             window.vievCinemaTvOs.powerOff(hallSx.tvOs);
           }
           lastSeatBarKey = '';
           return;
         }
-        if (hallSx.tvOs.mode === 'playing' && (e.code === 'Escape' || e.code === 'Backspace')) {
+        if ((hallSx.tvOs.mode === 'playing' || hallSx.tvOs.mode === 'loading') && (e.code === 'Escape' || e.code === 'Backspace')) {
           e.preventDefault();
           e.stopPropagation();
+          hallSx._playToken = (hallSx._playToken || 0) + 1;
           if (hallSx.video && !hallSx.video.paused) hallSx.video.pause();
           hallSx.isPlaying = false;
           broadcastCinemaSyncState(hallSx, 'pause');
@@ -5094,9 +5169,9 @@
           return;
         }
         const isNavCode = e.code === 'ArrowLeft' || e.code === 'ArrowRight' || e.code === 'ArrowUp' || e.code === 'ArrowDown' ||
-          e.code === 'Enter' || e.code === 'Escape' || e.code === 'Backspace' ||
+          e.code === 'Enter' || e.code === 'Escape' || e.code === 'Backspace' || e.code === 'KeyP' ||
           (seatedState.active && (e.code === 'KeyW' || e.code === 'KeyA' || e.code === 'KeyS' || e.code === 'KeyD'));
-        if (isNavCode && (hallSx.tvOs.mode === 'os' || hallSx.tvOs.mode === 'booting')) {
+        if (isNavCode && (hallSx.tvOs.mode === 'os' || hallSx.tvOs.mode === 'booting' || hallSx.tvOs.mode === 'loading')) {
           if (window.vievCinemaTvOs.handleNavKey(hallSx.tvOs, e.code)) {
             e.preventDefault();
             e.stopPropagation();
@@ -5122,11 +5197,11 @@
       stageElement.addEventListener('pointerdown', (e) => {
         downPt = { x: e.clientX, y: e.clientY };
       }, { passive: true });
-      stageElement.addEventListener('pointerup', (e) => {
-        if (!isRunning || !downPt || !camera || !window.vievCinemaTvOs) return;
-        const moved = Math.hypot(e.clientX - downPt.x, e.clientY - downPt.y);
+      stageElement.addEventListener('click', (e) => {
+        if (!isRunning || !camera || !window.vievCinemaTvOs) return;
+        const moved = downPt ? Math.hypot(e.clientX - downPt.x, e.clientY - downPt.y) : 0;
         downPt = null;
-        if (moved > 8) return;
+        if (moved > 14) return;
         if (e.target && e.target.closest && (e.target.closest('button') || e.target.closest('.space-joystick-zone'))) return;
         const hallSx = camera.position.x > 6.2
           ? cinema2ScreenXState
@@ -5150,7 +5225,7 @@
           lastHudActivityMs = performance.now();
           lastSeatBarKey = '';
         }
-      }, { passive: true });
+      });
     }
 
     function onKeyUp(e) {
@@ -6791,22 +6866,32 @@
       }
     }
 
-    const tvOsActive = Boolean(insideHall && sx.tvOs && (sx.tvOs.mode === 'booting' || sx.tvOs.mode === 'os' || sx.tvOs.mode === 'closing'));
+    if (sx.tvOs && sx.tvOs.mode === 'loading' && sx.video && sx.video.readyState >= 2) {
+      sx.tvOs.mode = 'playing';
+      lastSeatBarKey = '';
+    }
+
+    const tvOsActive = Boolean(insideHall && sx.tvOs && (sx.tvOs.mode === 'booting' || sx.tvOs.mode === 'os' || sx.tvOs.mode === 'closing' || sx.tvOs.mode === 'loading'));
     if (tvOsActive && window.vievCinemaTvOs) {
       window.vievCinemaTvOs.renderFrame(sx.tvOs);
+    }
+
+    const videoReadyToShow = Boolean(sx.video && sx.video.readyState >= 2 && sx.videoMainMat);
+    if (sx.isPlaying && videoReadyToShow && sx.tex) {
+      sx.tex.needsUpdate = true;
     }
 
     const wantMainMat = (showingPreIntro || sx.inIntermission)
       ? sx.preShowMat
       : (tvOsActive && sx.tvOs.mat
         ? sx.tvOs.mat
-        : ((sx.isPlaying || (sx.tvOs && sx.tvOs.mode === 'playing')) && sx.videoMainMat ? sx.videoMainMat : sx.idleMat));
+        : ((sx.isPlaying || (sx.tvOs && sx.tvOs.mode === 'playing')) && videoReadyToShow ? sx.videoMainMat : sx.idleMat));
     if (sx.mainMesh.material !== wantMainMat) {
       sx.mainMesh.material = wantMainMat;
     }
 
     if (!sx.isDomeScreen && sx.leftWing && sx.rightWing) {
-      const wantWingVideo = sx.isPlaying && sx.screenXEnabled && sx.videoLeftWingMat && sx.videoRightWingMat;
+      const wantWingVideo = !tvOsActive && sx.isPlaying && videoReadyToShow && sx.screenXEnabled && sx.videoLeftWingMat && sx.videoRightWingMat;
       if (sx.leftWing.material !== (wantWingVideo ? sx.videoLeftWingMat : sx.idleMat)) {
         sx.leftWing.material = wantWingVideo ? sx.videoLeftWingMat : sx.idleMat;
         sx.rightWing.material = wantWingVideo ? sx.videoRightWingMat : sx.idleMat;
@@ -6988,7 +7073,7 @@
     if (seatedState.active && seatedState.seat) {
       const sx = seatedState.seat.hall === 2 ? cinema2ScreenXState : cinemaScreenXState;
       const tvMode = sx.tvOs ? sx.tvOs.mode : 'off';
-      const key = `seated:${seatedState.seat.hall}:${seatedState.seat.label}:${tvMode}`;
+      const key = `seated:${seatedState.seat.hall}:${seatedState.seat.label}:${tvMode}:${sx.isPlaying ? 1 : 0}`;
       if (lastSeatBarKey === key) return;
       lastSeatBarKey = key;
       bar.innerHTML = '';
@@ -6996,10 +7081,50 @@
 
       const lbl = document.createElement('span');
       lbl.textContent = tvMode === 'off'
-        ? `${seatedState.seat.label} · Press SPACE for VIEV +`
-        : (tvMode === 'playing' ? `${seatedState.seat.label} · ESC for VIEV +` : `${seatedState.seat.label} · VIEV +`);
+        ? `${seatedState.seat.label} · Space: VIEV +`
+        : (tvMode === 'playing' ? `${seatedState.seat.label} · Space: Pause · Esc: OS` : `${seatedState.seat.label} · Space/Enter: Play · Esc: Off`);
       lbl.style.cssText = 'color:#f3d27a;font-size:10px;font-weight:600;letter-spacing:0.04em;margin-right:3px;';
       bar.appendChild(lbl);
+
+      if (window.vievCinemaTvOs && sx.tvOs) {
+        if (tvMode === 'off' || tvMode === 'closing') {
+          const pwrBtn = document.createElement('button');
+          pwrBtn.type = 'button';
+          pwrBtn.textContent = '▶ Open VIEV +';
+          pwrBtn.style.cssText = 'padding:3px 9px;border-radius:999px;border:1px solid #f0c966;background:rgba(240,201,102,0.24);color:#ffe49e;font-size:10px;font-weight:700;cursor:pointer;';
+          pwrBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            window.vievCinemaTvOs.powerOn(sx.tvOs);
+            lastSeatBarKey = '';
+          });
+          bar.appendChild(pwrBtn);
+        } else if (tvMode === 'os') {
+          const playBtn = document.createElement('button');
+          playBtn.type = 'button';
+          playBtn.textContent = '▶ Play Selected';
+          playBtn.style.cssText = 'padding:3px 9px;border-radius:999px;border:1px solid #4ade80;background:rgba(74,222,128,0.22);color:#bbf7d0;font-size:10px;font-weight:700;cursor:pointer;';
+          playBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            window.vievCinemaTvOs.handleNavKey(sx.tvOs, 'Enter');
+            lastSeatBarKey = '';
+          });
+          bar.appendChild(playBtn);
+        } else if (tvMode === 'playing' || tvMode === 'loading') {
+          const backBtn = document.createElement('button');
+          backBtn.type = 'button';
+          backBtn.textContent = '↩ VIEV +';
+          backBtn.style.cssText = 'padding:3px 9px;border-radius:999px;border:1px solid rgba(255,255,255,0.26);background:rgba(255,255,255,0.12);color:#fff;font-size:10px;font-weight:600;cursor:pointer;';
+          backBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            sx._playToken = (sx._playToken || 0) + 1;
+            if (sx.video && !sx.video.paused) sx.video.pause();
+            sx.isPlaying = false;
+            window.vievCinemaTvOs.returnToOsFromVideo(sx.tvOs);
+            lastSeatBarKey = '';
+          });
+          bar.appendChild(backBtn);
+        }
+      }
 
       const standBtn = document.createElement('button');
       standBtn.type = 'button';

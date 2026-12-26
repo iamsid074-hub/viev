@@ -36,6 +36,7 @@
       src: 'shows/drishyam_conclusion.mp4',
       fallbackSrc: 'assets/drishyam-poster.jpg',
       posterFallback: 'assets/drishyam-poster.jpg',
+      skipFrameExtract: true,
       seekSec: 620.0,
       addedAt: '30 Nov 2026 · 10:00 PM',
       defaultLastPlayedMs: Date.now() - 1000 * 60 * 60 * 3,
@@ -230,7 +231,12 @@
       const im = new Image();
       im.crossOrigin = 'anonymous';
       im.src = show.posterFallback;
-      fallbackPosterCache[show.id] = im;
+      if (im.complete && im.naturalWidth > 0) fallbackPosterCache[show.id] = im;
+    }
+
+    if (show.skipFrameExtract) {
+      setTimeout(() => captureRealFramesSequentially(index + 1), 30);
+      return;
     }
 
     const vid = document.createElement('video');
@@ -553,7 +559,8 @@
     playTvSound('select');
     recordShowPlay(sh.id);
     st.activeShow = sh;
-    st.mode = 'playing';
+    st.mode = 'loading';
+    st.loadingStartMs = performance.now();
     st.targetFade = 1;
     if (typeof st.onPlayCallback === 'function') {
       st.onPlayCallback(sh);
@@ -570,8 +577,16 @@
   function handleNavKey(st, keyCode) {
     if (!st) return false;
 
+    if (st.mode === 'loading') {
+      if (keyCode === 'Escape' || keyCode === 'Backspace') {
+        returnToOsFromVideo(st);
+        return true;
+      }
+      return true;
+    }
+
     if (st.mode === 'booting') {
-      if (keyCode === 'Space' || keyCode === 'Escape') {
+      if (keyCode === 'Space' || keyCode === 'Escape' || keyCode === 'Backspace') {
         powerOff(st);
         return true;
       }
@@ -663,7 +678,7 @@
       return true;
     }
 
-    if (keyCode === 'Enter') {
+    if (keyCode === 'Enter' || keyCode === 'Space') {
       if (st.homeRowFocus === 2) {
         switchTab(st, st.navFocusIdx === 0 ? 'home' : 'base');
       } else {
@@ -672,7 +687,7 @@
       return true;
     }
 
-    if (keyCode === 'Escape' || keyCode === 'Backspace') {
+    if (keyCode === 'Escape' || keyCode === 'Backspace' || keyCode === 'KeyP') {
       powerOff(st);
       return true;
     }
@@ -693,6 +708,10 @@
     for (let i = st.hitRegions.length - 1; i >= 0; i--) {
       const r = st.hitRegions[i];
       if (px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h) {
+        if (r.kind === 'power') {
+          powerOff(st);
+          return true;
+        }
         if (r.kind === 'tab') {
           st.homeRowFocus = 2;
           switchTab(st, r.tab);
@@ -1189,6 +1208,23 @@
 
     st.hitRegions.push({ kind: 'tab', tab: 'home', x: navX, y: navY, w: halfW, h: navH });
     st.hitRegions.push({ kind: 'tab', tab: 'base', x: navX + halfW, y: navY, w: halfW, h: navH });
+    st.hitRegions.push({ kind: 'power', x: SCREEN_W - 260, y: 24, w: 210, h: 78 });
+
+    // If a show is currently buffering before first decoded frame, draw sleek loading bar overlay
+    if (st.mode === 'loading' && st.activeShow) {
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+      ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+      const pulse = 0.5 + 0.5 * Math.sin(nowMs * 0.006);
+      const shC = st.activeShow.glow[0] || [255, 255, 255];
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 44px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+      ctx.fillText(`Starting ${st.activeShow.title}...`, SCREEN_W / 2, SCREEN_H / 2 - 22);
+      ctx.fillStyle = `rgba(${shC[0]}, ${shC[1]}, ${shC[2]}, ${0.55 + 0.4 * pulse})`;
+      ctx.font = '600 22px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+      ctx.fillText(`${st.activeShow.subtitle} · Press ESC to return`, SCREEN_W / 2, SCREEN_H / 2 + 28);
+    }
 
     ctx.restore();
     st.tex.needsUpdate = true;

@@ -595,10 +595,18 @@ const server = http.createServer((req, res) => {
     const range = req.headers.range;
     if (range && stats.size > 0) {
       const parts = range.replace(/bytes=/, "").split("-");
-      const start = parseInt(parts[0], 10);
-      const end = parts[1] ? parseInt(parts[1], 10) : stats.size - 1;
+      const start = Math.max(0, parseInt(parts[0], 10) || 0);
+      const parsedEnd = parts[1] ? parseInt(parts[1], 10) : stats.size - 1;
+      const end = Math.min(stats.size - 1, isNaN(parsedEnd) ? stats.size - 1 : parsedEnd);
+      if (start >= stats.size || start > end) {
+        res.writeHead(416, { 'Content-Range': `bytes */${stats.size}` });
+        res.end();
+        return;
+      }
       const chunksize = (end - start) + 1;
       const file = fs.createReadStream(filePath, { start, end });
+      res.on('close', () => { try { file.destroy(); } catch (_) { } });
+      file.on('error', () => { try { if (!res.headersSent) res.writeHead(500); res.end(); } catch (_) { } });
       res.writeHead(206, {
         'Content-Range': `bytes ${start}-${end}/${stats.size}`,
         'Accept-Ranges': 'bytes',
@@ -610,6 +618,9 @@ const server = http.createServer((req, res) => {
       });
       file.pipe(res);
     } else {
+      const file = fs.createReadStream(filePath);
+      res.on('close', () => { try { file.destroy(); } catch (_) { } });
+      file.on('error', () => { try { if (!res.headersSent) res.writeHead(500); res.end(); } catch (_) { } });
       res.writeHead(200, {
         'Content-Length': stats.size,
         'Content-Type': contentType,
@@ -618,7 +629,7 @@ const server = http.createServer((req, res) => {
         'Cache-Control': 'no-cache, no-store, must-revalidate',
         'Pragma': 'no-cache'
       });
-      fs.createReadStream(filePath).pipe(res);
+      file.pipe(res);
     }
   });
 });
