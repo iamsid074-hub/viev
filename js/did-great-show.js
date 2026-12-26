@@ -136,7 +136,7 @@
     },
     {
       id: 'ch1_p1',
-      heading: 'CHAPTER 1  ·  VERSION ONE : MY SAFY’S HANDS',
+      heading: 'VERSION ONE : MY SAFY’S HANDS',
       audioSrc: 'assets/audio/did_great_ch1_p1.mp3',
       duration: 68.85,
       pauseAfterSec: 1.5,
@@ -245,7 +245,7 @@
     },
     {
       id: 'ch1_p2',
-      heading: 'CHAPTER 1  ·  VERSION ONE : MY SAFY’S HANDS',
+      heading: 'VERSION ONE : MY SAFY’S HANDS',
       keepHeadingFromPrev: true,
       audioSrc: 'assets/audio/did_great_ch1_p2.mp3',
       duration: 45.75,
