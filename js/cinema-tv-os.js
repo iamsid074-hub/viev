@@ -939,46 +939,60 @@
   }
 
   function drawNetflixStyleV(ctx, timelineT, isReverse) {
-    // Sculpted Two-Ribbon Netflix-Style "V" Emblem + Prismatic Spectrum Zoom-Through
+    // Sculpted Two-Ribbon V Emblem -> Physical V-Aperture Cinema Portal Split (NO stripes)
     const t = Math.max(0, Math.min(1, timelineT));
     const easeOut = (x) => 1 - Math.pow(1 - Math.max(0, Math.min(1, x)), 3);
-    const easeIn = (x) => Math.pow(Math.max(0, Math.min(1, x)), 2.2);
+    const easeIn = (x) => Math.pow(Math.max(0, Math.min(1, x)), 2.15);
 
     ctx.save();
     ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
 
-    // Phase breakdown along canonical 0..1 opening timeline (reversed cleanly for outro)
     const leftDraw = easeOut(t / 0.24);
     const rightDraw = easeOut((t - 0.12) / 0.25);
-    const glowPhase = Math.sin(Math.min(1, Math.max(0, (t - 0.28) / 0.34)) * Math.PI);
-    const zoomPhase = Math.max(0, Math.min(1, (t - 0.56) / 0.44));
-    const zoomScale = 0.96 + easeOut(Math.min(1, t / 0.56)) * 0.10 + easeIn(zoomPhase) * 11.5;
+    const glowPhase = Math.sin(Math.min(1, Math.max(0, (t - 0.26) / 0.34)) * Math.PI);
+    const splitPhase = Math.max(0, Math.min(1, (t - 0.54) / 0.46));
+    const splitEase = easeIn(splitPhase);
 
-    // Master fade at entry/exit edges so opening & closing feel silky
     let edgeAlpha = 1;
-    if (!isReverse && t > 0.88) {
-      edgeAlpha = Math.max(0, 1 - (t - 0.88) / 0.12);
+    if (!isReverse && t > 0.86) {
+      edgeAlpha = Math.max(0, 1 - (t - 0.86) / 0.14);
     } else if (isReverse && t < 0.10) {
       edgeAlpha = Math.max(0, t / 0.10);
     }
 
-    // Soft Crimson floor & backdrop glow beneath the V
-    const glowAlpha = (0.16 + 0.24 * glowPhase) * (1 - zoomPhase * 0.7) * edgeAlpha;
-    if (glowAlpha > 0.005) {
-      const bgGlow = ctx.createRadialGradient(SCREEN_W / 2, SCREEN_H / 2 + 12, 20, SCREEN_W / 2, SCREEN_H / 2 + 12, 460);
-      bgGlow.addColorStop(0.0, `rgba(229, 9, 20, ${glowAlpha.toFixed(3)})`);
-      bgGlow.addColorStop(0.45, `rgba(145, 6, 16, ${(glowAlpha * 0.45).toFixed(3)})`);
+    // Center crimson-gold aura + expanding V-portal horizon depth (no vertical lines)
+    const haloAlpha = (0.14 + 0.30 * glowPhase) * (1 - splitPhase * 0.45) * edgeAlpha;
+    if (haloAlpha > 0.005) {
+      const bgGlow = ctx.createRadialGradient(SCREEN_W / 2, SCREEN_H / 2 + 12, 20, SCREEN_W / 2, SCREEN_H / 2 + 12, 520 + splitEase * 440);
+      bgGlow.addColorStop(0.0, `rgba(255, 210, 140, ${(haloAlpha * 0.42).toFixed(3)})`);
+      bgGlow.addColorStop(0.28, `rgba(229, 9, 20, ${haloAlpha.toFixed(3)})`);
+      bgGlow.addColorStop(0.65, `rgba(120, 4, 14, ${(haloAlpha * 0.38).toFixed(3)})`);
       bgGlow.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = bgGlow;
       ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
     }
 
-    ctx.save();
-    ctx.translate(SCREEN_W / 2, SCREEN_H / 2);
-    ctx.scale(zoomScale, zoomScale);
+    // Subtle horizontal anamorphic cinema lens flare across apex during launch impulse
+    if (t > 0.36 && t < 0.82) {
+      const flareT = Math.sin(((t - 0.36) / 0.46) * Math.PI);
+      const flareW = 480 + flareT * 1160;
+      const fx = SCREEN_W / 2 - flareW / 2;
+      const fy = SCREEN_H / 2 + 140 - splitEase * 120;
+      const fGrad = ctx.createLinearGradient(fx, fy, fx + flareW, fy);
+      fGrad.addColorStop(0.0, 'rgba(0,0,0,0)');
+      fGrad.addColorStop(0.35, `rgba(229, 20, 32, ${(0.24 * flareT * edgeAlpha).toFixed(3)})`);
+      fGrad.addColorStop(0.50, `rgba(255, 232, 185, ${(0.62 * flareT * edgeAlpha).toFixed(3)})`);
+      fGrad.addColorStop(0.65, `rgba(229, 20, 32, ${(0.24 * flareT * edgeAlpha).toFixed(3)})`);
+      fGrad.addColorStop(1.0, 'rgba(0,0,0,0)');
+      ctx.fillStyle = fGrad;
+      ctx.fillRect(fx, fy - 4, flareW, 8);
+    }
 
-    // Sculpted V Ribbon Dimensions
+    const baseScale = 0.96 + easeOut(Math.min(1, t / 0.54)) * 0.12 + splitEase * 0.95;
+    const armSplitX = splitEase * 940;
+    const ribbonOpacity = Math.max(0, (1 - Math.pow(splitPhase, 1.55)) * edgeAlpha);
+
     const apexY = 205;
     const topY = -205;
     const leftOuterTopX = -168;
@@ -988,11 +1002,11 @@
     const rightInnerTopX = 96;
     const rightOuterTopX = 168;
 
-    const ribbonOpacity = Math.max(0, (1 - Math.pow(zoomPhase, 1.35)) * edgeAlpha);
-
-    // 1. Left Crimson Arm (\) - sweeps smoothly down to V-apex
+    // 1. Left Crimson Arm (\) - opens smoothly leftward like a physical V-aperture blast wing
     if (leftDraw > 0.01 && ribbonOpacity > 0.01) {
       ctx.save();
+      ctx.translate(SCREEN_W / 2 - armSplitX, SCREEN_H / 2);
+      ctx.scale(baseScale, baseScale);
       ctx.globalAlpha = ribbonOpacity;
       const curBotY = topY + (apexY - topY) * leftDraw;
       const curApexOuter = leftOuterTopX + (apexOuterL - leftOuterTopX) * leftDraw;
@@ -1014,10 +1028,12 @@
       ctx.restore();
     }
 
-    // 2. Folded 3D Crease Shadow between Left Arm and overlapping Right Arm
-    if (rightDraw > 0.02 && ribbonOpacity > 0.01) {
+    // 2. Folded 3D Crease Shadow near V-apex before aperture splits open
+    if (rightDraw > 0.02 && splitPhase < 0.25 && ribbonOpacity > 0.01) {
       ctx.save();
-      ctx.globalAlpha = Math.min(1, rightDraw * 1.4) * ribbonOpacity * 0.72;
+      ctx.translate(SCREEN_W / 2, SCREEN_H / 2);
+      ctx.scale(baseScale, baseScale);
+      ctx.globalAlpha = Math.min(1, rightDraw * 1.4) * ribbonOpacity * (1 - splitPhase * 4) * 0.72;
       ctx.beginPath();
       ctx.moveTo(apexOuterL, apexY);
       ctx.lineTo(apexOuterR, apexY);
@@ -1032,9 +1048,11 @@
       ctx.restore();
     }
 
-    // 3. Right Luminous Vermilion Arm (/) - sweeps cleanly upward from apex to top-right
+    // 3. Right Luminous Vermilion Arm (/) - opens smoothly rightward like twin V-wing
     if (rightDraw > 0.01 && ribbonOpacity > 0.01) {
       ctx.save();
+      ctx.translate(SCREEN_W / 2 + armSplitX, SCREEN_H / 2);
+      ctx.scale(baseScale, baseScale);
       ctx.globalAlpha = ribbonOpacity;
       const curTopY = apexY - (apexY - topY) * rightDraw;
       const curTopInnerX = apexOuterL + (rightInnerTopX - apexOuterL) * rightDraw;
@@ -1057,9 +1075,8 @@
       ctx.fillStyle = gradR;
       ctx.fill();
 
-      // Subtle glossy edge highlight along outer right arm
-      ctx.strokeStyle = 'rgba(255, 195, 200, 0.25)';
-      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = 'rgba(255, 224, 190, 0.36)';
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
       ctx.moveTo(apexOuterR, apexY);
       ctx.lineTo(curTopOuterX, curTopY);
@@ -1067,62 +1084,29 @@
       ctx.restore();
     }
 
-    ctx.restore(); // undo V transform
-
-    // 4. Signature Netflix Prismatic Vertical Spectrum Ribbons (during Zoom-Through / Reverse Collapse)
-    if (zoomPhase > 0.02) {
-      const palette = [
-        [229, 9, 20],
-        [255, 42, 56],
-        [255, 108, 36],
-        [250, 204, 21],
-        [168, 85, 247],
-        [56, 189, 248],
-        [255, 255, 255]
-      ];
-      const count = 42;
-      const specAlpha = Math.sin(Math.min(1, zoomPhase) * Math.PI) * edgeAlpha;
-      if (specAlpha > 0.005) {
-        ctx.save();
-        for (let i = 0; i < count; i++) {
-          const frac = (i / (count - 1)) * 2 - 1; // -1 .. +1
-          const spreadX = frac * (165 + Math.pow(zoomPhase, 1.35) * 980);
-          const col = palette[i % palette.length];
-          const w = (i % 5 === 0 ? 18 : (i % 2 === 0 ? 10 : 5)) * (1 + zoomPhase * 2.4);
-          const h = 440 + Math.pow(zoomPhase, 1.1) * 920;
-          const x = SCREEN_W / 2 + spreadX - w / 2;
-          const y = SCREEN_H / 2 - h / 2;
-          const grad = ctx.createLinearGradient(x, y, x, y + h);
-          const a = (i % 3 === 0 ? 0.85 : 0.52) * specAlpha;
-          grad.addColorStop(0.0, 'rgba(0,0,0,0)');
-          grad.addColorStop(0.22, `rgba(${col[0]}, ${col[1]}, ${col[2]}, ${a.toFixed(3)})`);
-          grad.addColorStop(0.50, `rgba(${col[0]}, ${col[1]}, ${col[2]}, ${Math.min(1, a * 1.25).toFixed(3)})`);
-          grad.addColorStop(0.78, `rgba(${col[0]}, ${col[1]}, ${col[2]}, ${a.toFixed(3)})`);
-          grad.addColorStop(1.0, 'rgba(0,0,0,0)');
-          ctx.fillStyle = grad;
-          ctx.fillRect(x, y, w, h);
-        }
-        ctx.restore();
-      }
-    }
-
     ctx.restore();
   }
 
   function renderFrame(st) {
     if (!st || !st.ctx || !st.tex) return;
-    if (st.mode === 'off' || st.mode === 'playing') return;
+    if (st.mode === 'off' || st.mode === 'playing') {
+      st.vAnimT = 0;
+      return;
+    }
 
     const nowMs = performance.now();
 
-    // Signature Netflix-Style Opening "V" Animation (~2.65s) before show playback
+    // Signature Physical 4D Opening "V" Animation (~2.65s) before show playback
     if (st.mode === 'v_intro') {
       const elapsed = (nowMs - st.vIntroStartMs) / 1000;
       const dur = 2.65;
-      drawNetflixStyleV(st.ctx, elapsed / dur, false);
+      const progress = Math.max(0, Math.min(1, elapsed / dur));
+      st.vAnimT = progress;
+      drawNetflixStyleV(st.ctx, progress, false);
       st.tex.needsUpdate = true;
       if (elapsed >= dur) {
         st.mode = 'loading';
+        st.vAnimT = 0;
         st.loadingStartMs = nowMs;
         if (typeof st.onVIntroDoneCallback === 'function') {
           st.onVIntroDoneCallback(st.activeShow);
@@ -1131,18 +1115,21 @@
       return;
     }
 
-    // Reverse Netflix-Style Closing "V" Animation (~1.45s) back to VIEV + OS
+    // Reverse Physical 4D Closing "V" Animation (~1.45s) back to VIEV + OS
     if (st.mode === 'v_outro') {
       const elapsed = (nowMs - st.vOutroStartMs) / 1000;
       const dur = 1.45;
-      const revTimeline = 1 - Math.min(1, elapsed / dur);
+      const revTimeline = Math.max(0, Math.min(1, 1 - elapsed / dur));
+      st.vAnimT = revTimeline;
       drawNetflixStyleV(st.ctx, revTimeline, true);
       st.tex.needsUpdate = true;
       if (elapsed >= dur) {
+        st.vAnimT = 0;
         returnToOsFromVideo(st);
       }
       return;
     }
+    st.vAnimT = 0;
 
     st.masterFade += (st.targetFade - st.masterFade) * 0.14;
     if (st.mode === 'closing' && st.masterFade < 0.02) {
