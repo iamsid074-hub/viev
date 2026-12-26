@@ -7242,54 +7242,16 @@
     };
 
     if (seatedState.active && seatedState.seat) {
-      const sx = seatedState.seat.hall === 2 ? cinema2ScreenXState : cinemaScreenXState;
-      const tvMode = sx.tvOs ? sx.tvOs.mode : 'off';
-      const key = `seated:${seatedState.seat.hall}:${seatedState.seat.label}:${tvMode}:${sx.isPlaying ? 1 : 0}`;
+      const key = `seatedOnly:${seatedState.seat.hall}:${seatedState.seat.label}`;
       if (lastSeatBarKey === key) return;
       lastSeatBarKey = key;
       bar.innerHTML = '';
       bar.style.display = 'flex';
 
-      const lbl = document.createElement('span');
-      lbl.textContent = tvMode === 'off'
-        ? `${seatedState.seat.label} · Space: VIEV +`
-        : (tvMode === 'playing' ? `${seatedState.seat.label} · Space: Pause · Esc: OS` : `${seatedState.seat.label} · Space/Enter: Play · Esc: Off`);
-      lbl.style.cssText = 'color:#f3d27a;font-size:10px;font-weight:600;letter-spacing:0.04em;margin-right:3px;';
-      bar.appendChild(lbl);
-
-      if (window.vievCinemaTvOs && sx.tvOs) {
-        if (tvMode === 'off' || tvMode === 'closing') {
-          const pwrBtn = document.createElement('button');
-          pwrBtn.type = 'button';
-          pwrBtn.textContent = '▶ Open VIEV +';
-          pwrBtn.style.cssText = 'padding:3px 9px;border-radius:999px;border:1px solid #f0c966;background:rgba(240,201,102,0.24);color:#ffe49e;font-size:10px;font-weight:700;cursor:pointer;';
-          pwrBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            window.vievCinemaTvOs.powerOn(sx.tvOs);
-            lastSeatBarKey = '';
-          });
-          bar.appendChild(pwrBtn);
-        } else if (tvMode === 'playing' || tvMode === 'loading' || tvMode === 'v_intro') {
-          const backBtn = document.createElement('button');
-          backBtn.type = 'button';
-          backBtn.textContent = '↩ VIEV +';
-          backBtn.style.cssText = 'padding:3px 9px;border-radius:999px;border:1px solid rgba(255,255,255,0.26);background:rgba(255,255,255,0.12);color:#fff;font-size:10px;font-weight:600;cursor:pointer;';
-          backBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            sx._playToken = (sx._playToken || 0) + 1;
-            if (sx.video && !sx.video.paused) sx.video.pause();
-            sx.isPlaying = false;
-            window.vievCinemaTvOs.startShowOutro(sx.tvOs);
-            lastSeatBarKey = '';
-          });
-          bar.appendChild(backBtn);
-        }
-      }
-
       const standBtn = document.createElement('button');
       standBtn.type = 'button';
       standBtn.textContent = 'Stand Up';
-      standBtn.style.cssText = 'padding:3px 8px;border-radius:999px;border:1px solid rgba(255,255,255,0.22);background:rgba(255,255,255,0.12);color:#fff;font-size:10px;font-weight:600;cursor:pointer;';
+      standBtn.style.cssText = 'padding:3px 10px;border-radius:999px;border:1px solid rgba(255,255,255,0.22);background:rgba(255,255,255,0.12);color:#fff;font-size:10px;font-weight:600;cursor:pointer;';
       standBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         standUpFromSeat();
