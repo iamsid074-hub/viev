@@ -32,7 +32,7 @@
   let walkStepTime = 0;
   const isMobileDevice = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
     (('ontouchstart' in window || navigator.maxTouchPoints > 0) && Math.min(window.innerWidth, window.innerHeight) <= 950);
-  const WALK_SPEED = isMobileDevice ? 0.175 : 0.22; // Crisp brisk speed directly on W/A/S/D without Shift
+  const WALK_SPEED = isMobileDevice ? 0.175 : 0.24; // Crisp brisk speed directly on W/A/S/D with zero Shift needed
   let lastMovePerfMs = performance.now();
 
   // Keyboard Movement State (Desktop / Laptop)
@@ -5226,23 +5226,26 @@
   }
 
   /**
-   * Laptop / Desktop Keyboard Controls (W/A/S/D & Arrow Keys + Shift)
+   * Laptop / Desktop Keyboard Controls (W/A/S/D & Arrow Keys — zero Shift dependency)
    * Simultaneous Multi-Key Support: W+A, W+D, S+A, S+D diagonal walking
    */
   function setupKeyboardControls() {
     function getKeyAction(e) {
       const code = e.code || '';
       const key = (e.key || '').toLowerCase();
-      if (code === 'KeyW' || key === 'w' || code === 'ArrowUp' || key === 'arrowup') return 'forward';
-      if (code === 'KeyS' || key === 's' || code === 'ArrowDown' || key === 'arrowdown') return 'backward';
-      if (code === 'KeyA' || key === 'a' || code === 'ArrowLeft' || key === 'arrowleft') return 'left';
-      if (code === 'KeyD' || key === 'd' || code === 'ArrowRight' || key === 'arrowright') return 'right';
-      if (code === 'ShiftLeft' || code === 'ShiftRight' || key === 'shift') return 'sprint';
+      const kc = e.keyCode || e.which || 0;
+      if (code === 'KeyW' || key === 'w' || kc === 87 || code === 'ArrowUp' || key === 'arrowup' || kc === 38) return 'forward';
+      if (code === 'KeyS' || key === 's' || kc === 83 || code === 'ArrowDown' || key === 'arrowdown' || kc === 40) return 'backward';
+      if (code === 'KeyA' || key === 'a' || kc === 65 || code === 'ArrowLeft' || key === 'arrowleft' || kc === 37) return 'left';
+      if (code === 'KeyD' || key === 'd' || kc === 68 || code === 'ArrowRight' || key === 'arrowright' || kc === 39) return 'right';
       return null;
     }
 
     function onKeyDown(e) {
       if (!isRunning) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const tag = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
+      if (tag === 'input' || tag === 'textarea') return;
       const hallSx = (camera && camera.position.x > 6.2)
         ? cinema2ScreenXState
         : ((camera && camera.position.z < -76.2 && camera.position.x <= 6.0) ? cinemaScreenXState : null);
@@ -5251,6 +5254,7 @@
         if (e.code === 'Space') {
           e.preventDefault();
           e.stopPropagation();
+          e.stopImmediatePropagation();
           lastHudActivityMs = performance.now();
           if (hallSx.tvOs.mode === 'off' || hallSx.tvOs.mode === 'closing') {
             window.vievCinemaTvOs.powerOn(hallSx.tvOs);
@@ -5267,6 +5271,7 @@
         if ((hallSx.tvOs.mode === 'playing' || hallSx.tvOs.mode === 'loading' || hallSx.tvOs.mode === 'v_intro') && (e.code === 'Escape' || e.code === 'Backspace')) {
           e.preventDefault();
           e.stopPropagation();
+          e.stopImmediatePropagation();
           hallSx._playToken = (hallSx._playToken || 0) + 1;
           if (hallSx.video && !hallSx.video.paused) hallSx.video.pause();
           hallSx.isPlaying = false;
@@ -5282,6 +5287,7 @@
           if (window.vievCinemaTvOs.handleNavKey(hallSx.tvOs, e.code)) {
             e.preventDefault();
             e.stopPropagation();
+            e.stopImmediatePropagation();
             lastHudActivityMs = performance.now();
             return;
           }
@@ -5293,6 +5299,7 @@
         keysPressed[action] = true;
         e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation();
       }
     }
 
@@ -5338,8 +5345,10 @@
       const action = getKeyAction(e);
       if (action) {
         keysPressed[action] = false;
-        e.preventDefault();
-        e.stopPropagation();
+        if (isRunning) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
       }
     }
 
@@ -5351,9 +5360,12 @@
       keysPressed.sprint = false;
     }
 
-    window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('keyup', onKeyUp, true);
     window.addEventListener('blur', onWindowBlur);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) onWindowBlur();
+    });
   }
 
   /**
@@ -5464,7 +5476,7 @@
       lastMovePerfMs = nowMoveMs;
       const frameScale = moveDt * 60;
       const joySprintBoost = (isMobileDevice && Math.hypot(joyX, joyY) > 0.72) ? 1.45 : 1.0;
-      const currentSpeed = (keysPressed.sprint ? WALK_SPEED * 1.45 : WALK_SPEED) * joySprintBoost * frameScale;
+      const currentSpeed = WALK_SPEED * joySprintBoost * frameScale;
       const yaw = camera.rotation.y;
 
       // Direction vectors in X-Z ground plane
@@ -5688,7 +5700,7 @@
       }
 
       // Subtle natural human walking head bob smoothly tracking upstairs elevation
-      walkStepTime += keysPressed.sprint ? 0.22 : 0.14;
+      walkStepTime += 0.16;
       const targetEyeY = baseFloorY + cameraY + Math.sin(walkStepTime) * 0.022;
       camera.position.y += (targetEyeY - camera.position.y) * 0.16;
     } else {
