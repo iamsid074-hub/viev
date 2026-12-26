@@ -22,11 +22,11 @@
       duration: '03:29',
       src: 'video/WhatsApp%20Video%202026-12-15%20at%203.29.08%20AM.mp4',
       fallbackSrc: 'video/WhatsApp%20Video%202026-12-15%20at%203.29.08%20AM.mp4',
-      seekSec: 6.0,
+      seekSec: 28.0,
       addedAt: '26 Dec 2026 · 03:29 AM',
       defaultLastPlayedMs: Date.now() - 1000 * 60 * 25,
       defaultPlays: 7,
-      glow: [[99, 102, 241], [56, 189, 248]]
+      glow: [[255, 168, 212], [255, 200, 232]] // Light Pink
     },
     {
       id: 'chhod_diya',
@@ -35,11 +35,11 @@
       duration: '04:08',
       src: 'video/exxclusive.mp4',
       fallbackSrc: 'video/exxclusive.mp4',
-      seekSec: 10.0,
+      seekSec: 18.0,
       addedAt: '24 Oct 2026 · 11:47 PM',
       defaultLastPlayedMs: Date.now() - 1000 * 60 * 60 * 4,
       defaultPlays: 11,
-      glow: [[244, 63, 94], [251, 113, 133]]
+      glow: [[255, 132, 148], [255, 175, 185]] // Light Red
     },
     {
       id: 'drishyam_conclusion',
@@ -49,11 +49,11 @@
       src: 'shows/drishyam_conclusion.mp4',
       fallbackSrc: 'video/WhatsApp%20Video%202026-12-15%20at%203.29.08%20AM.mp4',
       posterFallback: 'assets/drishyam-poster.jpg',
-      seekSec: 18.0,
+      seekSec: 120.0,
       addedAt: '30 Nov 2026 · 10:00 PM',
       defaultLastPlayedMs: Date.now() - 1000 * 60 * 60 * 18,
       defaultPlays: 14,
-      glow: [[245, 158, 11], [234, 88, 12]]
+      glow: [[255, 180, 112], [255, 208, 156]] // Light Orange
     },
     {
       id: 'show_cosmic_horizon',
@@ -62,11 +62,11 @@
       duration: '00:42',
       src: 'shows/109411-684053763_medium.mp4',
       fallbackSrc: 'assets/video/corridor_led.mp4',
-      seekSec: 3.0,
+      seekSec: 5.0,
       addedAt: '12 Dec 2026 · 08:30 PM',
       defaultLastPlayedMs: Date.now() - 1000 * 60 * 60 * 36,
       defaultPlays: 6,
-      glow: [[16, 185, 129], [56, 189, 248]]
+      glow: [[204, 160, 255], [224, 195, 255]] // Light Purple
     },
     {
       id: 'show_midnight_drift',
@@ -75,11 +75,11 @@
       duration: '00:28',
       src: 'shows/204652-925146264_medium.mp4',
       fallbackSrc: 'assets/video/shop2_led.mp4',
-      seekSec: 2.5,
+      seekSec: 4.0,
       addedAt: '08 Dec 2026 · 09:15 PM',
       defaultLastPlayedMs: Date.now() - 1000 * 60 * 60 * 60,
       defaultPlays: 5,
-      glow: [[168, 85, 247], [236, 72, 153]]
+      glow: [[245, 248, 255], [220, 228, 242]] // Soft White
     },
     {
       id: 'show_october_cut',
@@ -88,17 +88,45 @@
       duration: '03:15',
       src: 'video/video_20261024_234728.mp4',
       fallbackSrc: 'assets/video/shop3_led.mp4',
-      seekSec: 5.0,
+      seekSec: 12.0,
       addedAt: '24 Oct 2026 · 11:47 PM',
       defaultLastPlayedMs: Date.now() - 1000 * 60 * 60 * 90,
       defaultPlays: 4,
-      glow: [[59, 130, 246], [99, 102, 241]]
+      glow: [[255, 155, 195], [215, 175, 255]] // Light Pink-Purple
     }
   ];
 
-  // Preload Top Hero Banner (exact 2000x750 / 8:3 aspect)
+  // Preload Top Hero Banner (exact 2000x750) + crush dark JPEG macroblocks to pure #010103 OLED black
+  let heroCleanCanvas = null;
   const heroBannerImg = new Image();
   heroBannerImg.crossOrigin = 'anonymous';
+  heroBannerImg.onload = () => {
+    try {
+      const cw = heroBannerImg.naturalWidth || 2000;
+      const ch = heroBannerImg.naturalHeight || 750;
+      const hc = document.createElement('canvas');
+      hc.width = cw;
+      hc.height = ch;
+      const hCtx = hc.getContext('2d', { willReadFrequently: true });
+      hCtx.drawImage(heroBannerImg, 0, 0, cw, ch);
+      const imgData = hCtx.getImageData(0, 0, cw, ch);
+      const px = imgData.data;
+      for (let i = 0; i < px.length; i += 4) {
+        const mx = Math.max(px[i], px[i + 1], px[i + 2]);
+        if (mx <= 8) {
+          px[i] = 1; px[i + 1] = 1; px[i + 2] = 3;
+        } else if (mx < 30) {
+          const t = (mx - 8) / 22;
+          const k = t * t * (3 - 2 * t); // smoothstep eliminates JPEG dark blocks completely
+          px[i] = Math.round(1 + (px[i] - 1) * k);
+          px[i + 1] = Math.round(1 + (px[i + 1] - 1) * k);
+          px[i + 2] = Math.round(3 + (px[i + 2] - 3) * k);
+        }
+      }
+      hCtx.putImageData(imgData, 0, 0);
+      heroCleanCanvas = hc;
+    } catch (_) { }
+  };
   heroBannerImg.src = 'assets/viev-hero-banner.jpg';
 
   // Persistent watch stats
@@ -211,7 +239,7 @@
 
     vid.addEventListener('loadedmetadata', () => {
       const dur = isFinite(vid.duration) ? vid.duration : 10;
-      const targetSec = Math.max(0.8, Math.min(dur * 0.25, show.seekSec || 4.0));
+      const targetSec = Math.max(1.2, Math.min(dur * 0.42, show.seekSec || 8.0));
       try {
         vid.currentTime = targetSec;
       } catch (_) {
@@ -229,7 +257,6 @@
         const tCtx = tc.getContext('2d', { willReadFrequently: true });
         tCtx.drawImage(vid, 0, 0, 640, 360);
         realThumbCache[show.id] = tc;
-        extractShowGlowFromCanvas(show, tCtx, 640, 360);
       } catch (_) { }
       done();
     }, { once: true });
@@ -663,12 +690,12 @@
   }
 
   // -------------------------------------------------------------------------
-  // 60fps OLED Black Apple TV Renderer (1920x1080)
+  // 60fps Extreme OLED Black Apple TV Renderer (Clean Cards + Below-Card Text)
   // -------------------------------------------------------------------------
-  function drawShowCard(ctx, st, show, x, y, w, h, isFocused, badgeText) {
-    const scaleKey = `${show.id}_${badgeText || 'c'}`;
+  function drawShowCard(ctx, st, show, x, y, w, h, isFocused, rowKey) {
+    const scaleKey = `${show.id}_${rowKey || 'c'}`;
     const curScale = st.cardScales[scaleKey] || 1.0;
-    const targetScale = isFocused ? 1.07 : 1.0;
+    const targetScale = isFocused ? 1.05 : 1.0;
     const nextScale = curScale + (targetScale - curScale) * 0.20;
     st.cardScales[scaleKey] = nextScale;
 
@@ -677,84 +704,61 @@
     const dx = x - (dw - w) / 2;
     const dy = y - (dh - h) / 2;
     const c1 = show.glow[0];
-    const c2 = show.glow[1];
 
     ctx.save();
     if (isFocused) {
-      ctx.shadowColor = `rgba(${c1[0]}, ${c1[1]}, ${c1[2]}, 0.72)`;
-      ctx.shadowBlur = 46;
-      ctx.shadowOffsetY = 14;
-    } else {
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
-      ctx.shadowBlur = 18;
+      ctx.shadowColor = `rgba(${c1[0]}, ${c1[1]}, ${c1[2]}, 0.42)`;
+      ctx.shadowBlur = 24;
       ctx.shadowOffsetY = 8;
+    } else {
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.70)';
+      ctx.shadowBlur = 14;
+      ctx.shadowOffsetY = 6;
     }
 
-    roundRectPath(ctx, dx, dy, dw, dh, 24);
-    ctx.fillStyle = '#0c0e14';
+    roundRectPath(ctx, dx, dy, dw, dh, 20);
+    ctx.fillStyle = '#07080c';
     ctx.fill();
     ctx.restore();
 
+    // Pure clean artwork inside the rounded-rectangle card (NO text or badges inside)
     ctx.save();
-    roundRectPath(ctx, dx, dy, dw, dh, 24);
+    roundRectPath(ctx, dx, dy, dw, dh, 20);
     ctx.clip();
 
-    // Subtle colored ambient backdrop while real frame loads
-    const grad = ctx.createLinearGradient(dx, dy, dx + dw, dy + dh);
-    grad.addColorStop(0, `rgb(${Math.round(c1[0] * 0.24)}, ${Math.round(c1[1] * 0.24)}, ${Math.round(c1[2] * 0.24)})`);
-    grad.addColorStop(1, '#090b10');
-    ctx.fillStyle = grad;
+    ctx.fillStyle = '#08090e';
     ctx.fillRect(dx, dy, dw, dh);
-
-    // Real video frame thumbnail extracted from actual show video!
-    drawThumbArtwork(ctx, show, dx, dy, dw, dh, isFocused ? 1.0 : 0.78);
-
-    // Bottom dark gradient scrim
-    const scrim = ctx.createLinearGradient(dx, dy + dh * 0.35, dx, dy + dh);
-    scrim.addColorStop(0, 'rgba(5, 6, 10, 0.0)');
-    scrim.addColorStop(0.55, 'rgba(5, 6, 10, 0.52)');
-    scrim.addColorStop(1, 'rgba(4, 5, 8, 0.94)');
-    ctx.fillStyle = scrim;
-    ctx.fillRect(dx, dy, dw, dh);
-
-    if (badgeText) {
-      ctx.font = 'bold 14px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
-      const tw = ctx.measureText(badgeText).width;
-      ctx.fillStyle = isFocused ? `rgba(${c1[0]}, ${c1[1]}, ${c1[2]}, 0.92)` : 'rgba(8, 10, 15, 0.78)';
-      roundRectPath(ctx, dx + 18, dy + 16, tw + 28, 28, 14);
-      ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(badgeText, dx + 32, dy + 30);
-    }
-
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 26px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
-    ctx.fillText(show.title, dx + 22, dy + dh - 44, dw - 44);
-
-    ctx.fillStyle = isFocused ? `rgba(${Math.round(c2[0] * 0.4 + 150)}, ${Math.round(c2[1] * 0.4 + 150)}, ${Math.round(c2[2] * 0.4 + 150)}, 0.92)` : 'rgba(255, 255, 255, 0.68)';
-    ctx.font = '600 16px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
-    ctx.fillText(`${show.subtitle}  ·  ${show.duration}`, dx + 22, dy + dh - 18, dw - 44);
-
+    drawThumbArtwork(ctx, show, dx, dy, dw, dh, isFocused ? 1.0 : 0.84);
     ctx.restore();
 
-    // Glowing specular rim border
+    // Crisp rim border on card
     ctx.save();
-    roundRectPath(ctx, dx, dy, dw, dh, 24);
+    roundRectPath(ctx, dx, dy, dw, dh, 20);
     if (isFocused) {
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
-      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = `rgba(${c1[0]}, ${c1[1]}, ${c1[2]}, 0.85)`;
+      ctx.lineWidth = 3.0;
     } else {
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.10)';
+      ctx.lineWidth = 1.2;
     }
     ctx.stroke();
     ctx.restore();
 
-    return { x: dx, y: dy, w: dw, h: dh };
+    // Title & Subtitle cleanly BELOW the card (Apple TV style)
+    const labelBaseY = y + h + 26;
+    ctx.save();
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = isFocused ? '#ffffff' : 'rgba(255, 255, 255, 0.88)';
+    ctx.font = 'bold 22px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+    ctx.fillText(show.title, x + 2, labelBaseY, w - 4);
+
+    ctx.fillStyle = isFocused ? `rgba(${c1[0]}, ${c1[1]}, ${c1[2]}, 0.88)` : 'rgba(255, 255, 255, 0.50)';
+    ctx.font = '500 17px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+    ctx.fillText(`${show.subtitle} · ${show.duration}`, x + 2, labelBaseY + 25, w - 4);
+    ctx.restore();
+
+    return { x: dx, y: dy, w: dw, h: dh + 60 };
   }
 
   function renderFrame(st) {
@@ -838,39 +842,40 @@
       if (st.homeRowFocus === 0) st.lastHomeCardRow = 0;
       else if (st.homeRowFocus === 1) st.lastHomeCardRow = 1;
     }
-    const targetHomeScrollY = st.lastHomeCardRow === 1 ? 355 : 0;
+    const targetHomeScrollY = st.lastHomeCardRow === 1 ? 375 : 0;
     st.homeScrollY += (targetHomeScrollY - st.homeScrollY) * 0.16;
 
-    const HERO_H = 720;
-    const hCardW = 420, hCardH = 228, hCardGap = 36, hLeftPad = 86;
-    const RECENT_HEAD_Y = 668;
-    const RECENT_CARD_Y = 696;
-    const TREND_HEAD_Y = 1002;
-    const TREND_CARD_Y = 1030;
+    const HERO_H = 690;
+    const hCardW = 412, hCardH = 222, hCardGap = 36, hLeftPad = 86;
+    const RECENT_HEAD_Y = 636;
+    const RECENT_CARD_Y = 662;
+    const TREND_HEAD_Y = 996;
+    const TREND_CARD_Y = 1022;
 
-    // Deep OLED Black canvas
-    ctx.fillStyle = '#05060a';
+    // Extreme Dark Pitch-Black OLED Canvas
+    ctx.fillStyle = '#010103';
     ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
 
-    // Draw Top Hero Banner smoothly scrolling out as user moves down to Trending
+    // Draw De-blocked Top Hero Banner smoothly scrolling out as user moves down to Trending
     if (st.tabSlideT < 0.98) {
       ctx.save();
       ctx.globalAlpha = (1 - st.tabSlideT) * st.masterFade;
       ctx.translate(-st.tabSlideT * 180, -st.homeScrollY);
-      if (heroBannerImg.complete && heroBannerImg.naturalWidth > 0) {
-        ctx.drawImage(heroBannerImg, 0, 0, SCREEN_W, HERO_H);
+      const heroSrc = heroCleanCanvas || (heroBannerImg.complete && heroBannerImg.naturalWidth > 0 ? heroBannerImg : null);
+      if (heroSrc) {
+        ctx.drawImage(heroSrc, 0, 0, SCREEN_W, 720);
       }
-      // Smooth bottom black fade so Hero melts seamlessly into Recently Watching
-      const heroFade = ctx.createLinearGradient(0, HERO_H - 250, 0, HERO_H + 12);
-      heroFade.addColorStop(0.0, 'rgba(5, 6, 10, 0.0)');
-      heroFade.addColorStop(0.55, 'rgba(5, 6, 10, 0.65)');
-      heroFade.addColorStop(1.0, 'rgba(5, 6, 10, 1.0)');
+      // Smooth bottom fade into extreme #010103 black
+      const heroFade = ctx.createLinearGradient(0, HERO_H - 220, 0, HERO_H + 34);
+      heroFade.addColorStop(0.0, 'rgba(1, 1, 3, 0.0)');
+      heroFade.addColorStop(0.55, 'rgba(1, 1, 3, 0.72)');
+      heroFade.addColorStop(1.0, 'rgba(1, 1, 3, 1.0)');
       ctx.fillStyle = heroFade;
-      ctx.fillRect(0, HERO_H - 250, SCREEN_W, 265);
+      ctx.fillRect(0, HERO_H - 220, SCREEN_W, 256);
       ctx.restore();
     }
 
-    // Smoothly track the EXACT selected show card/row so the glow lives ONLY around it
+    // Smoothly track focused card center for subtle localized glow
     let targetGx = SCREEN_W * 0.5;
     let targetGy = SCREEN_H - 69;
     if (st.activeTab === 'home') {
@@ -888,19 +893,19 @@
     st.glowX += (targetGx - st.glowX) * 0.16;
     st.glowY += (targetGy - st.glowY) * 0.16;
 
-    // Localized multi-stop radial glow: bright near the focused show, cleanly fading out to pure black
-    const glowNear = ctx.createRadialGradient(st.glowX, st.glowY, 55, st.glowX, st.glowY, 420);
-    glowNear.addColorStop(0.0, `rgba(${r1}, ${g1}, ${b1}, 0.62)`);
-    glowNear.addColorStop(0.38, `rgba(${r1}, ${g1}, ${b1}, 0.34)`);
-    glowNear.addColorStop(0.68, `rgba(${r1}, ${g1}, ${b1}, 0.10)`);
-    glowNear.addColorStop(1.0, 'rgba(5, 6, 10, 0)');
+    // Subtle normal localized glow around the selected show -> smooth fade into extreme #010103 black
+    const glowNear = ctx.createRadialGradient(st.glowX, st.glowY, 45, st.glowX, st.glowY, 330);
+    glowNear.addColorStop(0.0, `rgba(${r1}, ${g1}, ${b1}, 0.24)`);
+    glowNear.addColorStop(0.45, `rgba(${r1}, ${g1}, ${b1}, 0.09)`);
+    glowNear.addColorStop(0.80, `rgba(${r1}, ${g1}, ${b1}, 0.02)`);
+    glowNear.addColorStop(1.0, 'rgba(1, 1, 3, 0)');
     ctx.fillStyle = glowNear;
     ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
 
-    const glowAccent = ctx.createRadialGradient(st.glowX + 105, st.glowY + 50, 25, st.glowX + 105, st.glowY + 50, 300);
-    glowAccent.addColorStop(0.0, `rgba(${r2}, ${g2}, ${b2}, 0.34)`);
-    glowAccent.addColorStop(0.55, `rgba(${r2}, ${g2}, ${b2}, 0.11)`);
-    glowAccent.addColorStop(1.0, 'rgba(5, 6, 10, 0)');
+    const glowAccent = ctx.createRadialGradient(st.glowX + 85, st.glowY + 35, 20, st.glowX + 85, st.glowY + 35, 230);
+    glowAccent.addColorStop(0.0, `rgba(${r2}, ${g2}, ${b2}, 0.13)`);
+    glowAccent.addColorStop(0.60, `rgba(${r2}, ${g2}, ${b2}, 0.03)`);
+    glowAccent.addColorStop(1.0, 'rgba(1, 1, 3, 0)');
     ctx.fillStyle = glowAccent;
     ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
 
@@ -919,7 +924,7 @@
       const rCardY = RECENT_CARD_Y - st.homeScrollY;
       ctx.textAlign = 'left';
       ctx.fillStyle = '#f8fafc';
-      ctx.font = '700 28px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+      ctx.font = '700 26px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
       ctx.fillText('Recently Watching', hLeftPad, rHeadY);
 
       const targetRecentScroll = Math.max(0, st.recentIdx - 2) * (hCardW + hCardGap);
@@ -927,14 +932,13 @@
 
       ctx.save();
       ctx.beginPath();
-      ctx.rect(0, Math.max(96, rCardY - 24), SCREEN_W, hCardH + 74);
+      ctx.rect(0, Math.max(96, rCardY - 22), SCREEN_W, hCardH + 104);
       ctx.clip();
       recentShows.forEach((sh, i) => {
         const cx = hLeftPad + i * (hCardW + hCardGap) - st.recentScrollX;
         if (cx + hCardW < -60 || cx > SCREEN_W + 60) return;
         const isFoc = st.activeTab === 'home' && st.homeRowFocus === 0 && st.recentIdx === i;
-        const badge = i === 0 ? 'TODAY · LAST PLAYED' : `RECENT #${i + 1}`;
-        const box = drawShowCard(ctx, st, sh, cx, rCardY, hCardW, hCardH, isFoc, badge);
+        const box = drawShowCard(ctx, st, sh, cx, rCardY, hCardW, hCardH, isFoc, 'recent');
         st.hitRegions.push({ kind: 'card', tab: 'home', row: 0, idx: i, show: sh, ...box });
       });
       ctx.restore();
@@ -943,7 +947,7 @@
       const tCardY = TREND_CARD_Y - st.homeScrollY;
       if (tHeadY < SCREEN_H - 30) {
         ctx.fillStyle = '#f8fafc';
-        ctx.font = '700 28px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+        ctx.font = '700 26px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
         ctx.fillText('Trending This Week', hLeftPad, tHeadY);
 
         const targetTrendScroll = Math.max(0, st.trendIdx - 2) * (hCardW + hCardGap);
@@ -951,15 +955,13 @@
 
         ctx.save();
         ctx.beginPath();
-        ctx.rect(0, tCardY - 24, SCREEN_W, hCardH + 74);
+        ctx.rect(0, tCardY - 22, SCREEN_W, hCardH + 104);
         ctx.clip();
         trendingShows.forEach((sh, i) => {
           const cx = hLeftPad + i * (hCardW + hCardGap) - st.trendScrollX;
           if (cx + hCardW < -60 || cx > SCREEN_W + 60) return;
           const isFoc = st.activeTab === 'home' && st.homeRowFocus === 1 && st.trendIdx === i;
-          const plays = watchStats[sh.id]?.playCount || sh.defaultPlays || 1;
-          const badge = `#${i + 1} TRENDING · ${plays}× PLAYED`;
-          const box = drawShowCard(ctx, st, sh, cx, tCardY, hCardW, hCardH, isFoc, badge);
+          const box = drawShowCard(ctx, st, sh, cx, tCardY, hCardW, hCardH, isFoc, 'trend');
           st.hitRegions.push({ kind: 'card', tab: 'home', row: 1, idx: i, show: sh, ...box });
         });
         ctx.restore();
