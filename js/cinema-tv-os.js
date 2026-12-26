@@ -30,7 +30,7 @@
       customShowId: 'did_great_do_again',
       src: 'assets/audio/did_great_intro.mp3',
       fallbackSrc: 'video/WhatsApp%20Video%202026-12-15%20at%203.29.08%20AM.mp4',
-      posterFallback: 'assets/viev-hero-banner.jpg',
+      posterFallback: 'assets/did-great-thumb.jpg',
       skipFrameExtract: true,
       addedAt: '27 Dec 2026 · 12:27 AM',
       addedAtMs: Date.parse('2026-12-27T00:27:00+05:30'),
@@ -261,8 +261,9 @@
     if (show.posterFallback) {
       const im = new Image();
       im.crossOrigin = 'anonymous';
+      im.onload = () => { fallbackPosterCache[show.id] = im; };
       im.src = show.posterFallback;
-      if (im.complete && im.naturalWidth > 0) fallbackPosterCache[show.id] = im;
+      fallbackPosterCache[show.id] = im;
     }
 
     if (show.skipFrameExtract) {
