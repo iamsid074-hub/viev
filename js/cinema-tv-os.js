@@ -760,8 +760,8 @@
     ctx.stroke();
     ctx.restore();
 
-    // Title & Subtitle cleanly BELOW the card (Apple TV style)
-    const labelBaseY = y + h + 26;
+    // Title & Subtitle cleanly BELOW the card with comfortable gap
+    const labelBaseY = Math.round(dy + dh + 34);
     ctx.save();
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
@@ -771,10 +771,10 @@
 
     ctx.fillStyle = isFocused ? `rgba(${c1[0]}, ${c1[1]}, ${c1[2]}, 0.88)` : 'rgba(255, 255, 255, 0.50)';
     ctx.font = '500 17px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
-    ctx.fillText(`${show.subtitle} · ${show.duration}`, x + 2, labelBaseY + 25, w - 4);
+    ctx.fillText(`${show.subtitle} · ${show.duration}`, x + 2, labelBaseY + 26, w - 4);
     ctx.restore();
 
-    return { x: dx, y: dy, w: dw, h: dh + 60 };
+    return { x: dx, y: dy, w: dw, h: dh + 68 };
   }
 
   function renderFrame(st) {
@@ -858,15 +858,15 @@
       if (st.homeRowFocus === 0) st.lastHomeCardRow = 0;
       else if (st.homeRowFocus === 1) st.lastHomeCardRow = 1;
     }
-    const targetHomeScrollY = st.lastHomeCardRow === 1 ? 390 : 0;
+    const targetHomeScrollY = st.lastHomeCardRow === 1 ? 404 : 0;
     st.homeScrollY += (targetHomeScrollY - st.homeScrollY) * 0.16;
 
     const HERO_H = 650;
     const hCardW = 476, hCardH = 258, hCardGap = 34, hLeftPad = 86;
     const RECENT_HEAD_Y = 598;
     const RECENT_CARD_Y = 622;
-    const TREND_HEAD_Y = 988;
-    const TREND_CARD_Y = 1012;
+    const TREND_HEAD_Y = 998;
+    const TREND_CARD_Y = 1024;
 
     // True Pitch-Black #000000 OLED Canvas (zero navy tint)
     ctx.fillStyle = '#000000';
@@ -934,7 +934,7 @@
 
       ctx.save();
       ctx.beginPath();
-      ctx.rect(0, Math.max(96, rCardY - 46), SCREEN_W, hCardH + 136);
+      ctx.rect(0, Math.max(96, rCardY - 46), SCREEN_W, hCardH + 150);
       ctx.clip();
       recentShows.forEach((sh, i) => {
         const cx = hLeftPad + i * (hCardW + hCardGap) - st.recentScrollX;
@@ -957,7 +957,7 @@
 
         ctx.save();
         ctx.beginPath();
-        ctx.rect(0, tCardY - 46, SCREEN_W, hCardH + 136);
+        ctx.rect(0, tCardY - 46, SCREEN_W, hCardH + 150);
         ctx.clip();
         trendingShows.forEach((sh, i) => {
           const cx = hLeftPad + i * (hCardW + hCardGap) - st.trendScrollX;
