@@ -113,14 +113,14 @@
       const px = imgData.data;
       for (let i = 0; i < px.length; i += 4) {
         const mx = Math.max(px[i], px[i + 1], px[i + 2]);
-        if (mx <= 8) {
-          px[i] = 1; px[i + 1] = 1; px[i + 2] = 3;
-        } else if (mx < 30) {
-          const t = (mx - 8) / 22;
-          const k = t * t * (3 - 2 * t); // smoothstep eliminates JPEG dark blocks completely
-          px[i] = Math.round(1 + (px[i] - 1) * k);
-          px[i + 1] = Math.round(1 + (px[i + 1] - 1) * k);
-          px[i + 2] = Math.round(3 + (px[i + 2] - 3) * k);
+        if (mx <= 12) {
+          px[i] = 0; px[i + 1] = 0; px[i + 2] = 0;
+        } else if (mx < 34) {
+          const t = (mx - 12) / 22;
+          const k = t * t * (3 - 2 * t);
+          px[i] = Math.round(px[i] * k);
+          px[i + 1] = Math.round(px[i + 1] * k);
+          px[i + 2] = Math.round(px[i + 2] * k);
         }
       }
       hCtx.putImageData(imgData, 0, 0);
@@ -357,10 +357,13 @@
     const ctx = canvas.getContext('2d');
     const THREE = window.THREE;
     const tex = THREE ? new THREE.CanvasTexture(canvas) : null;
-    if (tex && THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
-    if (tex && THREE.LinearFilter) {
-      tex.minFilter = THREE.LinearFilter;
-      tex.magFilter = THREE.LinearFilter;
+    if (tex) {
+      if (THREE.sRGBEncoding !== undefined) tex.encoding = THREE.sRGBEncoding;
+      if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+      if (THREE.LinearFilter) {
+        tex.minFilter = THREE.LinearFilter;
+        tex.magFilter = THREE.LinearFilter;
+      }
     }
 
     return {
@@ -717,7 +720,7 @@
     }
 
     roundRectPath(ctx, dx, dy, dw, dh, 20);
-    ctx.fillStyle = '#07080c';
+    ctx.fillStyle = '#000000';
     ctx.fill();
     ctx.restore();
 
@@ -726,7 +729,7 @@
     roundRectPath(ctx, dx, dy, dw, dh, 20);
     ctx.clip();
 
-    ctx.fillStyle = '#08090e';
+    ctx.fillStyle = '#000000';
     ctx.fillRect(dx, dy, dw, dh);
     drawThumbArtwork(ctx, show, dx, dy, dw, dh, isFocused ? 1.0 : 0.84);
     ctx.restore();
@@ -776,8 +779,8 @@
     const ctx = st.ctx;
     ctx.clearRect(0, 0, SCREEN_W, SCREEN_H);
 
-    // Pure OLED black base
-    ctx.fillStyle = '#040508';
+    // Pure pitch black base
+    ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
 
     if (st.masterFade <= 0.005) {
@@ -852,8 +855,8 @@
     const TREND_HEAD_Y = 996;
     const TREND_CARD_Y = 1022;
 
-    // Extreme Dark Pitch-Black OLED Canvas
-    ctx.fillStyle = '#010103';
+    // True Pitch-Black #000000 OLED Canvas (zero navy tint)
+    ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
 
     // Draw De-blocked Top Hero Banner smoothly scrolling out as user moves down to Trending
@@ -865,11 +868,11 @@
       if (heroSrc) {
         ctx.drawImage(heroSrc, 0, 0, SCREEN_W, 720);
       }
-      // Smooth bottom fade into extreme #010103 black
+      // Smooth bottom fade into pure #000000 black
       const heroFade = ctx.createLinearGradient(0, HERO_H - 220, 0, HERO_H + 34);
-      heroFade.addColorStop(0.0, 'rgba(1, 1, 3, 0.0)');
-      heroFade.addColorStop(0.55, 'rgba(1, 1, 3, 0.72)');
-      heroFade.addColorStop(1.0, 'rgba(1, 1, 3, 1.0)');
+      heroFade.addColorStop(0.0, 'rgba(0, 0, 0, 0.0)');
+      heroFade.addColorStop(0.55, 'rgba(0, 0, 0, 0.72)');
+      heroFade.addColorStop(1.0, 'rgba(0, 0, 0, 1.0)');
       ctx.fillStyle = heroFade;
       ctx.fillRect(0, HERO_H - 220, SCREEN_W, 256);
       ctx.restore();
@@ -893,19 +896,19 @@
     st.glowX += (targetGx - st.glowX) * 0.16;
     st.glowY += (targetGy - st.glowY) * 0.16;
 
-    // Subtle normal localized glow around the selected show -> smooth fade into extreme #010103 black
+    // Subtle localized glow around the selected show -> fading cleanly into pure #000000 black
     const glowNear = ctx.createRadialGradient(st.glowX, st.glowY, 45, st.glowX, st.glowY, 330);
     glowNear.addColorStop(0.0, `rgba(${r1}, ${g1}, ${b1}, 0.24)`);
     glowNear.addColorStop(0.45, `rgba(${r1}, ${g1}, ${b1}, 0.09)`);
     glowNear.addColorStop(0.80, `rgba(${r1}, ${g1}, ${b1}, 0.02)`);
-    glowNear.addColorStop(1.0, 'rgba(1, 1, 3, 0)');
+    glowNear.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = glowNear;
     ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
 
     const glowAccent = ctx.createRadialGradient(st.glowX + 85, st.glowY + 35, 20, st.glowX + 85, st.glowY + 35, 230);
     glowAccent.addColorStop(0.0, `rgba(${r2}, ${g2}, ${b2}, 0.13)`);
     glowAccent.addColorStop(0.60, `rgba(${r2}, ${g2}, ${b2}, 0.03)`);
-    glowAccent.addColorStop(1.0, 'rgba(1, 1, 3, 0)');
+    glowAccent.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = glowAccent;
     ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
 
@@ -1013,9 +1016,9 @@
           ctx.shadowOffsetY = 10;
         }
         roundRectPath(ctx, rx, ry, rw, rh, 22);
-        ctx.fillStyle = isFoc ? 'rgba(22, 26, 38, 0.92)' : 'rgba(255, 255, 255, 0.06)';
+        ctx.fillStyle = isFoc ? 'rgba(16, 16, 18, 0.96)' : 'rgba(255, 255, 255, 0.05)';
         ctx.fill();
-        ctx.strokeStyle = isFoc ? `rgb(${c1[0]}, ${c1[1]}, ${c1[2]})` : 'rgba(255, 255, 255, 0.10)';
+        ctx.strokeStyle = isFoc ? `rgb(${c1[0]}, ${c1[1]}, ${c1[2]})` : 'rgba(255, 255, 255, 0.09)';
         ctx.lineWidth = isFoc ? 3 : 1.2;
         ctx.stroke();
         ctx.restore();
@@ -1028,7 +1031,7 @@
         ctx.save();
         roundRectPath(ctx, tx, ty, thumbW, thumbH, 14);
         ctx.clip();
-        ctx.fillStyle = '#0e1118';
+        ctx.fillStyle = '#000000';
         ctx.fillRect(tx, ty, thumbW, thumbH);
         drawThumbArtwork(ctx, sh, tx, ty, thumbW, thumbH, isFoc ? 1.0 : 0.82);
         ctx.restore();
@@ -1065,8 +1068,8 @@
 
     // Floating Top Header ("VIEV +" top-right + Date/Time top-left) cleanly readable over Hero Banner
     const topScrim = ctx.createLinearGradient(0, 0, 0, 128);
-    topScrim.addColorStop(0.0, 'rgba(5, 6, 10, 0.72)');
-    topScrim.addColorStop(1.0, 'rgba(5, 6, 10, 0.0)');
+    topScrim.addColorStop(0.0, 'rgba(0, 0, 0, 0.72)');
+    topScrim.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
     ctx.fillStyle = topScrim;
     ctx.fillRect(0, 0, SCREEN_W, 128);
 
@@ -1091,9 +1094,9 @@
 
     // Subtle bottom fade vignette behind Home | Base capsule
     const botScrim = ctx.createLinearGradient(0, SCREEN_H - 145, 0, SCREEN_H);
-    botScrim.addColorStop(0.0, 'rgba(5, 6, 10, 0.0)');
-    botScrim.addColorStop(0.75, 'rgba(5, 6, 10, 0.82)');
-    botScrim.addColorStop(1.0, 'rgba(5, 6, 10, 0.96)');
+    botScrim.addColorStop(0.0, 'rgba(0, 0, 0, 0.0)');
+    botScrim.addColorStop(0.75, 'rgba(0, 0, 0, 0.85)');
+    botScrim.addColorStop(1.0, 'rgba(0, 0, 0, 1.0)');
     ctx.fillStyle = botScrim;
     ctx.fillRect(0, SCREEN_H - 145, SCREEN_W, 145);
 
