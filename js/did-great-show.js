@@ -8,7 +8,7 @@
 
   const SHOW_W = 1920;
   const SHOW_H = 1040;
-  const WING_W = 1024;
+  const WING_W = 1280;
   const WING_H = 512;
   const FONT_FAMILY = '"Space Grotesk", "Outfit", -apple-system, BlinkMacSystemFont, sans-serif';
 
@@ -822,15 +822,15 @@
       state.bounceColor[2] = lerp(state.bounceColor[2], glowCol[2] / 255, 0.06);
       state.bounceIntensity = lerp(state.bounceIntensity, 0.16 + horizonGain * 0.34, 0.06);
 
-      // Dedicated ScreenX 270° Wing CanvasTexture (left 0..0.28 & right 0.72..1.0)
+      // Dedicated Multi-Layer Perspective Parallax ScreenX 270° Wings (Front Screen -> Behind Seats)
       if (wingCtx && wingTex) {
         wingCtx.fillStyle = '#010102';
         wingCtx.fillRect(0, 0, WING_W, WING_H);
 
         const plate = getForestPlate();
         const wingZones = [
-          { x0: 0, w: 300, frontEdgeX: 300 },
-          { x0: 724, w: 300, frontEdgeX: 724 }
+          { x0: 0, w: 368, frontX: 368, dir: -1 },
+          { x0: 912, w: 368, frontX: 912, dir: 1 }
         ];
         wingZones.forEach((wz, zi) => {
           wingCtx.save();
@@ -838,60 +838,221 @@
           wingCtx.rect(wz.x0, 0, wz.w, WING_H);
           wingCtx.clip();
 
+          // 1. Deep Atmospheric Sky Gradient
+          const horizY = Math.round(WING_H * 0.74);
           const skyG = wingCtx.createLinearGradient(0, 0, 0, WING_H);
           skyG.addColorStop(0.0, `rgb(${skyTop[0]}, ${skyTop[1]}, ${skyTop[2]})`);
-          skyG.addColorStop(0.62, `rgb(${Math.round(skyTop[0] * 0.6 + skyHoriz[0] * 0.4)}, ${Math.round(skyTop[1] * 0.6 + skyHoriz[1] * 0.4)}, ${Math.round(skyTop[2] * 0.6 + skyHoriz[2] * 0.4)})`);
-          skyG.addColorStop(0.88, `rgb(${skyHoriz[0]}, ${skyHoriz[1]}, ${skyHoriz[2]})`);
-          skyG.addColorStop(1.0, 'rgb(4, 4, 6)');
+          skyG.addColorStop(0.54, `rgb(${Math.round(skyTop[0] * 0.55 + skyHoriz[0] * 0.45)}, ${Math.round(skyTop[1] * 0.55 + skyHoriz[1] * 0.45)}, ${Math.round(skyTop[2] * 0.55 + skyHoriz[2] * 0.45)})`);
+          skyG.addColorStop(0.75, `rgb(${skyHoriz[0]}, ${skyHoriz[1]}, ${skyHoriz[2]})`);
+          skyG.addColorStop(0.78, 'rgb(9, 9, 13)');
+          skyG.addColorStop(1.0, 'rgb(3, 3, 5)');
           wingCtx.fillStyle = skyG;
           wingCtx.fillRect(wz.x0, 0, wz.w, WING_H);
 
+          // 2. Parallax Blurred Woodland Plate (slides slowly front -> rear)
           if (plate && forestAlpha > 0.01) {
-            const driftX = Math.sin(totalClock * 0.14 + zi * 1.9) * 14;
-            const driftY = Math.cos(totalClock * 0.11 + zi) * 6;
+            const tileOffset = ((totalClock * 24) % wz.w);
             wingCtx.save();
             wingCtx.globalAlpha = forestAlpha;
-            if (zi === 0) {
-              wingCtx.translate(wz.x0 + wz.w, 0);
-              wingCtx.scale(-1, 1);
-              wingCtx.drawImage(plate, driftX, driftY, wz.w + 24, WING_H + 16);
-            } else {
-              wingCtx.drawImage(plate, wz.x0 - 12 + driftX, driftY, wz.w + 24, WING_H + 16);
+            for (let tile = -1; tile <= 1; tile++) {
+              const tx = wz.dir < 0
+                ? (wz.frontX - (tile + 1) * wz.w - tileOffset)
+                : (wz.frontX + tile * wz.w + tileOffset);
+              if (tx + wz.w < wz.x0 - 20 || tx > wz.x0 + wz.w + 20) continue;
+              wingCtx.save();
+              if (zi === 0) {
+                wingCtx.translate(tx + wz.w, 0);
+                wingCtx.scale(-1, 1);
+                wingCtx.drawImage(plate, 0, 0, wz.w + 2, WING_H);
+              } else {
+                wingCtx.drawImage(plate, tx, 0, wz.w + 2, WING_H);
+              }
+              wingCtx.restore();
             }
             wingCtx.restore();
           }
 
-          const spill = wingCtx.createRadialGradient(wz.frontEdgeX, WING_H * 0.56, 8, wz.frontEdgeX, WING_H * 0.56, 310);
-          spill.addColorStop(0.0, `rgba(${glowCol[0]}, ${glowCol[1]}, ${glowCol[2]}, ${(horizonGain * 0.58).toFixed(3)})`);
-          spill.addColorStop(0.55, `rgba(${glowCol[0]}, ${glowCol[1]}, ${glowCol[2]}, ${(horizonGain * 0.18).toFixed(3)})`);
+          // 3. Far Parallax Rolling Horizon Silhouette Ridge & Pines (scrolls smoothly backwards)
+          const hillScroll = totalClock * 0.42;
+          wingCtx.save();
+          wingCtx.fillStyle = 'rgb(6, 7, 11)';
+          wingCtx.beginPath();
+          wingCtx.moveTo(wz.x0, WING_H);
+          const steps = 28;
+          for (let s = 0; s <= steps; s++) {
+            const frac = s / steps;
+            const px = wz.x0 + frac * wz.w;
+            const worldDist = wz.dir < 0 ? (1 - frac) : frac;
+            const wCoord = worldDist * 4.5 + hillScroll;
+            const ridge = Math.sin(wCoord * 1.4 + zi) * 18 + Math.sin(wCoord * 3.1 + 0.7) * 9 + Math.cos(wCoord * 7.2) * 4;
+            wingCtx.lineTo(px, horizY - 22 - ridge);
+          }
+          wingCtx.lineTo(wz.x0 + wz.w, WING_H);
+          wingCtx.closePath();
+          wingCtx.fill();
+          wingCtx.restore();
+
+          // 4. Slow Drifting Layered Clouds / Mist Banks across Upper Sky
+          for (let ci = 0; ci < 5; ci++) {
+            const cPhase = ((totalClock * (0.042 + ci * 0.008) + ci * 0.21 + zi * 0.37) % 1);
+            const cx = wz.frontX + wz.dir * (cPhase * wz.w);
+            const cy = WING_H * (0.20 + (ci % 3) * 0.14);
+            const cw = 95 + (ci % 3) * 42;
+            const ch = 22 + (ci % 2) * 10;
+            const cAlpha = Math.sin(cPhase * Math.PI) * (0.14 + horizonGain * 0.18);
+            const cG = wingCtx.createRadialGradient(cx, cy, 4, cx, cy, cw);
+            cG.addColorStop(0.0, `rgba(${glowCol[0]}, ${glowCol[1]}, ${glowCol[2]}, ${cAlpha.toFixed(3)})`);
+            cG.addColorStop(0.55, `rgba(${skyHoriz[0] + 22}, ${skyHoriz[1] + 22}, ${skyHoriz[2] + 28}, ${(cAlpha * 0.55).toFixed(3)})`);
+            cG.addColorStop(1.0, 'rgba(0,0,0,0)');
+            wingCtx.save();
+            wingCtx.translate(cx, cy);
+            wingCtx.scale(1, ch / cw);
+            wingCtx.fillStyle = cG;
+            wingCtx.beginPath();
+            wingCtx.arc(0, 0, cw, 0, Math.PI * 2);
+            wingCtx.fill();
+            wingCtx.restore();
+          }
+
+          // 5. Perspective-Scaled Passing Foreground Scenery (Trees / Streetlamps sliding Front -> Seats!)
+          const itemCount = state.sceneIdx >= 2 ? 4 : 5;
+          const speed = state.sceneIdx === 0 ? 0.13 : (state.sceneIdx === 1 ? 0.095 : 0.155);
+          for (let ii = 0; ii < itemCount; ii++) {
+            const rawP = ((totalClock * speed + ii / itemCount + zi * 0.12) % 1);
+            const travel = Math.pow(rawP, 1.22); // accelerates slightly as it nears viewer seat
+            const scale = 0.58 + travel * 0.92;  // natural 3D perspective size growth
+            const ix = wz.frontX + wz.dir * (travel * (wz.w + 30));
+            const fadeEdge = Math.min(1, rawP / 0.10) * Math.min(1, (1 - rawP) / 0.12);
+
+            if (state.sceneIdx === 0) {
+              // Safy Intro: Warm sunlit woodland trunks + diagonal golden sunbeam shafts
+              const trunkW = (11 + (ii % 3) * 4) * scale;
+              const trunkTop = horizY - 360 * scale;
+              const trunkBot = WING_H;
+              wingCtx.save();
+              wingCtx.globalAlpha = 0.72 * fadeEdge;
+              wingCtx.fillStyle = '#070505';
+              wingCtx.fillRect(ix - trunkW / 2, trunkTop, trunkW, trunkBot - trunkTop);
+
+              // Slanted soft sun-shaft peeking beside trunk
+              const rayG = wingCtx.createLinearGradient(ix, trunkTop + 40, ix + wz.dir * 85 * scale, trunkBot);
+              rayG.addColorStop(0.0, `rgba(255, 212, 146, ${(0.22 * fadeEdge).toFixed(3)})`);
+              rayG.addColorStop(1.0, 'rgba(255, 195, 110, 0)');
+              wingCtx.fillStyle = rayG;
+              wingCtx.beginPath();
+              wingCtx.moveTo(ix + trunkW * 0.4, trunkTop + 25);
+              wingCtx.lineTo(ix + trunkW * 0.4 + 26 * scale, trunkTop + 25);
+              wingCtx.lineTo(ix + wz.dir * 92 * scale + 55 * scale, trunkBot);
+              wingCtx.lineTo(ix + wz.dir * 92 * scale, trunkBot);
+              wingCtx.closePath();
+              wingCtx.fill();
+              wingCtx.restore();
+            } else if (state.sceneIdx === 1) {
+              // Prologue: Quiet passing pine silhouettes + subtle distant ground horizon lights
+              const treeH = (75 + (ii % 3) * 28) * scale;
+              const treeW = 24 * scale;
+              wingCtx.save();
+              wingCtx.globalAlpha = 0.75 * fadeEdge;
+              wingCtx.fillStyle = '#040508';
+              wingCtx.beginPath();
+              wingCtx.moveTo(ix, horizY - treeH);
+              wingCtx.lineTo(ix + treeW * 0.6, horizY + 24);
+              wingCtx.lineTo(ix - treeW * 0.6, horizY + 24);
+              wingCtx.closePath();
+              wingCtx.fill();
+
+              // Distant warm horizon ember/village light near road base
+              const dGlow = wingCtx.createRadialGradient(ix + 12, horizY + 8, 0, ix + 12, horizY + 8, 18 * scale);
+              dGlow.addColorStop(0.0, `rgba(${glowCol[0]}, ${glowCol[1]}, ${glowCol[2]}, ${(0.45 * fadeEdge).toFixed(3)})`);
+              dGlow.addColorStop(1.0, 'rgba(0,0,0,0)');
+              wingCtx.fillStyle = dGlow;
+              wingCtx.beginPath();
+              wingCtx.arc(ix + 12, horizY + 8, 18 * scale, 0, Math.PI * 2);
+              wingCtx.fill();
+              wingCtx.restore();
+            } else {
+              // Chapter 1 (MY SAFY'S HANDS): Realistic Winter Streetlamps gliding calmly along dark road
+              const baseRoadY = horizY + 22 * scale + 18;
+              const postH = 148 * scale;
+              const headY = baseRoadY - postH;
+              const lampX = ix + (-wz.dir) * 14 * scale;
+
+              wingCtx.save();
+              wingCtx.globalAlpha = fadeEdge;
+
+              // Warm amber glow halo & realistic downward foggy light cone
+              const coneR = 115 * scale;
+              const haloG = wingCtx.createRadialGradient(lampX, headY + 4 * scale, 2, lampX, headY + 4 * scale, 34 * scale);
+              haloG.addColorStop(0.0, `rgba(255, 240, 200, ${(0.88 * fadeEdge).toFixed(3)})`);
+              haloG.addColorStop(0.30, `rgba(${glowCol[0]}, ${glowCol[1]}, ${glowCol[2]}, ${(0.46 * fadeEdge).toFixed(3)})`);
+              haloG.addColorStop(1.0, 'rgba(0,0,0,0)');
+              wingCtx.fillStyle = haloG;
+              wingCtx.beginPath();
+              wingCtx.arc(lampX, headY + 4 * scale, 34 * scale, 0, Math.PI * 2);
+              wingCtx.fill();
+
+              const coneG = wingCtx.createRadialGradient(lampX, headY + 8 * scale, 4, lampX, baseRoadY - 6 * scale, coneR);
+              coneG.addColorStop(0.0, `rgba(${glowCol[0]}, ${glowCol[1]}, ${glowCol[2]}, ${(0.24 * fadeEdge).toFixed(3)})`);
+              coneG.addColorStop(0.55, `rgba(${glowCol[0]}, ${glowCol[1]}, ${glowCol[2]}, ${(0.08 * fadeEdge).toFixed(3)})`);
+              coneG.addColorStop(1.0, 'rgba(0,0,0,0)');
+              wingCtx.fillStyle = coneG;
+              wingCtx.beginPath();
+              wingCtx.moveTo(lampX - 4 * scale, headY + 4 * scale);
+              wingCtx.lineTo(lampX + 4 * scale, headY + 4 * scale);
+              wingCtx.lineTo(lampX + coneR * 0.65, baseRoadY + 34 * scale);
+              wingCtx.lineTo(lampX - coneR * 0.65, baseRoadY + 34 * scale);
+              wingCtx.closePath();
+              wingCtx.fill();
+
+              // Crisp dark-iron pole + curved arm silhouette
+              wingCtx.strokeStyle = 'rgba(10, 11, 16, 0.92)';
+              wingCtx.lineWidth = Math.max(2, 3.2 * scale);
+              wingCtx.beginPath();
+              wingCtx.moveTo(ix, WING_H);
+              wingCtx.lineTo(ix, headY + 14 * scale);
+              wingCtx.quadraticCurveTo(ix, headY, lampX, headY);
+              wingCtx.stroke();
+
+              // Tiny bright bulb core
+              wingCtx.fillStyle = '#fff5dc';
+              wingCtx.beginPath();
+              wingCtx.arc(lampX, headY + 3 * scale, Math.max(1.8, 3.0 * scale), 0, Math.PI * 2);
+              wingCtx.fill();
+              wingCtx.restore();
+            }
+          }
+
+          // 6. Optical Side-Screen Spill & Subtle Winter Mist / Dust Streaks Moving With Travel
+          const spill = wingCtx.createRadialGradient(wz.frontX, WING_H * 0.56, 8, wz.frontX, WING_H * 0.56, 320);
+          spill.addColorStop(0.0, `rgba(${glowCol[0]}, ${glowCol[1]}, ${glowCol[2]}, ${(horizonGain * 0.42).toFixed(3)})`);
+          spill.addColorStop(0.55, `rgba(${glowCol[0]}, ${glowCol[1]}, ${glowCol[2]}, ${(horizonGain * 0.14).toFixed(3)})`);
           spill.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
           wingCtx.fillStyle = spill;
           wingCtx.fillRect(wz.x0, 0, wz.w, WING_H);
 
           wingBokeh.forEach((bk) => {
             if (bk.side !== zi) return;
-            const bx = wz.x0 + ((bk.u + Math.sin(totalClock * 0.09 + bk.phase) * 0.06 + 1) % 1) * wz.w;
-            const by = ((bk.v - totalClock * bk.drift) % 1 + 1) % 1 * WING_H;
-            const pulse = 0.5 + 0.5 * Math.sin(totalClock * 0.45 + bk.phase);
-            const a = (0.025 + pulse * 0.045) * Math.min(1, horizonGain * 2.2);
-            const br = Math.round(lerp(150, glowCol[0], bokehWarmth));
-            const bg = Math.round(lerp(178, glowCol[1], bokehWarmth));
-            const bb = Math.round(lerp(220, glowCol[2], bokehWarmth));
-            const bGrad = wingCtx.createRadialGradient(bx, by, 0, bx, by, bk.rad);
+            const travelP = ((bk.u + totalClock * (0.04 + bk.drift * 4.5)) % 1);
+            const bx = wz.frontX + wz.dir * (travelP * wz.w);
+            const by = ((bk.v + Math.sin(totalClock * 0.4 + bk.phase) * 0.04) % 1) * WING_H;
+            const a = (0.05 + 0.06 * Math.sin(travelP * Math.PI)) * Math.min(1, horizonGain * 2.2);
+            const br = Math.round(lerp(170, glowCol[0], bokehWarmth));
+            const bg = Math.round(lerp(195, glowCol[1], bokehWarmth));
+            const bb = Math.round(lerp(235, glowCol[2], bokehWarmth));
+            const bGrad = wingCtx.createRadialGradient(bx, by, 0, bx, by, bk.rad * 0.55);
             bGrad.addColorStop(0.0, `rgba(${br}, ${bg}, ${bb}, ${a.toFixed(3)})`);
-            bGrad.addColorStop(0.6, `rgba(${br}, ${bg}, ${bb}, ${(a * 0.35).toFixed(3)})`);
             bGrad.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
             wingCtx.fillStyle = bGrad;
             wingCtx.beginPath();
-            wingCtx.arc(bx, by, bk.rad, 0, Math.PI * 2);
+            wingCtx.arc(bx, by, bk.rad * 0.55, 0, Math.PI * 2);
             wingCtx.fill();
           });
 
           const vigV = wingCtx.createLinearGradient(0, 0, 0, WING_H);
-          vigV.addColorStop(0.0, 'rgba(1, 1, 2, 0.72)');
-          vigV.addColorStop(0.26, 'rgba(1, 1, 2, 0.0)');
-          vigV.addColorStop(0.82, 'rgba(1, 1, 2, 0.0)');
-          vigV.addColorStop(1.0, 'rgba(1, 1, 2, 0.65)');
+          vigV.addColorStop(0.0, 'rgba(1, 1, 2, 0.65)');
+          vigV.addColorStop(0.22, 'rgba(1, 1, 2, 0.0)');
+          vigV.addColorStop(0.86, 'rgba(1, 1, 2, 0.0)');
+          vigV.addColorStop(1.0, 'rgba(1, 1, 2, 0.55)');
           wingCtx.fillStyle = vigV;
           wingCtx.fillRect(wz.x0, 0, wz.w, WING_H);
           wingCtx.restore();
