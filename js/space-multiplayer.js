@@ -748,7 +748,7 @@
     if (seenMsgIds.has(id)) return true;
     seenMsgIds.add(id);
     seenOrder.push(id);
-    if (seenOrder.length > 350) {
+    if (seenOrder.length > 1500) {
       const old = seenOrder.shift();
       seenMsgIds.delete(old);
     }
@@ -1086,8 +1086,8 @@
             return;
           }
           const nowMs = performance.now();
-          if (nowMs - partnerJoinedMs < 4500) return; // Give WebRTC P2P 4.5s to connect first
-          // Strictly ignore mic input while partner audio is playing out of speaker + 380ms tail (impossible to feedback-loop!)
+          if (nowMs - partnerJoinedMs < 6000 || rtcConnected) return; // WebRTC takes priority; only fallback if ICE never connected after 6s
+          // Strictly ignore mic input while partner audio is playing out of speaker + 1250ms tail (eliminates echo repeat loops)
           if (nowMs < suppressMicSendUntilMs) {
             fallbackSendQueue.length = 0;
             return;
@@ -1097,18 +1097,19 @@
           let sumSq = 0;
           for (let i = 0; i < inp.length; i += 4) sumSq += inp[i] * inp[i];
           const rms = Math.sqrt(sumSq / Math.ceil(inp.length / 4));
-          if (rms < 0.025 && fallbackSendQueue.length === 0) return;
+          if (rms < 0.036 && fallbackSendQueue.length === 0) return;
 
-          if (rms >= 0.022) {
+          if (rms >= 0.034) {
             for (let pos = 0; pos < inp.length; pos += step) {
               const s = Math.max(-1, Math.min(1, inp[Math.floor(pos)]));
               fallbackSendQueue.push(Math.round(s * 127) & 0xff);
             }
           }
           if ((fallbackSendQueue.length >= 1200 && nowMs - fallbackSendLastMs >= 95) ||
-              (rms < 0.022 && fallbackSendQueue.length > 0 && nowMs - fallbackSendLastMs >= 110)) {
+              (rms < 0.034 && fallbackSendQueue.length > 0 && nowMs - fallbackSendLastMs >= 110)) {
             fallbackSendLastMs = nowMs;
             const bytes = new Uint8Array(fallbackSendQueue.splice(0, 1500));
+            if (rms < 0.034) fallbackSendQueue.length = 0;
             let bin = '';
             for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
             sendSignal('voice_pcm', { r: targetRate, d: btoa(bin) }, { skipDc: true });
@@ -1148,17 +1149,17 @@
       const src = ctx.createBufferSource();
       src.buffer = buf;
       const gain = ctx.createGain();
-      gain.gain.value = 0.95; // clean unity volume without distortion or speaker bleed
+      gain.gain.value = 0.85;
       src.connect(gain);
       gain.connect(ctx.destination);
 
       const now = ctx.currentTime;
-      if (fallbackNextPlayTime < now || fallbackNextPlayTime > now + 0.40) {
+      if (fallbackNextPlayTime < now || fallbackNextPlayTime > now + 0.35) {
         fallbackNextPlayTime = now + 0.03;
       }
       src.start(fallbackNextPlayTime);
       const playEndsInMs = Math.max(0, (fallbackNextPlayTime + buf.duration - now) * 1000);
-      suppressMicSendUntilMs = Math.max(suppressMicSendUntilMs, performance.now() + playEndsInMs + 380);
+      suppressMicSendUntilMs = Math.max(suppressMicSendUntilMs, performance.now() + playEndsInMs + 1250);
       fallbackNextPlayTime += buf.duration;
     } catch (_) { }
   }
@@ -1227,6 +1228,7 @@
         const st = pc.iceConnectionState;
         if (st === 'connected' || st === 'completed') {
           rtcConnected = true;
+          if (remoteAudioEl && remoteAudioEl.srcObject) rtcAudioFlowing = true;
           updateTitleBadgePresence();
         } else if (st === 'failed' || st === 'disconnected' || st === 'closed') {
           rtcConnected = false;
@@ -1239,6 +1241,7 @@
         if (!pc) return;
         if (pc.connectionState === 'connected') {
           rtcConnected = true;
+          if (remoteAudioEl && remoteAudioEl.srcObject) rtcAudioFlowing = true;
           updateTitleBadgePresence();
         } else if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') {
           rtcConnected = false;
