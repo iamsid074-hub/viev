@@ -205,6 +205,7 @@
       globalAmbient: null,
       globalDir: null,
       audioEngine: null,
+      tvOs: null,
       screenWorldPos: { x: -8.8, y: 13.0, z: -104.8 }
     };
   }
@@ -4617,6 +4618,7 @@
         sx.adsDone = false;
         sx.inIntermission = false;
         sx.intermissionDone = false;
+        if (sx.tvOs && window.vievCinemaTvOs) window.vievCinemaTvOs.returnToOsFromVideo(sx.tvOs);
         lastSeatBarKey = '';
         broadcastCinemaSyncState(sx, 'ended');
       });
@@ -4677,6 +4679,31 @@
       sx.preShowTex = preTex;
       sx.preShowMat = new THREE.MeshBasicMaterial({ map: preTex, fog: false, side: THREE.DoubleSide });
       sx.preShowDoneSlots = new Set();
+
+      sx.tvOs = window.vievCinemaTvOs && typeof window.vievCinemaTvOs.createHallOsState === 'function'
+        ? window.vievCinemaTvOs.createHallOsState(sx.hallNum, (show) => {
+            if (!show || !sx.video) return;
+            sx.featureSrc = show.src || DEFAULT_CINEMA_VIDEO_SRC;
+            sx._fallbackShowSrc = show.fallbackSrc || DEFAULT_CINEMA_VIDEO_SRC;
+            sx.adsDone = true;
+            sx.adIndex = -1;
+            sx.inIntermission = false;
+            sx.video.src = sx.featureSrc;
+            sx.video.load();
+            ensureCinemaAudioGraph(sx);
+            sx.isPlaying = true;
+            sx.video.play().catch(() => {
+              if (sx._fallbackShowSrc && sx.featureSrc !== sx._fallbackShowSrc) {
+                sx.featureSrc = sx._fallbackShowSrc;
+                sx.video.src = sx._fallbackShowSrc;
+                sx.video.load();
+                sx.video.play().catch(() => { });
+              }
+            });
+            lastSeatBarKey = '';
+            broadcastCinemaSyncState(sx, 'play');
+          })
+        : null;
     }
 
     // Build Cinema 1 (via Gate 1 at z = -76.0m) AND Cinema 2 (larger hall with seamless curved dome via Gate 2 at x = +6.0m, z = -72.8m)
@@ -5061,6 +5088,48 @@
 
     function onKeyDown(e) {
       if (!isRunning) return;
+      const hallSx = (camera && camera.position.x > 6.2)
+        ? cinema2ScreenXState
+        : ((camera && camera.position.z < -76.2 && camera.position.x <= 6.0) ? cinemaScreenXState : null);
+
+      if (hallSx && hallSx.tvOs && window.vievCinemaTvOs) {
+        if (e.code === 'Space') {
+          e.preventDefault();
+          e.stopPropagation();
+          lastHudActivityMs = performance.now();
+          if (hallSx.tvOs.mode === 'off' || hallSx.tvOs.mode === 'closing') {
+            window.vievCinemaTvOs.powerOn(hallSx.tvOs);
+          } else if (hallSx.tvOs.mode === 'playing') {
+            toggleCinemaPlayback(hallSx);
+          } else {
+            window.vievCinemaTvOs.powerOff(hallSx.tvOs);
+          }
+          lastSeatBarKey = '';
+          return;
+        }
+        if (hallSx.tvOs.mode === 'playing' && (e.code === 'Escape' || e.code === 'Backspace')) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (hallSx.video && !hallSx.video.paused) hallSx.video.pause();
+          hallSx.isPlaying = false;
+          broadcastCinemaSyncState(hallSx, 'pause');
+          window.vievCinemaTvOs.returnToOsFromVideo(hallSx.tvOs);
+          lastSeatBarKey = '';
+          return;
+        }
+        const isNavCode = e.code === 'ArrowLeft' || e.code === 'ArrowRight' || e.code === 'ArrowUp' || e.code === 'ArrowDown' ||
+          e.code === 'Enter' || e.code === 'Escape' || e.code === 'Backspace' ||
+          (seatedState.active && (e.code === 'KeyW' || e.code === 'KeyA' || e.code === 'KeyS' || e.code === 'KeyD'));
+        if (isNavCode && (hallSx.tvOs.mode === 'os' || hallSx.tvOs.mode === 'booting')) {
+          if (window.vievCinemaTvOs.handleNavKey(hallSx.tvOs, e.code)) {
+            e.preventDefault();
+            e.stopPropagation();
+            lastHudActivityMs = performance.now();
+            return;
+          }
+        }
+      }
+
       const action = getKeyAction(e);
       if (action) {
         keysPressed[action] = true;
@@ -5068,6 +5137,44 @@
         e.stopPropagation();
         if (hintPill) hintPill.style.opacity = '0.3';
       }
+    }
+
+    // Raycast tap/click directly onto the 3D Cinema Screen for VIEV + OS interaction
+    if (stageElement && typeof THREE !== 'undefined' && THREE.Raycaster) {
+      const screenRay = new THREE.Raycaster();
+      let downPt = null;
+      stageElement.addEventListener('pointerdown', (e) => {
+        downPt = { x: e.clientX, y: e.clientY };
+      }, { passive: true });
+      stageElement.addEventListener('pointerup', (e) => {
+        if (!isRunning || !downPt || !camera || !window.vievCinemaTvOs) return;
+        const moved = Math.hypot(e.clientX - downPt.x, e.clientY - downPt.y);
+        downPt = null;
+        if (moved > 8) return;
+        if (e.target && e.target.closest && (e.target.closest('button') || e.target.closest('.space-joystick-zone'))) return;
+        const hallSx = camera.position.x > 6.2
+          ? cinema2ScreenXState
+          : (camera.position.z < -76.2 && camera.position.x <= 6.0 ? cinemaScreenXState : null);
+        if (!hallSx || !hallSx.mainMesh || !hallSx.tvOs) return;
+        if (hallSx.tvOs.mode !== 'off' && hallSx.tvOs.mode !== 'os') return;
+        const rect = stageElement.getBoundingClientRect();
+        const isPortrait = window.innerHeight > window.innerWidth;
+        let ndcX, ndcY;
+        if (isPortrait) {
+          ndcX = ((e.clientY - rect.top) / rect.height) * 2 - 1;
+          ndcY = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        } else {
+          ndcX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+          ndcY = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        }
+        screenRay.setFromCamera(new THREE.Vector2(ndcX, ndcY), camera);
+        const hits = screenRay.intersectObject(hallSx.mainMesh, false);
+        if (hits.length > 0 && hits[0].uv) {
+          window.vievCinemaTvOs.handleCanvasClick(hallSx.tvOs, hits[0].uv.x, hits[0].uv.y);
+          lastHudActivityMs = performance.now();
+          lastSeatBarKey = '';
+        }
+      }, { passive: true });
     }
 
     function onKeyUp(e) {
@@ -6501,6 +6608,7 @@
         : (typeof remote.currentTime === 'number' ? remote.currentTime : 0);
 
       if (remote.isPlaying && !remote.inIntermission) {
+        if (sx.tvOs) sx.tvOs.mode = 'playing';
         ensureCinemaAudioGraph(sx);
         const ageSinceRecvSec = remote.receivedAtMs ? Math.max(0, (performance.now() - remote.receivedAtMs) / 1000) : 0;
         const desiredTime = targetTime + ageSinceRecvSec;
@@ -6664,7 +6772,7 @@
 
     if (insideHall && !sx._wasInsideHall) {
       sx._wasInsideHall = true;
-      if (pendingRemote) {
+      if (pendingRemote && (pendingRemote.isPlaying || pendingRemote.currentTime > 1)) {
         const liveRemote = {
           ...pendingRemote,
           syncedTime: typeof pendingRemote.syncedTime === 'number' && pendingRemote.receivedAtMs
@@ -6675,43 +6783,13 @@
       }
     } else if (!insideHall && sx._wasInsideHall) {
       sx._wasInsideHall = false;
+      if (sx.tvOs && sx.tvOs.mode !== 'off') {
+        sx.tvOs.mode = 'off';
+        sx.tvOs.masterFade = 0;
+      }
     }
 
-    if (active && insideHall && sx.video && !alreadyPlayed && !(pendingRemote && (pendingRemote.isPlaying || pendingRemote.currentTime > 1))) {
-      if (sx.activeSlotKey !== slotKey) {
-        sx.activeSlotKey = slotKey;
-        sx.preShowStartMs = performance.now();
-        sx.adsDone = false;
-        sx.adIndex = -1;
-        sx.featureSrc = active.show.videoSrc;
-        if (sx.activeShowId !== active.show.id) {
-          sx.activeShowId = active.show.id;
-          sx.video.src = active.show.videoSrc;
-          sx.video.load();
-        } else {
-          sx.video.currentTime = 0;
-        }
-      }
-      const preDone = sx.preShowDoneSlots && sx.preShowDoneSlots.has(slotKey);
-      const preElapsed = (performance.now() - (sx.preShowStartMs || 0)) / 1000;
-      if (!preDone && preElapsed < 4.0) {
-        showingPreIntro = true;
-        renderPreShowIntro(sx, active.show.name, 4.0 - preElapsed);
-      } else {
-        if (sx.preShowDoneSlots) sx.preShowDoneSlots.add(slotKey);
-        if (!sx.isPlaying && !sx.bumperActive && !sx.inIntermission && !sx.video.ended) {
-          if (!sx.adsDone && sx.adIndex === -1 && sx.adsList && sx.adsList.length > 0) {
-            sx.adIndex = 0;
-            sx.video.src = sx.adsList[0];
-            sx.video.load();
-          }
-          sx.isPlaying = true;
-          sx.video.play().catch(() => { });
-          lastSeatBarKey = '';
-          broadcastCinemaSyncState(sx, 'auto_start');
-        }
-      }
-    } else if (!insideHall && sx.isPlaying && sx.video) {
+    if (!insideHall && sx.isPlaying && sx.video) {
       sx.video.pause();
       sx.isPlaying = false;
       lastSeatBarKey = '';
@@ -6737,7 +6815,16 @@
       }
     }
 
-    const wantMainMat = (showingPreIntro || sx.inIntermission) ? sx.preShowMat : (sx.isPlaying && sx.videoMainMat ? sx.videoMainMat : sx.idleMat);
+    const tvOsActive = Boolean(insideHall && sx.tvOs && (sx.tvOs.mode === 'booting' || sx.tvOs.mode === 'os' || sx.tvOs.mode === 'closing'));
+    if (tvOsActive && window.vievCinemaTvOs) {
+      window.vievCinemaTvOs.renderFrame(sx.tvOs);
+    }
+
+    const wantMainMat = (showingPreIntro || sx.inIntermission)
+      ? sx.preShowMat
+      : (tvOsActive && sx.tvOs.mat
+        ? sx.tvOs.mat
+        : ((sx.isPlaying || (sx.tvOs && sx.tvOs.mode === 'playing')) && sx.videoMainMat ? sx.videoMainMat : sx.idleMat));
     if (sx.mainMesh.material !== wantMainMat) {
       sx.mainMesh.material = wantMainMat;
     }
@@ -6758,7 +6845,8 @@
 
     const nearEndCredits = sx.adIndex === -1 && sx.isPlaying && sx.video && sx.video.duration >= 60 && sx.video.currentTime >= sx.video.duration - 12;
     let dimTarget = 0;
-    if (sx.adIndex >= 0 && sx.isPlaying) dimTarget = 0.92;
+    if (tvOsActive) dimTarget = sx.tvOs.mode === 'closing' ? (sx.tvOs.masterFade * 0.55) : 0.62;
+    else if (sx.adIndex >= 0 && sx.isPlaying) dimTarget = 0.92;
     else if (sx.inIntermission) dimTarget = 0.45;
     else if (nearEndCredits) dimTarget = 0.78;
     else if (sx.isPlaying || showingPreIntro) dimTarget = 1;
@@ -6923,57 +7011,19 @@
 
     if (seatedState.active && seatedState.seat) {
       const sx = seatedState.seat.hall === 2 ? cinema2ScreenXState : cinemaScreenXState;
-      const active = getActiveScheduledShow();
-      const showLabel = active ? active.show.name : 'VIEV FEATURE';
-      const key = `seated:${seatedState.seat.hall}:${seatedState.seat.label}:${sx.isPlaying}:${!!sx.inIntermission}:${seatFocusZoom}:${cinema1ViewMode}`;
+      const tvMode = sx.tvOs ? sx.tvOs.mode : 'off';
+      const key = `seated:${seatedState.seat.hall}:${seatedState.seat.label}:${tvMode}`;
       if (lastSeatBarKey === key) return;
       lastSeatBarKey = key;
       bar.innerHTML = '';
       bar.style.display = 'flex';
 
       const lbl = document.createElement('span');
-      lbl.textContent = `${seatedState.seat.label} · ${showLabel}`;
+      lbl.textContent = tvMode === 'off'
+        ? `${seatedState.seat.label} · Press SPACE for VIEV +`
+        : (tvMode === 'playing' ? `${seatedState.seat.label} · ESC for VIEV +` : `${seatedState.seat.label} · VIEV +`);
       lbl.style.cssText = 'color:#f3d27a;font-size:10px;font-weight:600;letter-spacing:0.04em;margin-right:3px;';
       bar.appendChild(lbl);
-
-      const playBtn = document.createElement('button');
-      playBtn.type = 'button';
-      playBtn.textContent = sx.isPlaying ? '⏸ Pause' : (sx.inIntermission ? '▶ Resume' : '▶ Play Show');
-      playBtn.style.cssText = 'padding:3px 8px;border-radius:999px;border:1px solid #f0c966;background:rgba(240,201,102,0.24);color:#ffe49e;font-size:10px;font-weight:700;cursor:pointer;';
-      playBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        lastHudActivityMs = performance.now();
-        toggleCinemaPlayback(sx);
-      });
-      bar.appendChild(playBtn);
-
-      if (seatedState.seat.hall === 1) {
-        const viewLabels = ['Standard', 'IMAX Focus', '270° Wide'];
-        const viewBtn = document.createElement('button');
-        viewBtn.type = 'button';
-        viewBtn.textContent = `👁 ${viewLabels[cinema1ViewMode]}`;
-        viewBtn.title = 'Switch Cinema 1 field of view (IMAX Focus / 270° Wide / Standard)';
-        viewBtn.style.cssText = 'padding:3px 8px;border-radius:999px;border:1px solid rgba(158,197,232,0.4);background:rgba(158,197,232,0.14);color:#d7e9ff;font-size:10px;font-weight:600;cursor:pointer;';
-        viewBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          lastHudActivityMs = performance.now();
-          cinema1ViewMode = (cinema1ViewMode + 1) % 3;
-          lastSeatBarKey = '';
-        });
-        bar.appendChild(viewBtn);
-      } else if (seatedState.seat.hall === 2) {
-        const fovBtn = document.createElement('button');
-        fovBtn.type = 'button';
-        fovBtn.textContent = seatFocusZoom ? 'Wide View' : 'Focus View';
-        fovBtn.style.cssText = 'padding:3px 8px;border-radius:999px;border:1px solid rgba(158,197,232,0.4);background:rgba(158,197,232,0.14);color:#d7e9ff;font-size:10px;font-weight:600;cursor:pointer;';
-        fovBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          lastHudActivityMs = performance.now();
-          seatFocusZoom = !seatFocusZoom;
-          lastSeatBarKey = '';
-        });
-        bar.appendChild(fovBtn);
-      }
 
       const standBtn = document.createElement('button');
       standBtn.type = 'button';
