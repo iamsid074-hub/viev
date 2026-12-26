@@ -7304,17 +7304,6 @@
             lastSeatBarKey = '';
           });
           bar.appendChild(pwrBtn);
-        } else if (tvMode === 'os') {
-          const playBtn = document.createElement('button');
-          playBtn.type = 'button';
-          playBtn.textContent = '▶ Play Selected';
-          playBtn.style.cssText = 'padding:3px 9px;border-radius:999px;border:1px solid #4ade80;background:rgba(74,222,128,0.22);color:#bbf7d0;font-size:10px;font-weight:700;cursor:pointer;';
-          playBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            window.vievCinemaTvOs.handleNavKey(sx.tvOs, 'Enter');
-            lastSeatBarKey = '';
-          });
-          bar.appendChild(playBtn);
         } else if (tvMode === 'playing' || tvMode === 'loading' || tvMode === 'v_intro') {
           const backBtn = document.createElement('button');
           backBtn.type = 'button';
