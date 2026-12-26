@@ -1609,44 +1609,118 @@
     ctx.fillRect(0, SCREEN_H - 145, SCREEN_W, 145);
 
     // -----------------------------------------------------------------------
-    // Bottom Sliding Navigation Capsule (Home | Base) on OLED Black
+    // Bottom Sliding Navigation Capsule — Apple Liquid Glass (Home | Base)
     // -----------------------------------------------------------------------
-    const navW = 310;
+    const navW = 316;
     const navH = 66;
     const navX = (SCREEN_W - navW) / 2;
     const navY = SCREEN_H - 102;
     const halfW = navW / 2;
 
+    // 1. Ambient Elevation Shadow + Subtle Translucent Frosted Base
     ctx.save();
-    ctx.shadowColor = `rgba(${r1}, ${g1}, ${b1}, 0.25)`;
-    ctx.shadowBlur = 24;
-    ctx.shadowOffsetY = 8;
+    ctx.shadowColor = st.homeRowFocus === 2 ? `rgba(${r1}, ${g1}, ${b1}, 0.34)` : 'rgba(0, 0, 0, 0.65)';
+    ctx.shadowBlur = st.homeRowFocus === 2 ? 28 : 22;
+    ctx.shadowOffsetY = 10;
     roundRectPath(ctx, navX, navY, navW, navH, navH / 2);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.11)';
+    const outerGlassGrad = ctx.createLinearGradient(navX, navY, navX, navY + navH);
+    outerGlassGrad.addColorStop(0.0, 'rgba(255, 255, 255, 0.14)');
+    outerGlassGrad.addColorStop(0.45, 'rgba(22, 24, 30, 0.52)');
+    outerGlassGrad.addColorStop(1.0, 'rgba(255, 255, 255, 0.08)');
+    ctx.fillStyle = outerGlassGrad;
     ctx.fill();
     ctx.restore();
 
+    // 2. Curved Upper Specular Sheen inside Outer Glass Capsule
+    ctx.save();
+    roundRectPath(ctx, navX + 1, navY + 1, navW - 2, navH - 2, (navH - 2) / 2);
+    ctx.clip();
+    const outerDome = ctx.createLinearGradient(navX, navY, navX, navY + navH * 0.55);
+    outerDome.addColorStop(0.0, 'rgba(255, 255, 255, 0.16)');
+    outerDome.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
+    ctx.fillStyle = outerDome;
+    ctx.fillRect(navX, navY, navW, navH * 0.55);
+    ctx.restore();
+
+    // 3. Outer Glass Caustic Edge Rim
+    ctx.save();
     roundRectPath(ctx, navX, navY, navW, navH, navH / 2);
-    ctx.strokeStyle = st.homeRowFocus === 2 ? `rgb(${r1}, ${g1}, ${b1})` : 'rgba(255, 255, 255, 0.24)';
-    ctx.lineWidth = st.homeRowFocus === 2 ? 3 : 1.5;
+    const outerRimGrad = ctx.createLinearGradient(navX, navY, navX + navW, navY + navH);
+    if (st.homeRowFocus === 2) {
+      outerRimGrad.addColorStop(0.0, 'rgba(255, 255, 255, 0.72)');
+      outerRimGrad.addColorStop(0.5, `rgba(${r1}, ${g1}, ${b1}, 0.85)`);
+      outerRimGrad.addColorStop(1.0, 'rgba(255, 255, 255, 0.55)');
+      ctx.lineWidth = 2.4;
+    } else {
+      outerRimGrad.addColorStop(0.0, 'rgba(255, 255, 255, 0.44)');
+      outerRimGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.10)');
+      outerRimGrad.addColorStop(1.0, 'rgba(255, 255, 255, 0.28)');
+      ctx.lineWidth = 1.5;
+    }
+    ctx.strokeStyle = outerRimGrad;
     ctx.stroke();
+    ctx.restore();
 
-    // Sliding crisp white pill
-    const slideX = navX + 5 + st.tabSlideT * (halfW - 5);
-    const pillW = halfW - 5;
-    roundRectPath(ctx, slideX, navY + 5, pillW, navH - 10, (navH - 10) / 2);
-    ctx.fillStyle = '#ffffff';
+    // 4. Sliding Liquid Glass Lens Pill (translucent refracted droplet + top specular crescent)
+    const stretch = Math.sin(Math.max(0, Math.min(1, st.tabSlideT)) * Math.PI) * 18;
+    const basePillW = halfW - 6;
+    const pillW = basePillW + stretch;
+    const pillH = navH - 10;
+    const pillR = pillH / 2;
+    const slideX = navX + 5 + st.tabSlideT * (halfW - 4) - stretch * 0.5;
+    const pillY = navY + 5;
+
+    ctx.save();
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
+    ctx.shadowBlur = 12;
+    ctx.shadowOffsetY = 4;
+    roundRectPath(ctx, slideX, pillY, pillW, pillH, pillR);
+    const lensGrad = ctx.createLinearGradient(slideX, pillY, slideX, pillY + pillH);
+    lensGrad.addColorStop(0.0, 'rgba(255, 255, 255, 0.30)');
+    lensGrad.addColorStop(0.52, `rgba(${Math.round(215 + r1 * 0.15)}, ${Math.round(220 + g1 * 0.12)}, ${Math.round(230 + b1 * 0.10)}, 0.14)`);
+    lensGrad.addColorStop(1.0, 'rgba(255, 255, 255, 0.22)');
+    ctx.fillStyle = lensGrad;
     ctx.fill();
+    ctx.restore();
 
-    ctx.font = '700 24px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+    // Glossy Liquid Top Arc Highlight inside the Sliding Glass Lens
+    ctx.save();
+    roundRectPath(ctx, slideX + 2, pillY + 2, pillW - 4, pillH - 4, pillR - 2);
+    ctx.clip();
+    const lensArc = ctx.createLinearGradient(slideX, pillY, slideX, pillY + pillH * 0.52);
+    lensArc.addColorStop(0.0, 'rgba(255, 255, 255, 0.42)');
+    lensArc.addColorStop(0.65, 'rgba(255, 255, 255, 0.06)');
+    lensArc.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
+    ctx.fillStyle = lensArc;
+    ctx.fillRect(slideX, pillY, pillW, pillH * 0.52);
+    ctx.restore();
+
+    // Crisp Crystal Bevel Rim around Sliding Lens
+    ctx.save();
+    roundRectPath(ctx, slideX, pillY, pillW, pillH, pillR);
+    const lensRim = ctx.createLinearGradient(slideX, pillY, slideX, pillY + pillH);
+    lensRim.addColorStop(0.0, 'rgba(255, 255, 255, 0.78)');
+    lensRim.addColorStop(0.5, 'rgba(255, 255, 255, 0.18)');
+    lensRim.addColorStop(1.0, 'rgba(255, 255, 255, 0.46)');
+    ctx.strokeStyle = lensRim;
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.restore();
+
+    // Crisp Labels over Liquid Glass
+    ctx.save();
+    ctx.font = `600 23px ${DISPLAY_FONT_FAMILY}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
-    ctx.fillStyle = st.tabSlideT < 0.5 ? '#0b0d14' : 'rgba(255, 255, 255, 0.78)';
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+    ctx.shadowBlur = 6;
+    ctx.fillStyle = st.tabSlideT < 0.5 ? '#ffffff' : 'rgba(255, 255, 255, 0.56)';
     ctx.fillText('Home', navX + halfW * 0.5, navY + navH / 2 + 1);
 
-    ctx.fillStyle = st.tabSlideT >= 0.5 ? '#0b0d14' : 'rgba(255, 255, 255, 0.78)';
+    ctx.fillStyle = st.tabSlideT >= 0.5 ? '#ffffff' : 'rgba(255, 255, 255, 0.56)';
     ctx.fillText('Base', navX + halfW * 1.5, navY + navH / 2 + 1);
+    ctx.restore();
 
     st.hitRegions.push({ kind: 'tab', tab: 'home', x: navX, y: navY, w: halfW, h: navH });
     st.hitRegions.push({ kind: 'tab', tab: 'base', x: navX + halfW, y: navY, w: halfW, h: navH });
