@@ -1438,7 +1438,7 @@
       }
     } else if (st.homeRowFocus !== 2) {
       targetGx = SCREEN_W * 0.5;
-      targetGy = Math.max(240, Math.min(880, 224 + st.baseIdx * 144 - st.baseScrollY + 62));
+      targetGy = Math.max(200, Math.min(880, 142 + st.baseIdx * 256 - st.baseScrollY + 114));
     }
     st.glowX += (targetGx - st.glowX) * 0.16;
     st.glowY += (targetGy - st.glowY) * 0.16;
@@ -1514,29 +1514,26 @@
       ctx.translate((1 - st.tabSlideT) * 180, 0);
 
       const baseList = getBaseShows();
-      const leftPad = 120;
-      const listW = SCREEN_W - 240;
-      const rowH = 124;
-      const rowGap = 20;
+      const leftPad = 140;
+      const listW = SCREEN_W - 280;
+      const baseStartY = 142;
+      const rowH = 228;
+      const rowGap = 28;
 
-      ctx.textAlign = 'left';
-      ctx.fillStyle = '#f8fafc';
-      ctx.font = '700 32px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
-      ctx.fillText(`Base Library · All Cinema Shows (${baseList.length})`, leftPad, 184);
-
-      const targetScrollY = Math.max(0, st.baseIdx - 2) * (rowH + rowGap);
+      const maxScroll = Math.max(0, baseList.length * (rowH + rowGap) - rowGap - 758);
+      const targetScrollY = Math.min(maxScroll, Math.max(0, st.baseIdx - 1) * (rowH + rowGap));
       st.baseScrollY += (targetScrollY - st.baseScrollY) * 0.18;
 
       ctx.save();
       ctx.beginPath();
-      ctx.rect(leftPad - 30, 210, listW + 60, 710);
+      ctx.rect(leftPad - 44, 120, listW + 88, 816);
       ctx.clip();
 
       baseList.forEach((sh, i) => {
-        const ry = 224 + i * (rowH + rowGap) - st.baseScrollY;
-        if (ry + rowH < 180 || ry > 950) return;
+        const ry = baseStartY + i * (rowH + rowGap) - st.baseScrollY;
+        if (ry + rowH < 90 || ry > 960) return;
         const isFoc = st.activeTab === 'base' && st.homeRowFocus !== 2 && st.baseIdx === i;
-        const sc = isFoc ? 1.022 : 1.0;
+        const sc = isFoc ? 1.018 : 1.0;
         const rw = listW * sc;
         const rx = leftPad - (rw - listW) / 2;
         const rh = rowH * sc;
@@ -1545,10 +1542,10 @@
         ctx.save();
         if (isFoc) {
           ctx.shadowColor = `rgba(${c1[0]}, ${c1[1]}, ${c1[2]}, 0.55)`;
-          ctx.shadowBlur = 32;
-          ctx.shadowOffsetY = 10;
+          ctx.shadowBlur = 34;
+          ctx.shadowOffsetY = 12;
         }
-        roundRectPath(ctx, rx, ry, rw, rh, 12);
+        roundRectPath(ctx, rx, ry, rw, rh, 16);
         ctx.fillStyle = isFoc ? 'rgba(16, 16, 18, 0.96)' : 'rgba(255, 255, 255, 0.05)';
         ctx.fill();
         ctx.strokeStyle = isFoc ? `rgb(${c1[0]}, ${c1[1]}, ${c1[2]})` : 'rgba(255, 255, 255, 0.09)';
@@ -1556,40 +1553,41 @@
         ctx.stroke();
         ctx.restore();
 
-        // Real video-frame thumbnail
-        const thumbW = 168;
-        const thumbH = rh - 24;
-        const tx = rx + 14;
-        const ty = ry + 12;
+        // Large 1.85:1 cinema thumbnail on the left
+        const thumbH = rh - 32;
+        const thumbW = Math.round(thumbH * 1.85);
+        const tx = rx + 18;
+        const ty = ry + 16;
         ctx.save();
-        roundRectPath(ctx, tx, ty, thumbW, thumbH, 8);
+        roundRectPath(ctx, tx, ty, thumbW, thumbH, 10);
         ctx.clip();
         ctx.fillStyle = '#000000';
         ctx.fillRect(tx, ty, thumbW, thumbH);
-        drawThumbArtwork(ctx, sh, tx, ty, thumbW, thumbH, isFoc ? 1.0 : 0.82);
+        drawThumbArtwork(ctx, sh, tx, ty, thumbW, thumbH, isFoc ? 1.0 : 0.85);
         ctx.restore();
 
-        // Show Title + Subtitle
+        // Show Title + Subtitle with generous spacing from the left image
+        const textX = tx + thumbW + 48;
         ctx.textAlign = 'left';
         ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 26px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
-        ctx.fillText(sh.title, tx + thumbW + 26, ry + rh * 0.40);
+        ctx.font = '700 34px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+        ctx.fillText(sh.title, textX, ry + rh * 0.37);
 
         ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
-        ctx.font = '600 18px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
-        ctx.fillText(`${sh.subtitle}  ·  ${sh.duration}`, tx + thumbW + 26, ry + rh * 0.68);
+        ctx.font = '600 21px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+        ctx.fillText(`${sh.subtitle}  ·  ${sh.duration}`, textX, ry + rh * 0.65);
 
         // Pure Upload / Added Date & Time (no recent lastPlayed shifting)
         const stat = watchStats[sh.id];
         const plays = (stat && stat.playCount) || sh.defaultPlays || 1;
         ctx.textAlign = 'right';
         ctx.fillStyle = isFoc ? '#fde68a' : 'rgba(255, 255, 255, 0.85)';
-        ctx.font = 'bold 20px "Courier New", monospace';
-        ctx.fillText(sh.addedAt, rx + rw - 30, ry + rh * 0.40);
+        ctx.font = '700 22px "Courier New", monospace';
+        ctx.fillText(sh.addedAt, rx + rw - 38, ry + rh * 0.39);
 
-        ctx.fillStyle = isFoc ? `rgb(${c1[0]}, ${c1[1]}, ${c1[2]})` : 'rgba(255, 255, 255, 0.52)';
-        ctx.font = '700 17px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
-        ctx.fillText(`Uploaded · ▶ ${plays}× played`, rx + rw - 30, ry + rh * 0.68);
+        ctx.fillStyle = isFoc ? `rgb(${c1[0]}, ${c1[1]}, ${c1[2]})` : 'rgba(255, 255, 255, 0.55)';
+        ctx.font = '700 18px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+        ctx.fillText(`Uploaded · ▶ ${plays}× played`, rx + rw - 38, ry + rh * 0.65);
 
         st.hitRegions.push({ kind: 'card', tab: 'base', row: 0, idx: i, show: sh, x: rx, y: ry, w: rw, h: rh });
       });
