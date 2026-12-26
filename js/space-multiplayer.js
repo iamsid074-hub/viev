@@ -666,8 +666,10 @@
   // WebRTC Voice & DataChannel
   let pc = null;
   let dc = null;
+  let audioTransceiver = null;
   let localMicStream = null;
-  let micRequested = false;
+  let micPromise = null;
+  let micDenied = false;
   let remoteAudioEl = null;
   let remoteVoiceAnalyser = null;
   let remoteVoiceData = null;
@@ -677,8 +679,19 @@
   let localVoiceLevel = 0;
   let pendingIceCandidates = [];
   let rtcConnected = false;
+  let rtcAudioFlowing = false;
+  let fallbackVoiceProc = null;
+  let fallbackNextPlayTime = 0;
+  let fallbackVoiceLevel = 0;
+  let fallbackSendQueue = [];
+  let fallbackSendLastMs = 0;
   let makingOffer = false;
   let lastIceResetMs = 0;
+  const isSecureMicContext = Boolean(
+    (typeof window !== 'undefined' && (window.isSecureContext || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) &&
+    navigator.mediaDevices &&
+    typeof navigator.mediaDevices.getUserMedia === 'function'
+  );
 
   // Remote partner state
   const partner = {
@@ -777,9 +790,13 @@
     if (!span) return;
     if (partner.online) {
       const hallTag = partner.hall === 1 ? 'Cinema 1' : (partner.hall === 2 ? 'Cinema 2' : 'Promenade');
-      const voiceTag = rtcConnected ? ' · LIVE VOICE' : '';
+      let voiceTag = '';
+      if (!isSecureMicContext) voiceTag = ' · HTTPS FOR MIC';
+      else if (micDenied) voiceTag = ' · ALLOW MIC';
+      else if (rtcAudioFlowing || (localMicStream && rtcConnected)) voiceTag = ' · LIVE VOICE';
+      else if (localMicStream) voiceTag = ' · VOICE RELAY';
       span.textContent = `${profile.partnerName} IN ${hallTag.toUpperCase()}${voiceTag}`;
-      if (beacon) beacon.style.background = rtcConnected ? '#4ade80' : profile.partnerColor;
+      if (beacon) beacon.style.background = (rtcAudioFlowing || (localMicStream && rtcConnected)) ? '#4ade80' : profile.partnerColor;
     } else {
       span.textContent = 'Luxe Promenade';
       if (beacon) beacon.style.background = '';
@@ -882,6 +899,10 @@
           clockOffsetMs = (p.w1 + rtt * 0.5) - Date.now();
         }
       }
+    } else if (kind === 'voice_pcm') {
+      if (!rtcAudioFlowing) {
+        playFallbackVoicePcm(p);
+      }
     } else if (kind === 'rtc_offer') {
       handleRtcOffer(p);
     } else if (kind === 'rtc_answer') {
@@ -917,61 +938,9 @@
   }
 
   // -------------------------------------------------------------------------
-  // Auto Microphone + WebRTC P2P Voice & DataChannel (No separate voice button)
+  // Auto Microphone + WebRTC P2P Voice & Relay Fallback (Zero extra buttons)
   // -------------------------------------------------------------------------
-  async function ensureMicStream() {
-    if (localMicStream || micRequested) return localMicStream;
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return null;
-    micRequested = true;
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-          channelCount: 1
-        },
-        video: false
-      });
-      if (!active) {
-        stream.getTracks().forEach((t) => t.stop());
-        micRequested = false;
-        return null;
-      }
-      localMicStream = stream;
-      attachMicMeter(stream);
-      if (pc) {
-        const senders = pc.getSenders();
-        const hasAudio = senders.some((s) => s.track && s.track.kind === 'audio');
-        if (!hasAudio) {
-          stream.getAudioTracks().forEach((tr) => pc.addTrack(tr, stream));
-          if (profile && profile.myCode === '1711') {
-            triggerOffer();
-          }
-        }
-      }
-      return stream;
-    } catch (_) {
-      micRequested = false;
-      return null;
-    }
-  }
-
-  function attachMicMeter(stream) {
-    try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      const ctx = window.__vievMpAudioCtx || (window.__vievMpAudioCtx = new AC());
-      const src = ctx.createMediaStreamSource(stream);
-      const an = ctx.createAnalyser();
-      an.fftSize = 32;
-      src.connect(an);
-      localVoiceAnalyser = an;
-      localVoiceData = new Uint8Array(an.frequencyBinCount);
-    } catch (_) { }
-  }
-
-  function attachRemoteAudioPlayback(stream) {
+  function precreateAudioElements() {
     if (!remoteAudioEl) {
       remoteAudioEl = document.createElement('audio');
       remoteAudioEl.id = 'viev-mp-remote-audio';
@@ -979,23 +948,218 @@
       remoteAudioEl.playsInline = true;
       remoteAudioEl.setAttribute('playsinline', '');
       remoteAudioEl.volume = 1.0;
+      remoteAudioEl.muted = false;
       remoteAudioEl.style.display = 'none';
       document.body.appendChild(remoteAudioEl);
     }
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) {
+        const ctx = window.__vievMpAudioCtx || (window.__vievMpAudioCtx = new AC());
+        if (ctx.state === 'suspended') ctx.resume().catch(() => { });
+      }
+    } catch (_) { }
+  }
+
+  function unlockAudioPlayback() {
+    if (window.__vievMpAudioCtx && window.__vievMpAudioCtx.state === 'suspended') {
+      window.__vievMpAudioCtx.resume().catch(() => { });
+    }
+    if (remoteAudioEl && remoteAudioEl.srcObject && remoteAudioEl.paused) {
+      remoteAudioEl.play().catch(() => { });
+    }
+  }
+
+  function attachLocalTrackToPeer(stream) {
+    if (!pc || !stream) return;
+    const track = stream.getAudioTracks()[0];
+    if (!track) return;
+    try {
+      if (audioTransceiver && audioTransceiver.sender) {
+        audioTransceiver.direction = 'sendrecv';
+        audioTransceiver.sender.replaceTrack(track).catch(() => { });
+        return;
+      }
+      const transceivers = pc.getTransceivers ? pc.getTransceivers() : [];
+      const audTr = transceivers.find((t) =>
+        (t.sender && t.sender.track && t.sender.track.kind === 'audio') ||
+        (t.receiver && t.receiver.track && t.receiver.track.kind === 'audio')
+      );
+      if (audTr && audTr.sender) {
+        audioTransceiver = audTr;
+        audTr.direction = 'sendrecv';
+        audTr.sender.replaceTrack(track).catch(() => { });
+        return;
+      }
+      const existing = pc.getSenders().find((s) => s.track && s.track.kind === 'audio');
+      if (existing) {
+        existing.replaceTrack(track).catch(() => { });
+      } else {
+        pc.addTrack(track, stream);
+        if (profile && profile.myCode === '1711' && pc.signalingState === 'stable') {
+          triggerOffer();
+        }
+      }
+    } catch (_) { }
+  }
+
+  function ensureMicStream() {
+    if (localMicStream) return Promise.resolve(localMicStream);
+    if (micPromise) return micPromise;
+    if (!isSecureMicContext) {
+      micDenied = false;
+      updateTitleBadgePresence();
+      return Promise.resolve(null);
+    }
+
+    micPromise = navigator.mediaDevices.getUserMedia({
+      audio: {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+        channelCount: 1
+      },
+      video: false
+    }).then((stream) => {
+      micPromise = null;
+      micDenied = false;
+      if (!active) {
+        stream.getTracks().forEach((t) => t.stop());
+        return null;
+      }
+      localMicStream = stream;
+      attachMicMeterAndFallback(stream);
+      attachLocalTrackToPeer(stream);
+      updateTitleBadgePresence();
+      return stream;
+    }).catch(() => {
+      micPromise = null;
+      micDenied = true;
+      updateTitleBadgePresence();
+      return null;
+    });
+
+    return micPromise;
+  }
+
+  function attachMicMeterAndFallback(stream) {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      const ctx = window.__vievMpAudioCtx || (window.__vievMpAudioCtx = new AC());
+      if (ctx.state === 'suspended') ctx.resume().catch(() => { });
+      const src = ctx.createMediaStreamSource(stream);
+      const an = ctx.createAnalyser();
+      an.fftSize = 32;
+      src.connect(an);
+      localVoiceAnalyser = an;
+      localVoiceData = new Uint8Array(an.frequencyBinCount);
+
+      // Voice-gated fallback streamer (~10kHz Int8 PCM) active ONLY when WebRTC audio isn't flowing
+      if (!fallbackVoiceProc && typeof ctx.createScriptProcessor === 'function') {
+        const proc = ctx.createScriptProcessor(2048, 1, 1);
+        const silent = ctx.createGain();
+        silent.gain.value = 0;
+        src.connect(proc);
+        proc.connect(silent);
+        silent.connect(ctx.destination);
+        fallbackVoiceProc = proc;
+
+        const targetRate = 10000;
+        const step = Math.max(1, ctx.sampleRate / targetRate);
+        proc.onaudioprocess = (ev) => {
+          if (!active || !partner.online || rtcAudioFlowing) return;
+          const inp = ev.inputBuffer.getChannelData(0);
+          let peak = 0;
+          for (let i = 0; i < inp.length; i += 4) {
+            const a = Math.abs(inp[i]);
+            if (a > peak) peak = a;
+          }
+          if (peak < 0.018 && fallbackSendQueue.length === 0) return;
+
+          for (let pos = 0; pos < inp.length; pos += step) {
+            const s = Math.max(-1, Math.min(1, inp[Math.floor(pos)]));
+            fallbackSendQueue.push(Math.round(s * 127) & 0xff);
+          }
+          const nowMs = performance.now();
+          if (fallbackSendQueue.length >= 1100 && nowMs - fallbackSendLastMs >= 95) {
+            fallbackSendLastMs = nowMs;
+            const bytes = new Uint8Array(fallbackSendQueue.splice(0, 1400));
+            let bin = '';
+            for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+            sendSignal('voice_pcm', { r: targetRate, d: btoa(bin) }, { skipDc: true });
+          }
+        };
+      }
+    } catch (_) { }
+  }
+
+  function playFallbackVoicePcm(p) {
+    if (!p || !p.d || !active) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      const ctx = window.__vievMpAudioCtx || (window.__vievMpAudioCtx = new AC());
+      if (ctx.state === 'suspended') {
+        ctx.resume().catch(() => { });
+        return;
+      }
+      const bin = atob(p.d);
+      const len = bin.length;
+      if (!len) return;
+      const rate = p.r || 10000;
+      const buf = ctx.createBuffer(1, len, rate);
+      const ch = buf.getChannelData(0);
+      let absSum = 0;
+      for (let i = 0; i < len; i++) {
+        let v = bin.charCodeAt(i);
+        if (v > 127) v -= 256;
+        const fv = v / 127;
+        ch[i] = fv;
+        absSum += Math.abs(fv);
+      }
+      fallbackVoiceLevel = Math.min(1, (absSum / len) * 4.5);
+      remoteVoiceLevel = Math.max(remoteVoiceLevel, fallbackVoiceLevel);
+
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const gain = ctx.createGain();
+      gain.gain.value = 1.65;
+      src.connect(gain);
+      gain.connect(ctx.destination);
+
+      const now = ctx.currentTime;
+      if (fallbackNextPlayTime < now || fallbackNextPlayTime > now + 0.45) {
+        fallbackNextPlayTime = now + 0.04;
+      }
+      src.start(fallbackNextPlayTime);
+      fallbackNextPlayTime += buf.duration;
+    } catch (_) { }
+  }
+
+  function attachRemoteAudioPlayback(stream) {
+    precreateAudioElements();
     remoteAudioEl.srcObject = stream;
+    remoteAudioEl.muted = false;
+    remoteAudioEl.volume = 1.0;
+
     const tryPlay = () => {
       if (!remoteAudioEl) return;
       remoteAudioEl.play().catch(() => {
         const retry = () => {
-          if (remoteAudioEl) remoteAudioEl.play().catch(() => { });
+          unlockAudioPlayback();
+          if (remoteAudioEl && remoteAudioEl.paused) {
+            remoteAudioEl.play().catch(() => { });
+          } else {
+            ['pointerdown', 'touchstart', 'keydown'].forEach((ev) => window.removeEventListener(ev, retry));
+          }
         };
-        window.addEventListener('pointerdown', retry, { once: true, passive: true });
-        window.addEventListener('keydown', retry, { once: true, passive: true });
+        ['pointerdown', 'touchstart', 'keydown'].forEach((ev) => window.addEventListener(ev, retry, { passive: true }));
       });
     };
     tryPlay();
 
-    // Separate analyser-only tap (never wired to destination) for live voice wave icon
+    // Meter incoming WebRTC audio level cleanly
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (AC) {
@@ -1011,7 +1175,7 @@
     } catch (_) { }
   }
 
-  function ensureRtcPeerConnection(shouldOffer) {
+  async function ensureRtcPeerConnection(shouldOffer) {
     if (typeof RTCPeerConnection === 'undefined' || !active || !profile) return null;
     if (pc && (pc.connectionState === 'connected' || pc.connectionState === 'connecting') && !shouldOffer) {
       return pc;
@@ -1019,16 +1183,23 @@
     if (!pc || pc.connectionState === 'closed' || pc.connectionState === 'failed') {
       closeRtc();
       pendingIceCandidates = [];
+      // Wait briefly for mic permission before building initial SDP so track is included on first shot
+      await Promise.race([ensureMicStream(), new Promise((r) => setTimeout(r, 2200))]);
+      if (!active) return null;
+
       pc = new RTCPeerConnection({ iceServers: RTC_ICE_SERVERS });
 
-      if (localMicStream) {
-        localMicStream.getAudioTracks().forEach((tr) => pc.addTrack(tr, localMicStream));
-      }
-
       if (profile.myCode === '1711') {
+        audioTransceiver = pc.addTransceiver('audio', { direction: 'sendrecv' });
+        if (localMicStream && localMicStream.getAudioTracks()[0]) {
+          audioTransceiver.sender.replaceTrack(localMicStream.getAudioTracks()[0]).catch(() => { });
+        }
         dc = pc.createDataChannel('viev-space-dc', { ordered: false, maxRetransmits: 0 });
         wireDataChannel(dc);
       } else {
+        if (localMicStream) {
+          localMicStream.getAudioTracks().forEach((tr) => pc.addTrack(tr, localMicStream));
+        }
         pc.ondatachannel = (ev) => {
           dc = ev.channel;
           wireDataChannel(dc);
@@ -1038,7 +1209,9 @@
       pc.ontrack = (ev) => {
         const stream = (ev.streams && ev.streams[0]) || new MediaStream([ev.track]);
         attachRemoteAudioPlayback(stream);
-        rtcConnected = true;
+        if (pc && (pc.iceConnectionState === 'connected' || pc.iceConnectionState === 'completed')) {
+          rtcAudioFlowing = true;
+        }
         updateTitleBadgePresence();
       };
 
@@ -1048,13 +1221,29 @@
         }
       };
 
+      pc.oniceconnectionstatechange = () => {
+        if (!pc) return;
+        const st = pc.iceConnectionState;
+        if (st === 'connected' || st === 'completed') {
+          rtcConnected = true;
+          rtcAudioFlowing = Boolean(remoteAudioEl && remoteAudioEl.srcObject);
+          updateTitleBadgePresence();
+        } else if (st === 'failed' || st === 'disconnected' || st === 'closed') {
+          rtcConnected = false;
+          rtcAudioFlowing = false;
+          updateTitleBadgePresence();
+        }
+      };
+
       pc.onconnectionstatechange = () => {
         if (!pc) return;
         if (pc.connectionState === 'connected') {
           rtcConnected = true;
+          rtcAudioFlowing = Boolean(remoteAudioEl && remoteAudioEl.srcObject);
           updateTitleBadgePresence();
         } else if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') {
           rtcConnected = false;
+          rtcAudioFlowing = false;
           updateTitleBadgePresence();
           if (profile.myCode === '1711' && performance.now() - lastIceResetMs > 4000) {
             lastIceResetMs = performance.now();
@@ -1106,14 +1295,31 @@
 
   async function handleRtcOffer(p) {
     if (!p || !p.sdp || !active) return;
-    await ensureMicStream();
-    ensureRtcPeerConnection(false);
+    await Promise.race([ensureMicStream(), new Promise((r) => setTimeout(r, 2200))]);
+    await ensureRtcPeerConnection(false);
     if (!pc) return;
     try {
       if (pc.signalingState !== 'stable') {
         await pc.setLocalDescription({ type: 'rollback' }).catch(() => { });
       }
       await pc.setRemoteDescription(new RTCSessionDescription(p.sdp));
+
+      // Force sendrecv transceiver + attach local mic track cleanly before creating answer
+      const trs = pc.getTransceivers ? pc.getTransceivers() : [];
+      const audTr = trs.find((t) =>
+        (t.receiver && t.receiver.track && t.receiver.track.kind === 'audio') ||
+        (t.sender && t.sender.track && t.sender.track.kind === 'audio')
+      );
+      if (audTr) {
+        audioTransceiver = audTr;
+        audTr.direction = 'sendrecv';
+        if (localMicStream && localMicStream.getAudioTracks()[0]) {
+          await audTr.sender.replaceTrack(localMicStream.getAudioTracks()[0]).catch(() => { });
+        }
+      } else if (localMicStream) {
+        attachLocalTrackToPeer(localMicStream);
+      }
+
       for (const c of pendingIceCandidates) {
         await pc.addIceCandidate(new RTCIceCandidate(c)).catch(() => { });
       }
@@ -1148,6 +1354,8 @@
 
   function closeRtc() {
     rtcConnected = false;
+    rtcAudioFlowing = false;
+    audioTransceiver = null;
     makingOffer = false;
     if (dc) {
       try { dc.close(); } catch (_) { }
@@ -1257,7 +1465,8 @@
 
     // 1. Sample microphone & remote speaking amplitudes
     localVoiceLevel = sampleAnalyserLevel(localVoiceAnalyser, localVoiceData);
-    remoteVoiceLevel = sampleAnalyserLevel(remoteVoiceAnalyser, remoteVoiceData);
+    fallbackVoiceLevel *= 0.88;
+    remoteVoiceLevel = Math.max(sampleAnalyserLevel(remoteVoiceAnalyser, remoteVoiceData), fallbackVoiceLevel);
 
     // 2. Outgoing Position Streaming
     const movedDist = Math.hypot(pose.x - lastSentPos.x, pose.y - lastSentPos.y, pose.z - lastSentPos.z);
@@ -1404,8 +1613,15 @@
     isLocalHost = host === 'localhost' || host === '127.0.0.1' ||
       /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host);
 
-    // 1. Auto-enable Microphone + Audio Context right inside user Space entry gesture
+    // 1. Auto-enable Microphone + Pre-arm Audio Playback right inside user Space entry gesture
+    precreateAudioElements();
     ensureMicStream();
+    const onFirstTap = () => {
+      unlockAudioPlayback();
+      if (!localMicStream && !micPromise && isSecureMicContext) ensureMicStream();
+    };
+    window.addEventListener('pointerdown', onFirstTap, { passive: true });
+    window.addEventListener('touchstart', onFirstTap, { passive: true });
 
     // 2. BroadcastChannel (same browser)
     if (typeof BroadcastChannel !== 'undefined' && !bc) {
@@ -1500,8 +1716,13 @@
     if (localMicStream) {
       localMicStream.getTracks().forEach((t) => t.stop());
       localMicStream = null;
-      micRequested = false;
     }
+    micPromise = null;
+    if (fallbackVoiceProc) {
+      try { fallbackVoiceProc.disconnect(); } catch (_) { }
+      fallbackVoiceProc = null;
+    }
+    fallbackSendQueue = [];
     if (remoteAudioEl) {
       try { remoteAudioEl.srcObject = null; } catch (_) { }
     }
