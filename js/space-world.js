@@ -5270,8 +5270,6 @@
    * Simultaneous Multi-Key Support: W+A, W+D, S+A, S+D diagonal walking
    */
   function setupKeyboardControls() {
-    const hintPill = document.getElementById('space-desktop-hint');
-
     function getKeyAction(e) {
       const code = e.code || '';
       const key = (e.key || '').toLowerCase();
@@ -5335,7 +5333,6 @@
         keysPressed[action] = true;
         e.preventDefault();
         e.stopPropagation();
-        if (hintPill) hintPill.style.opacity = '0.3';
       }
     }
 
@@ -6482,14 +6479,10 @@
       st.id = 'viev-theater-hud-style';
       st.textContent = [
         '#space-landscape-stage .space-top-bar,',
-        '#space-landscape-stage .space-title-badge,',
         '#space-landscape-stage .space-joystick-zone,',
-        '#space-landscape-stage #space-desktop-hint,',
         '#space-landscape-stage #cinema-seat-bar { transition: opacity 0.45s ease; }',
         '#space-landscape-stage.is-theater-hud-hidden .space-top-bar,',
-        '#space-landscape-stage.is-theater-hud-hidden .space-title-badge,',
         '#space-landscape-stage.is-theater-hud-hidden .space-joystick-zone,',
-        '#space-landscape-stage.is-theater-hud-hidden #space-desktop-hint,',
         '#space-landscape-stage.is-theater-hud-hidden #cinema-seat-bar { opacity: 0.03 !important; }'
       ].join('\n');
       document.head.appendChild(st);
@@ -7485,26 +7478,9 @@
   }
 
   function ensureCornerTicketBadge() {
-    let badge = document.getElementById('corner-ticket-badge');
-    if (badge) return badge;
-    const host = stageElement || document.body;
-    badge = document.createElement('div');
-    badge.id = 'corner-ticket-badge';
-    badge.style.cssText = [
-      'position:absolute', 'top:14px', 'right:14px', 'z-index:9990', 'display:none',
-      'border-radius:6px',
-      'background:linear-gradient(145deg, #f6f4ef, #e9e5dc)',
-      'box-shadow:0 10px 28px rgba(0,0,0,0.55), inset 0 0 0 1px rgba(0,0,0,0.1)',
-      'color:#151515', 'font-family:"Courier New", monospace', 'pointer-events:auto', 'cursor:pointer',
-      'overflow:hidden', 'max-width:295px'
-    ].join(';');
-    badge.title = 'Click to view full ticket';
-    badge.addEventListener('click', (e) => {
-      e.stopPropagation();
-      openCornerTicketModal();
-    });
-    host.appendChild(badge);
-    return badge;
+    const existing = document.getElementById('corner-ticket-badge');
+    if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+    return null;
   }
 
   function openCornerTicketModal() {
@@ -7568,50 +7544,7 @@
   }
 
   function updateCornerTicketBadge() {
-    const badge = ensureCornerTicketBadge();
-    if (!badge || !camera) return;
-    const t = ticketBookingState.confirmedTicket;
-    // Always show until player enters the Cinema Hall (z < -76.5)
-    if (!t || camera.position.z < -76.5) {
-      badge.style.display = 'none';
-      return;
-    }
-    badge.style.display = 'block';
-    const seatLabel = t.seats.join(', ');
-    const isVip = t.seats.some(s => s.startsWith('V'));
-    const slotMatch = TICKET_TIMINGS.find(s => s.time === t.time);
-    const { totalMin } = getVievClockParts();
-    const minsToShow = slotMatch ? (slotMatch.startMin - totalMin) : 99;
-    const isUrgent = minsToShow <= 5 && minsToShow >= -25;
-    badge.innerHTML = `
-      <div style="display:flex;align-items:stretch;">
-        <div style="padding:8px 10px;border-right:1.5px dashed #8a867e;flex:1;min-width:170px;">
-          <div style="display:flex;justify-content:space-between;font-size:7.5px;font-weight:700;letter-spacing:0.04em;color:#333;">
-            <span>VIEV .inc CINEMAS</span>
-            <span>#20261127-0042</span>
-          </div>
-          <div style="font-family:Arial,sans-serif;font-size:13px;font-weight:900;color:#111;margin-top:3px;letter-spacing:0.02em;">${t.movie} <span style="font-size:8.5px;font-weight:600;color:#444;">(U/A)</span></div>
-          <div style="font-size:8px;color:#444;margin-bottom:4px;">(∞) To Go. · 141 Min</div>
-          <div style="font-family:Arial,sans-serif;font-size:10px;font-weight:800;color:#111;margin-bottom:3px;">HALL: 01 | SEAT: ${seatLabel}${isVip ? ' (VIP)' : ''}</div>
-          <div style="font-size:7.5px;color:#333;line-height:1.35;">
-            <div>DATE: NOV 27, 2026 · TIME: ${t.time}</div>
-            <div>ADMISSION: ₹${t.total} · TKT-09876</div>
-          </div>
-          ${isUrgent ? '<div style="margin-top:4px;padding:2px 5px;border-radius:4px;background:#b91c1c;color:#fff;font-family:Arial,sans-serif;font-size:7.5px;font-weight:800;text-align:center;">🔔 SHOW STARTING · HEAD TO GATE 1</div>' : ''}
-          <div style="margin-top:5px;height:14px;width:100%;background:repeating-linear-gradient(90deg,#111 0 2px,transparent 2px 3.5px,#111 3.5px 4.5px,transparent 4.5px 7px,#111 7px 9px,transparent 9px 11px);"></div>
-        </div>
-        <div style="padding:8px 7px;width:72px;display:flex;flex-direction:column;justify-content:space-between;background:rgba(0,0,0,0.02);">
-          <div>
-            <div style="font-size:7.5px;font-weight:700;color:#333;">VIEV .inc</div>
-            <div style="font-family:Arial,sans-serif;font-size:9px;font-weight:900;color:#111;margin-top:2px;">${t.movie}</div>
-            <div style="font-size:7px;color:#444;margin-top:2px;">${t.time}</div>
-            <div style="font-size:7.5px;font-weight:700;color:#111;margin-top:3px;">HALL 01</div>
-            <div style="font-size:7.5px;font-weight:800;color:#111;">${seatLabel}</div>
-          </div>
-          <div style="font-size:8px;font-weight:800;color:#111;">₹${t.total}</div>
-        </div>
-      </div>
-    `;
+    ensureCornerTicketBadge();
   }
 
   function closeTicketIpad() {
