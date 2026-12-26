@@ -1866,7 +1866,7 @@
       rightRim.position.set(halfW - 0.078, ledCenterY, zCenter - ledWidth / 2 - rimT / 2);
       scene.add(rightRim);
 
-      // 4. Glossy OLED Video Panel (3.1cm clear of backing chassis so it never blinks from afar on mobile)
+      // 4. Glossy OLED Video Panel (3.1cm clear of baglow circle shape me acking chassis so it never blinks from afar on mobile)
       const glassGeo = new THREE.PlaneGeometry(ledWidth, ledHeight);
       glassGeo.rotateY(-Math.PI / 2);
       const glassMesh = new THREE.Mesh(glassGeo, oledGlassMat);
@@ -4209,31 +4209,7 @@
           bayRight.position.set(hMaxX - 0.09, hallH / 2, bayZ);
           hallGroup.add(bayRight);
         }
-        const spkList = [
-          { sz: -22.0, y: 6.6 },
-          { sz: -16.5, y: 6.9 },
-          { sz: -10.0, y: 8.3 },
-          { sz: -4.5, y: 9.4 }
-        ];
-        spkList.forEach(({ sz, y: spkY }) => {
-          const spkL = new THREE.Group();
-          spkL.position.set(hMinX + 0.28, spkY, sz);
-          spkL.rotation.z = -0.22;
-          spkL.add(new THREE.Mesh(spkCabinetGeo, seatObsidianMat));
-          const coneL = new THREE.Mesh(spkConeGeo, ceilShadowMat);
-          coneL.position.set(0.16, -0.06, 0);
-          spkL.add(coneL);
-          hallGroup.add(spkL);
-
-          const spkR = new THREE.Group();
-          spkR.position.set(hMaxX - 0.28, spkY, sz);
-          spkR.rotation.z = 0.22;
-          spkR.add(new THREE.Mesh(spkCabinetGeo, seatObsidianMat));
-          const coneR = new THREE.Mesh(spkConeGeo, ceilShadowMat);
-          coneR.position.set(-0.16, -0.06, 0);
-          spkR.add(coneR);
-          hallGroup.add(spkR);
-        });
+        // Cinema 1 side-wall speakers removed so tall ScreenX wings remain 100% unobstructed
         // Sloped Wood/Brass Trim Rail along Left Auditorium Wall beside Incline (Cinema 1)
         const wallSlopeCap = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, divLen), doorBrassTrimMat);
         wallSlopeCap.rotation.x = -divAngle;
@@ -4682,27 +4658,27 @@
 
       sx.tvOs = window.vievCinemaTvOs && typeof window.vievCinemaTvOs.createHallOsState === 'function'
         ? window.vievCinemaTvOs.createHallOsState(sx.hallNum, (show) => {
-            if (!show || !sx.video) return;
-            sx.featureSrc = show.src || DEFAULT_CINEMA_VIDEO_SRC;
-            sx._fallbackShowSrc = show.fallbackSrc || DEFAULT_CINEMA_VIDEO_SRC;
-            sx.adsDone = true;
-            sx.adIndex = -1;
-            sx.inIntermission = false;
-            sx.video.src = sx.featureSrc;
-            sx.video.load();
-            ensureCinemaAudioGraph(sx);
-            sx.isPlaying = true;
-            sx.video.play().catch(() => {
-              if (sx._fallbackShowSrc && sx.featureSrc !== sx._fallbackShowSrc) {
-                sx.featureSrc = sx._fallbackShowSrc;
-                sx.video.src = sx._fallbackShowSrc;
-                sx.video.load();
-                sx.video.play().catch(() => { });
-              }
-            });
-            lastSeatBarKey = '';
-            broadcastCinemaSyncState(sx, 'play');
-          })
+          if (!show || !sx.video) return;
+          sx.featureSrc = show.src || DEFAULT_CINEMA_VIDEO_SRC;
+          sx._fallbackShowSrc = show.fallbackSrc || DEFAULT_CINEMA_VIDEO_SRC;
+          sx.adsDone = true;
+          sx.adIndex = -1;
+          sx.inIntermission = false;
+          sx.video.src = sx.featureSrc;
+          sx.video.load();
+          ensureCinemaAudioGraph(sx);
+          sx.isPlaying = true;
+          sx.video.play().catch(() => {
+            if (sx._fallbackShowSrc && sx.featureSrc !== sx._fallbackShowSrc) {
+              sx.featureSrc = sx._fallbackShowSrc;
+              sx.video.src = sx._fallbackShowSrc;
+              sx.video.load();
+              sx.video.play().catch(() => { });
+            }
+          });
+          lastSeatBarKey = '';
+          broadcastCinemaSyncState(sx, 'play');
+        })
         : null;
     }
 
@@ -5328,8 +5304,8 @@
         for (let i = 0; i < cinemaSeatColliders.length; i++) {
           const c = cinemaSeatColliders[i];
           if (Math.abs(approxFloorY - c.minY) < 0.85 &&
-              x >= c.minX - pad && x <= c.maxX + pad &&
-              z >= c.minZ - pad && z <= c.maxZ + pad) {
+            x >= c.minX - pad && x <= c.maxX + pad &&
+            z >= c.minZ - pad && z <= c.maxZ + pad) {
             return true;
           }
         }

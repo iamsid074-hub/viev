@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  const STORAGE_KEY = 'viev_tv_os_stats_v2';
+  const STORAGE_KEY = 'viev_tv_os_stats_v3';
   const SCREEN_W = 1920;
   const SCREEN_H = 1080;
 
@@ -19,80 +19,108 @@
       id: 'viev_tonight',
       title: 'Hold On · Cinema Premiere',
       subtitle: 'Today Feature · ScreenX 270°',
-      duration: '03:29',
+      duration: '02:01',
       src: 'video/WhatsApp%20Video%202026-12-15%20at%203.29.08%20AM.mp4',
-      fallbackSrc: 'video/WhatsApp%20Video%202026-12-15%20at%203.29.08%20AM.mp4',
-      seekSec: 28.0,
-      addedAt: '26 Dec 2026 · 03:29 AM',
-      defaultLastPlayedMs: Date.now() - 1000 * 60 * 25,
-      defaultPlays: 7,
-      glow: [[255, 168, 212], [255, 200, 232]] // Light Pink
-    },
-    {
-      id: 'chhod_diya',
-      title: 'Chhod Diya (Exxclusive)',
-      subtitle: '1080p Cinema Cut · Atmos',
-      duration: '04:08',
-      src: 'video/exxclusive.mp4',
       fallbackSrc: 'video/exxclusive.mp4',
-      seekSec: 18.0,
-      addedAt: '24 Oct 2026 · 11:47 PM',
-      defaultLastPlayedMs: Date.now() - 1000 * 60 * 60 * 4,
-      defaultPlays: 11,
-      glow: [[255, 132, 148], [255, 175, 185]] // Light Red
+      seekSec: 46.0,
+      addedAt: '15 Dec 2026 · 03:33 AM',
+      defaultLastPlayedMs: Date.now() - 1000 * 60 * 18,
+      defaultPlays: 14,
+      glow: [[255, 168, 212], [255, 200, 232]] // Light Pink
     },
     {
       id: 'drishyam_conclusion',
       title: 'Drishyam: The Conclusion',
       subtitle: '4K HEVC · Dolby Atmos',
-      duration: '2h 28m',
+      duration: '2h 27m',
       src: 'shows/drishyam_conclusion.mp4',
-      fallbackSrc: 'video/WhatsApp%20Video%202026-12-15%20at%203.29.08%20AM.mp4',
+      fallbackSrc: 'assets/drishyam-poster.jpg',
       posterFallback: 'assets/drishyam-poster.jpg',
-      seekSec: 120.0,
+      seekSec: 620.0,
       addedAt: '30 Nov 2026 · 10:00 PM',
-      defaultLastPlayedMs: Date.now() - 1000 * 60 * 60 * 18,
-      defaultPlays: 14,
+      defaultLastPlayedMs: Date.now() - 1000 * 60 * 60 * 3,
+      defaultPlays: 15,
       glow: [[255, 180, 112], [255, 208, 156]] // Light Orange
     },
     {
-      id: 'show_cosmic_horizon',
-      title: 'Cosmic Horizon',
-      subtitle: 'Shows Collection · HD',
-      duration: '00:42',
-      src: 'shows/109411-684053763_medium.mp4',
-      fallbackSrc: 'assets/video/corridor_led.mp4',
-      seekSec: 5.0,
-      addedAt: '12 Dec 2026 · 08:30 PM',
-      defaultLastPlayedMs: Date.now() - 1000 * 60 * 60 * 36,
-      defaultPlays: 6,
+      id: 'main_singer_khaandani',
+      title: 'Main Singer Khaandani',
+      subtitle: '1080p Cinema Cut · Dolby Atmos',
+      duration: '05:39',
+      src: 'song/main_singer_khaandani.mp4',
+      fallbackSrc: 'video/exxclusive.mp4',
+      seekSec: 42.0,
+      addedAt: '29 Nov 2026 · 02:56 AM',
+      defaultLastPlayedMs: Date.now() - 1000 * 60 * 60 * 10,
+      defaultPlays: 12,
       glow: [[204, 160, 255], [224, 195, 255]] // Light Purple
     },
     {
-      id: 'show_midnight_drift',
-      title: 'Midnight Drift',
-      subtitle: 'Shows Collection · HD',
-      duration: '00:28',
-      src: 'shows/204652-925146264_medium.mp4',
-      fallbackSrc: 'assets/video/shop2_led.mp4',
-      seekSec: 4.0,
-      addedAt: '08 Dec 2026 · 09:15 PM',
-      defaultLastPlayedMs: Date.now() - 1000 * 60 * 60 * 60,
-      defaultPlays: 5,
+      id: 'cinema_feature_atmos',
+      title: 'VIEV Atmos Showcase',
+      subtitle: 'Cinema Feature · Dolby Atmos',
+      duration: '03:13',
+      src: 'song/cinema_feature.mp4',
+      fallbackSrc: 'video/exxclusive.mp4',
+      seekSec: 36.0,
+      addedAt: '29 Nov 2026 · 05:19 PM',
+      defaultLastPlayedMs: Date.now() - 1000 * 60 * 60 * 24,
+      defaultPlays: 6,
       glow: [[245, 248, 255], [220, 228, 242]] // Soft White
     },
     {
-      id: 'show_october_cut',
-      title: 'October Special Reel',
-      subtitle: 'VIEV Archive · Original',
-      duration: '03:15',
+      id: 'nashe_si_chadh_gayi',
+      title: 'Nashe Si Chadh Gayi · Befikre',
+      subtitle: 'Cinema Cut · Dolby Atmos',
+      duration: '02:35',
+      src: 'song/nashe_si_chadh_gayi.mp4',
+      fallbackSrc: 'video/exxclusive.mp4',
+      posterFallback: 'assets/befikre_logo.png',
+      seekSec: 48.0,
+      addedAt: '21 Nov 2026 · 03:37 AM',
+      defaultLastPlayedMs: Date.now() - 1000 * 60 * 60 * 40,
+      defaultPlays: 9,
+      glow: [[255, 138, 164], [255, 182, 200]] // Light Red-Pink
+    },
+    {
+      id: 'mangal_rang',
+      title: 'Mangal Rang · Ramayana',
+      subtitle: 'ScreenX 270° · Dolby Atmos',
+      duration: '02:25',
+      src: 'song/mangal_rang.mp4',
+      fallbackSrc: 'video/exxclusive.mp4',
+      posterFallback: 'assets/ramayana_logo.png',
+      seekSec: 32.0,
+      addedAt: '16 Nov 2026 · 10:38 PM',
+      defaultLastPlayedMs: Date.now() - 1000 * 60 * 60 * 62,
+      defaultPlays: 10,
+      glow: [[255, 188, 120], [255, 214, 164]] // Light Orange-Gold
+    },
+    {
+      id: 'chhod_diya',
+      title: 'Chhod Diya (Exxclusive)',
+      subtitle: '1080p Cinema Cut · Atmos',
+      duration: '02:42',
+      src: 'video/exxclusive.mp4',
+      fallbackSrc: 'video/exxclusive.mp4',
+      seekSec: 24.0,
+      addedAt: '05 Nov 2026 · 05:23 AM',
+      defaultLastPlayedMs: Date.now() - 1000 * 60 * 60 * 84,
+      defaultPlays: 11,
+      glow: [[255, 132, 148], [255, 175, 185]] // Light Red
+    },
+    {
+      id: 'october_special_reel',
+      title: 'October Special · VIEV Archive',
+      subtitle: 'Original Feature · Dolby Atmos',
+      duration: '04:09',
       src: 'video/video_20261024_234728.mp4',
-      fallbackSrc: 'assets/video/shop3_led.mp4',
-      seekSec: 12.0,
+      fallbackSrc: 'video/exxclusive.mp4',
+      seekSec: 38.0,
       addedAt: '24 Oct 2026 · 11:47 PM',
-      defaultLastPlayedMs: Date.now() - 1000 * 60 * 60 * 90,
+      defaultLastPlayedMs: Date.now() - 1000 * 60 * 60 * 110,
       defaultPlays: 4,
-      glow: [[255, 155, 195], [215, 175, 255]] // Light Pink-Purple
+      glow: [[214, 166, 255], [244, 198, 224]] // Light Purple-Pink
     }
   ];
 
@@ -224,10 +252,12 @@
       setTimeout(() => captureRealFramesSequentially(index + 1), 60);
     };
 
-    const failTimer = setTimeout(done, 5500);
+    const failTimer = setTimeout(done, 8500);
+    let seekAttempt = 0;
+    let seekCandidates = [];
 
     vid.addEventListener('error', () => {
-      if (!usedFallback && show.fallbackSrc && show.fallbackSrc !== show.src) {
+      if (!usedFallback && show.fallbackSrc && show.fallbackSrc !== show.src && !show.fallbackSrc.match(/\.(jpg|jpeg|png|webp)$/i)) {
         usedFallback = true;
         vid.src = show.fallbackSrc;
         vid.load();
@@ -238,10 +268,15 @@
     });
 
     vid.addEventListener('loadedmetadata', () => {
-      const dur = isFinite(vid.duration) ? vid.duration : 10;
-      const targetSec = Math.max(1.2, Math.min(dur * 0.42, show.seekSec || 8.0));
+      const dur = isFinite(vid.duration) && vid.duration > 2 ? vid.duration : 10;
+      seekCandidates = [
+        Math.max(1.5, Math.min(dur * 0.45, show.seekSec || 24.0)),
+        Math.max(2.0, dur * 0.25),
+        Math.max(2.0, dur * 0.62),
+        Math.max(2.0, dur * 0.78)
+      ];
       try {
-        vid.currentTime = targetSec;
+        vid.currentTime = seekCandidates[0];
       } catch (_) {
         clearTimeout(failTimer);
         done();
@@ -249,17 +284,30 @@
     }, { once: true });
 
     vid.addEventListener('seeked', () => {
-      clearTimeout(failTimer);
       try {
         const tc = document.createElement('canvas');
         tc.width = 640;
         tc.height = 360;
         const tCtx = tc.getContext('2d', { willReadFrequently: true });
         tCtx.drawImage(vid, 0, 0, 640, 360);
+        // Check if captured frame is completely dark/black fade and retry another timestamp if needed
+        const sample = tCtx.getImageData(80, 60, 480, 240).data;
+        let lumSum = 0, cnt = 0;
+        for (let p = 0; p < sample.length; p += 64) {
+          lumSum += Math.max(sample[p], sample[p + 1], sample[p + 2]);
+          cnt++;
+        }
+        const avgLum = cnt ? lumSum / cnt : 0;
+        if (avgLum < 14 && seekAttempt + 1 < seekCandidates.length) {
+          seekAttempt++;
+          vid.currentTime = seekCandidates[seekAttempt];
+          return;
+        }
         realThumbCache[show.id] = tc;
       } catch (_) { }
+      clearTimeout(failTimer);
       done();
-    }, { once: true });
+    });
 
     vid.src = show.src;
     vid.load();
