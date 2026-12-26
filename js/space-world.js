@@ -3460,10 +3460,10 @@
       scene.add(hallGroup);
       cinemaHalls.push(cfg);
 
-      // Rich acoustic charcoal slate walls (deeper tone for Sphere & 4D Cinema 1)
+      // Rich Dolby-obsidian acoustic walls in Cinema 1 so walls disappear cleanly during playback
       const localWallMat = new THREE.MeshStandardMaterial({
         map: wallAccTex,
-        color: isDome ? 0x3b3d46 : 0x70737c,
+        color: isDome ? 0x3b3d46 : 0x1e2027,
         roughness: 0.93,
         metalness: 0.03,
         side: THREE.DoubleSide
@@ -3877,6 +3877,13 @@
           const distFocus = Math.hypot(dxFocus, dzFocus);
           seatLookYaw = cfg.rotY + Math.atan2(-dxFocus, -dzFocus) * 0.55;
           seatBasePitch = Math.max(-0.12, Math.min(0.22, Math.atan2(18.5 - (floorY + 1.15), distFocus)));
+        } else {
+          // Smart IMAX Cinema 1 aiming: subtle toe-in toward screen center & exact eye-level pitch
+          const dxFocus = hCenterX - lx;
+          const dzFocus = -(hallL - 0.5) - lz;
+          const distFocus = Math.hypot(dxFocus, dzFocus);
+          seatLookYaw = cfg.rotY + Math.atan2(-dxFocus, -dzFocus) * 0.36;
+          seatBasePitch = Math.max(-0.02, Math.min(0.24, Math.atan2(displayY - (floorY + 1.18), distFocus) * 0.85));
         }
 
         cinemaSeats.push({
@@ -4540,7 +4547,11 @@
         rightScreenWing.position.set(hMaxX - 0.25, 0, wingZStart);
         hallGroup.add(rightScreenWing);
 
-        // Cinema 1 keeps clean pitch-dark theatre walls without floating beams or particles
+        // Subtle real floor & seat-rim bounce light from Cinema 1 screen (zero beams or particles)
+        const c1FloorBounce = new THREE.PointLight(0x88b0ff, 0.0, 42, 1.45);
+        c1FloorBounce.position.set(hCenterX, 7.0, -23.5);
+        hallGroup.add(c1FloorBounce);
+        sx.screenBounceLight = c1FloorBounce;
       }
 
       const scrWorld = hallLocalToWorld(cfg, hCenterX, -hallL + 0.2);
@@ -4679,8 +4690,8 @@
       isCorridorEnd: true,
       hallL: 29.0,
       hallH: 19.5,
-      displayH: 10.6,
-      displayY: 13.0
+      displayH: 12.6,
+      displayY: 12.3
     });
     buildCinemaHall({
       id: 2,
@@ -6152,6 +6163,42 @@
   let seatSnackGroup = null;
   let seatSnacksActive = false;
   let seatFocusZoom = false;
+  let cinema1ViewMode = 1; // 0: Standard 62°, 1: Focus 50° (default IMAX frame), 2: 270° Wide 76°
+  let lastHudActivityMs = performance.now();
+  let hudActivityBound = false;
+  let theaterHudStyleInjected = false;
+
+  function ensureTheaterHudInfra() {
+    if (!theaterHudStyleInjected && document.head) {
+      theaterHudStyleInjected = true;
+      const st = document.createElement('style');
+      st.id = 'viev-theater-hud-style';
+      st.textContent = [
+        '#space-landscape-stage .space-top-bar,',
+        '#space-landscape-stage .space-title-badge,',
+        '#space-landscape-stage .space-joystick-zone,',
+        '#space-landscape-stage #space-desktop-hint,',
+        '#space-landscape-stage #cinema-seat-bar { transition: opacity 0.45s ease; }',
+        '#space-landscape-stage.is-theater-hud-hidden .space-top-bar,',
+        '#space-landscape-stage.is-theater-hud-hidden .space-title-badge,',
+        '#space-landscape-stage.is-theater-hud-hidden .space-joystick-zone,',
+        '#space-landscape-stage.is-theater-hud-hidden #space-desktop-hint,',
+        '#space-landscape-stage.is-theater-hud-hidden #cinema-seat-bar { opacity: 0.03 !important; }'
+      ].join('\n');
+      document.head.appendChild(st);
+    }
+    if (!hudActivityBound && stageElement) {
+      hudActivityBound = true;
+      const wakeHud = () => {
+        lastHudActivityMs = performance.now();
+        if (stageElement) stageElement.classList.remove('is-theater-hud-hidden');
+      };
+      ['pointerdown', 'pointermove', 'touchstart', 'keydown'].forEach((ev) => {
+        stageElement.addEventListener(ev, wakeHud, { passive: true });
+      });
+      window.addEventListener('keydown', wakeHud, { passive: true });
+    }
+  }
 
   // =========================================================================
   // CINEMA WEB AUDIO ENGINE (DOLBY ATMOS EQ, 3D SPATIAL PANNER, REVERB, COMP)
@@ -6369,6 +6416,7 @@
     if (!s || !camera) return;
     seatedState.active = true;
     seatedState.seat = s;
+    lastHudActivityMs = performance.now();
     targetYaw = typeof s.lookYaw === 'number' ? s.lookYaw : 0;
     targetPitch = typeof s.basePitch === 'number' ? s.basePitch : (s.isVip ? 0.11 : 0.04);
     lastSeatBarKey = '';
@@ -6381,6 +6429,7 @@
     seatedState.active = false;
     seatedState.seat = null;
     seatFocusZoom = false;
+    if (stageElement) stageElement.classList.remove('is-theater-hud-hidden');
     updateSeatSnacksMesh();
     const ry = typeof s.lookYaw === 'number' ? s.lookYaw : 0;
     const fwdX = -Math.sin(ry);
@@ -6776,13 +6825,15 @@
             const lum = 0.299 * rr + 0.587 * gg + 0.114 * bb;
             sx._targetBounceColor = sx._targetBounceColor || new THREE.Color();
             sx._targetBounceColor.setRGB(Math.max(0.12, rr), Math.max(0.12, gg), Math.max(0.16, bb));
-            sx._targetBounceInt = 0.08 + Math.min(0.40, lum * 0.45) + bass * 0.12;
+            sx._targetBounceInt = sx.isDomeScreen
+              ? (0.08 + Math.min(0.38, lum * 0.42) + bass * 0.12)
+              : (0.09 + Math.min(0.48, lum * 0.52) + bass * 0.14);
           } catch (_) {
             sx._targetBounceInt = 0.15;
           }
         }
         if (sx._targetBounceColor) sx.screenBounceLight.color.lerp(sx._targetBounceColor, 0.09);
-        const tInt = (sx._targetBounceInt || 0.15) + bass * 0.12;
+        const tInt = (sx._targetBounceInt || 0.15) + bass * 0.10;
         sx.screenBounceLight.intensity += (tInt - sx.screenBounceLight.intensity) * 0.09;
       } else {
         sx.screenBounceLight.intensity += (0 - sx.screenBounceLight.intensity) * 0.08;
@@ -6808,11 +6859,17 @@
   }
 
   function updateCinemaScreenX() {
+    ensureTheaterHudInfra();
     if (camera) {
-      const inDomeSeat = Boolean(seatedState.active && seatedState.seat && seatedState.seat.hall === 2);
-      const targetFov = inDomeSeat
-        ? (seatFocusZoom ? 62 : 86)
-        : ((seatedState.active && seatFocusZoom) ? 46 : 65);
+      const inSeat = Boolean(seatedState.active && seatedState.seat);
+      const inDomeSeat = Boolean(inSeat && seatedState.seat.hall === 2);
+      const inHall1Seat = Boolean(inSeat && seatedState.seat.hall === 1);
+      let targetFov = 65;
+      if (inDomeSeat) {
+        targetFov = seatFocusZoom ? 62 : 86;
+      } else if (inHall1Seat) {
+        targetFov = cinema1ViewMode === 1 ? 50 : (cinema1ViewMode === 2 ? 76 : 62);
+      }
       if (Math.abs(camera.fov - targetFov) > 0.08) {
         camera.fov += (targetFov - camera.fov) * 0.12;
         camera.updateProjectionMatrix();
@@ -6832,6 +6889,12 @@
     const mult3 = Math.max(0, 1 - Math.min(1, curDim / 0.75));
     if (cinemaScreenXState.globalDir) cinemaScreenXState.globalDir.intensity = 0.85 * mult1;
     if (cinemaScreenXState.globalAmbient) cinemaScreenXState.globalAmbient.intensity = 0.003 + 0.717 * mult3;
+
+    // Auto-hide HUD after 2.6s of inactivity while seated & watching movie
+    if (stageElement) {
+      const shouldHideHud = Boolean(seatedState.active && activeSx && activeSx.isPlaying && (performance.now() - lastHudActivityMs > 2600));
+      stageElement.classList.toggle('is-theater-hud-hidden', shouldHideHud);
+    }
   }
 
   function updateCinemaSeatPrompt() {
@@ -6862,7 +6925,7 @@
       const sx = seatedState.seat.hall === 2 ? cinema2ScreenXState : cinemaScreenXState;
       const active = getActiveScheduledShow();
       const showLabel = active ? active.show.name : 'VIEV FEATURE';
-      const key = `seated:${seatedState.seat.hall}:${seatedState.seat.label}:${sx.isPlaying}:${!!sx.inIntermission}:${seatFocusZoom}`;
+      const key = `seated:${seatedState.seat.hall}:${seatedState.seat.label}:${sx.isPlaying}:${!!sx.inIntermission}:${seatFocusZoom}:${cinema1ViewMode}`;
       if (lastSeatBarKey === key) return;
       lastSeatBarKey = key;
       bar.innerHTML = '';
@@ -6879,17 +6942,33 @@
       playBtn.style.cssText = 'padding:3px 8px;border-radius:999px;border:1px solid #f0c966;background:rgba(240,201,102,0.24);color:#ffe49e;font-size:10px;font-weight:700;cursor:pointer;';
       playBtn.addEventListener('click', (e) => {
         e.stopPropagation();
+        lastHudActivityMs = performance.now();
         toggleCinemaPlayback(sx);
       });
       bar.appendChild(playBtn);
 
-      if (seatedState.seat.hall === 2) {
+      if (seatedState.seat.hall === 1) {
+        const viewLabels = ['Standard', 'IMAX Focus', '270° Wide'];
+        const viewBtn = document.createElement('button');
+        viewBtn.type = 'button';
+        viewBtn.textContent = `👁 ${viewLabels[cinema1ViewMode]}`;
+        viewBtn.title = 'Switch Cinema 1 field of view (IMAX Focus / 270° Wide / Standard)';
+        viewBtn.style.cssText = 'padding:3px 8px;border-radius:999px;border:1px solid rgba(158,197,232,0.4);background:rgba(158,197,232,0.14);color:#d7e9ff;font-size:10px;font-weight:600;cursor:pointer;';
+        viewBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          lastHudActivityMs = performance.now();
+          cinema1ViewMode = (cinema1ViewMode + 1) % 3;
+          lastSeatBarKey = '';
+        });
+        bar.appendChild(viewBtn);
+      } else if (seatedState.seat.hall === 2) {
         const fovBtn = document.createElement('button');
         fovBtn.type = 'button';
         fovBtn.textContent = seatFocusZoom ? 'Wide View' : 'Focus View';
         fovBtn.style.cssText = 'padding:3px 8px;border-radius:999px;border:1px solid rgba(158,197,232,0.4);background:rgba(158,197,232,0.14);color:#d7e9ff;font-size:10px;font-weight:600;cursor:pointer;';
         fovBtn.addEventListener('click', (e) => {
           e.stopPropagation();
+          lastHudActivityMs = performance.now();
           seatFocusZoom = !seatFocusZoom;
           lastSeatBarKey = '';
         });
