@@ -716,9 +716,13 @@
   let msgCounter = 0;
   let lastFastMoveSentMs = 0;
   let heartbeatTimer = null;
+  let lastFastMoveSentMs = 0;
   let lastMqttMoveSentMs = 0;
   let lastPresenceSentMs = 0;
   let lastCinemaHeartbeatMs = 0;
+  let lastClockPingMs = 0;
+  let clockOffsetMs = 0; // remoteWall - localWall
+  let bestClockRttMs = Infinity;
   let lastSentPos = { x: 0, y: 0, z: 0, yaw: 0, seated: false, sofa: false, hall: 0 };
 
   function markSeen(id) {
@@ -869,6 +873,16 @@
       closeRtc();
     } else if (kind === 'cinema') {
       handleIncomingCinemaSync(p.hall, p, msg.ts);
+    } else if (kind === 'clk_ping') {
+      sendSignal('clk_pong', { p0: p.p0, w1: Date.now() }, { skipDc: false });
+    } else if (kind === 'clk_pong') {
+      if (typeof p.p0 === 'number' && typeof p.w1 === 'number') {
+        const rtt = performance.now() - p.p0;
+        if (rtt >= 0 && rtt < 1500 && (rtt <= bestClockRttMs * 1.25 || bestClockRttMs === Infinity)) {
+          bestClockRttMs = Math.min(bestClockRttMs, rtt);
+          clockOffsetMs = (p.w1 + rtt * 0.5) - Date.now();
+        }
+      }
     } else if (kind === 'rtc_offer') {
       handleRtcOffer(p);
     } else if (kind === 'rtc_answer') {
@@ -1065,6 +1079,7 @@
       rtcConnected = true;
       updateTitleBadgePresence();
       pushHelloSnapshot(true);
+      sendSignal('clk_ping', { p0: performance.now() }, { dcOnly: true });
     };
     channel.onmessage = (ev) => {
       try {
@@ -1151,7 +1166,15 @@
   // -------------------------------------------------------------------------
   function handleIncomingCinemaSync(hall, data, sentTs) {
     if (!hall || !data) return;
-    const elapsedSec = sentTs ? Math.max(0, Math.min(8.0, (Date.now() - sentTs) / 1000)) : 0;
+    let elapsedSec = 0;
+    if (sentTs) {
+      if (bestClockRttMs < Infinity) {
+        const transitMs = (Date.now() + clockOffsetMs) - sentTs;
+        elapsedSec = Math.max(0, Math.min(2.5, transitMs / 1000));
+      } else {
+        elapsedSec = Math.max(0, Math.min(0.6, (Date.now() - sentTs) / 1000));
+      }
+    }
     const adjusted = {
       ...data,
       hall,
@@ -1244,26 +1267,36 @@
     const isMovingOrTurning = movedDist > 0.015 || yawDiff > 0.02 || stateChanged;
 
     if (dc && dc.readyState === 'open') {
-      if ((isMovingOrTurning && nowMs - lastFastMoveSentMs >= 38) || nowMs - lastFastMoveSentMs >= 350) {
+      if ((isMovingOrTurning && nowMs - lastFastMoveSentMs >= 20) || nowMs - lastFastMoveSentMs >= 250) {
         lastFastMoveSentMs = nowMs;
         lastSentPos = { ...pose };
         sendSignal('move', pose, { dcOnly: true });
       }
     }
-    if ((isMovingOrTurning && nowMs - lastMqttMoveSentMs >= 95) || nowMs - lastPresenceSentMs >= 2000) {
+    if ((isMovingOrTurning && nowMs - lastMqttMoveSentMs >= 55) || nowMs - lastPresenceSentMs >= 1800) {
       lastMqttMoveSentMs = nowMs;
       lastPresenceSentMs = nowMs;
       lastSentPos = { ...pose };
       sendSignal(stateChanged ? 'presence' : 'move', pose, { skipDc: true });
     }
 
-    // Periodic cinema state sync heartbeat every 2.0s while watching
-    if (nowMs - lastCinemaHeartbeatMs >= 2000) {
+    // Periodic RTT clock sync (for zero-skew cinema lockstep)
+    if (partner.online && nowMs - lastClockPingMs >= 3000) {
+      lastClockPingMs = nowMs;
+      sendSignal('clk_ping', { p0: performance.now() }, { dcOnly: !!(dc && dc.readyState === 'open') });
+    }
+
+    // High-precision cinema lockstep sync tick every 420ms (single leader when both in same hall prevents ping-pong chase)
+    if (nowMs - lastCinemaHeartbeatMs >= 420) {
       lastCinemaHeartbeatMs = nowMs;
       const c1 = bridge.getCinemaState ? bridge.getCinemaState(1) : null;
       const c2 = bridge.getCinemaState ? bridge.getCinemaState(2) : null;
-      if (c1 && c1.isPlaying) sendSignal('cinema', { hall: 1, ...c1 });
-      if (c2 && c2.isPlaying) sendSignal('cinema', { hall: 2, ...c2 });
+      if (c1 && c1.isPlaying && (profile.myCode === '1711' || !partner.online || partner.hall !== 1)) {
+        sendSignal('cinema', { hall: 1, ...c1 });
+      }
+      if (c2 && c2.isPlaying && (profile.myCode === '1711' || !partner.online || partner.hall !== 2)) {
+        sendSignal('cinema', { hall: 2, ...c2 });
+      }
     }
 
     // 3. Timeout offline partner only if silent for >45s (bye packet hides immediately on exit)
@@ -1287,12 +1320,12 @@
     avatar.root.visible = true;
     const prevX = partner.curX;
     const prevZ = partner.curZ;
-    const lerpRate = dc && dc.readyState === 'open' ? 0.28 : 0.18;
+    const lerpRate = dc && dc.readyState === 'open' ? 0.55 : 0.35;
     partner.curX += (partner.targetX - partner.curX) * lerpRate;
     partner.curY += (partner.targetY - partner.curY) * lerpRate;
     partner.curZ += (partner.targetZ - partner.curZ) * lerpRate;
-    partner.curYaw += shortestAngleDiff(partner.curYaw, partner.targetYaw) * 0.24;
-    partner.curPitch += (partner.targetPitch - partner.curPitch) * 0.20;
+    partner.curYaw += shortestAngleDiff(partner.curYaw, partner.targetYaw) * 0.42;
+    partner.curPitch += (partner.targetPitch - partner.curPitch) * 0.35;
 
     const frameSpeed = Math.hypot(partner.curX - prevX, partner.curZ - prevZ);
     partner.smoothSpeed += (frameSpeed - partner.smoothSpeed) * 0.25;

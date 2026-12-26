@@ -4551,10 +4551,16 @@
       sxVideo.src = DEFAULT_CINEMA_VIDEO_SRC;
       sxVideo.loop = false;
       sxVideo.playsInline = true;
-      sxVideo.preload = 'metadata';
+      sxVideo.preload = 'auto';
       sxVideo.crossOrigin = 'anonymous';
       sxVideo.muted = false;
       sx.completedSlots = new Set();
+
+      sxVideo.addEventListener('playing', () => {
+        if (sx.isPlaying) {
+          broadcastCinemaSyncState(sx, 'playing');
+        }
+      });
 
       const advanceAdOrStartFeature = () => {
         sx.adIndex += 1;
@@ -6447,30 +6453,45 @@
 
       if (remote.isPlaying && !remote.inIntermission) {
         ensureCinemaAudioGraph(sx);
-        const seekNow = () => {
-          if (isFinite(targetTime) && targetTime >= 0) {
-            const diff = Math.abs((sx.video.currentTime || 0) - targetTime);
-            if (diff > 0.75) {
-              try { sx.video.currentTime = targetTime; } catch (_) { }
+        const ageSinceRecvSec = remote.receivedAtMs ? Math.max(0, (performance.now() - remote.receivedAtMs) / 1000) : 0;
+        const desiredTime = targetTime + ageSinceRecvSec;
+        const applyLockstepSync = () => {
+          if (!sx.video) return;
+          if (isFinite(desiredTime) && desiredTime >= 0) {
+            const cur = sx.video.currentTime || 0;
+            const drift = desiredTime - cur; // positive => we are behind partner
+            if (Math.abs(drift) > 0.55) {
+              try {
+                sx.video.currentTime = desiredTime + 0.06;
+                sx.video.playbackRate = 1.0;
+              } catch (_) { }
+            } else if (Math.abs(drift) > 0.045) {
+              const rate = Math.max(0.84, Math.min(1.18, 1.0 + drift * 0.50));
+              sx.video.playbackRate = rate;
+            } else if (sx.video.playbackRate !== 1.0) {
+              sx.video.playbackRate = 1.0;
             }
           }
-          sx.video.play().catch(() => {
-            const retryPlay = () => {
-              if (sx.isPlaying && sx.video) sx.video.play().catch(() => { });
-            };
-            window.addEventListener('pointerdown', retryPlay, { once: true, passive: true });
-          });
+          if (sx.video.paused) {
+            sx.video.play().catch(() => {
+              const retryPlay = () => {
+                if (sx.isPlaying && sx.video) sx.video.play().catch(() => { });
+              };
+              window.addEventListener('pointerdown', retryPlay, { once: true, passive: true });
+            });
+          }
         };
         sx.isPlaying = true;
         if (sx.video.readyState >= 1) {
-          seekNow();
+          applyLockstepSync();
         } else {
-          sx.video.addEventListener('loadedmetadata', seekNow, { once: true });
+          sx.video.addEventListener('loadedmetadata', applyLockstepSync, { once: true });
         }
       } else {
         sx.isPlaying = false;
+        if (sx.video) sx.video.playbackRate = 1.0;
         if (sx.video && !sx.video.paused) sx.video.pause();
-        if (isFinite(targetTime) && Math.abs((sx.video.currentTime || 0) - targetTime) > 0.65 && sx.video.readyState >= 1) {
+        if (isFinite(targetTime) && Math.abs((sx.video.currentTime || 0) - targetTime) > 0.25 && sx.video.readyState >= 1) {
           try { sx.video.currentTime = targetTime; } catch (_) { }
         }
       }
