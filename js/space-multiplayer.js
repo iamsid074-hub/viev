@@ -680,11 +680,6 @@
   let pendingIceCandidates = [];
   let rtcConnected = false;
   let rtcAudioFlowing = false;
-  let fallbackVoiceProc = null;
-  let fallbackNextPlayTime = 0;
-  let fallbackVoiceLevel = 0;
-  let fallbackSendQueue = [];
-  let fallbackSendLastMs = 0;
   let makingOffer = false;
   let lastIceResetMs = 0;
   const isSecureMicContext = Boolean(
@@ -794,7 +789,7 @@
       if (!isSecureMicContext) voiceTag = ' · HTTPS FOR MIC';
       else if (micDenied) voiceTag = ' · ALLOW MIC';
       else if (rtcAudioFlowing || (localMicStream && rtcConnected)) voiceTag = ' · LIVE VOICE';
-      else if (localMicStream) voiceTag = ' · VOICE RELAY';
+      else if (localMicStream) voiceTag = ' · CONNECTING VOICE';
       span.textContent = `${profile.partnerName} IN ${hallTag.toUpperCase()}${voiceTag}`;
       if (beacon) beacon.style.background = (rtcAudioFlowing || (localMicStream && rtcConnected)) ? '#4ade80' : profile.partnerColor;
     } else {
@@ -898,10 +893,6 @@
           bestClockRttMs = Math.min(bestClockRttMs, rtt);
           clockOffsetMs = (p.w1 + rtt * 0.5) - Date.now();
         }
-      }
-    } else if (kind === 'voice_pcm') {
-      if (!rtcAudioFlowing) {
-        playFallbackVoicePcm(p);
       }
     } else if (kind === 'rtc_offer') {
       handleRtcOffer(p);
@@ -1014,9 +1005,9 @@
 
     micPromise = navigator.mediaDevices.getUserMedia({
       audio: {
-        echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: true,
+        echoCancellation: { ideal: true },
+        noiseSuppression: { ideal: true },
+        autoGainControl: { ideal: true },
         channelCount: 1
       },
       video: false
@@ -1028,7 +1019,7 @@
         return null;
       }
       localMicStream = stream;
-      attachMicMeterAndFallback(stream);
+      attachMicMeter(stream);
       attachLocalTrackToPeer(stream);
       updateTitleBadgePresence();
       return stream;
@@ -1042,7 +1033,7 @@
     return micPromise;
   }
 
-  function attachMicMeterAndFallback(stream) {
+  function attachMicMeter(stream) {
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
@@ -1054,94 +1045,15 @@
       src.connect(an);
       localVoiceAnalyser = an;
       localVoiceData = new Uint8Array(an.frequencyBinCount);
-
-      // Voice-gated fallback streamer (~10kHz Int8 PCM) active ONLY when WebRTC audio isn't flowing
-      if (!fallbackVoiceProc && typeof ctx.createScriptProcessor === 'function') {
-        const proc = ctx.createScriptProcessor(2048, 1, 1);
-        const silent = ctx.createGain();
-        silent.gain.value = 0;
-        src.connect(proc);
-        proc.connect(silent);
-        silent.connect(ctx.destination);
-        fallbackVoiceProc = proc;
-
-        const targetRate = 10000;
-        const step = Math.max(1, ctx.sampleRate / targetRate);
-        proc.onaudioprocess = (ev) => {
-          if (!active || !partner.online || rtcAudioFlowing) return;
-          const inp = ev.inputBuffer.getChannelData(0);
-          let peak = 0;
-          for (let i = 0; i < inp.length; i += 4) {
-            const a = Math.abs(inp[i]);
-            if (a > peak) peak = a;
-          }
-          if (peak < 0.018 && fallbackSendQueue.length === 0) return;
-
-          for (let pos = 0; pos < inp.length; pos += step) {
-            const s = Math.max(-1, Math.min(1, inp[Math.floor(pos)]));
-            fallbackSendQueue.push(Math.round(s * 127) & 0xff);
-          }
-          const nowMs = performance.now();
-          if (fallbackSendQueue.length >= 1100 && nowMs - fallbackSendLastMs >= 95) {
-            fallbackSendLastMs = nowMs;
-            const bytes = new Uint8Array(fallbackSendQueue.splice(0, 1400));
-            let bin = '';
-            for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-            sendSignal('voice_pcm', { r: targetRate, d: btoa(bin) }, { skipDc: true });
-          }
-        };
-      }
-    } catch (_) { }
-  }
-
-  function playFallbackVoicePcm(p) {
-    if (!p || !p.d || !active) return;
-    try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      const ctx = window.__vievMpAudioCtx || (window.__vievMpAudioCtx = new AC());
-      if (ctx.state === 'suspended') {
-        ctx.resume().catch(() => { });
-        return;
-      }
-      const bin = atob(p.d);
-      const len = bin.length;
-      if (!len) return;
-      const rate = p.r || 10000;
-      const buf = ctx.createBuffer(1, len, rate);
-      const ch = buf.getChannelData(0);
-      let absSum = 0;
-      for (let i = 0; i < len; i++) {
-        let v = bin.charCodeAt(i);
-        if (v > 127) v -= 256;
-        const fv = v / 127;
-        ch[i] = fv;
-        absSum += Math.abs(fv);
-      }
-      fallbackVoiceLevel = Math.min(1, (absSum / len) * 4.5);
-      remoteVoiceLevel = Math.max(remoteVoiceLevel, fallbackVoiceLevel);
-
-      const src = ctx.createBufferSource();
-      src.buffer = buf;
-      const gain = ctx.createGain();
-      gain.gain.value = 1.65;
-      src.connect(gain);
-      gain.connect(ctx.destination);
-
-      const now = ctx.currentTime;
-      if (fallbackNextPlayTime < now || fallbackNextPlayTime > now + 0.45) {
-        fallbackNextPlayTime = now + 0.04;
-      }
-      src.start(fallbackNextPlayTime);
-      fallbackNextPlayTime += buf.duration;
     } catch (_) { }
   }
 
   function attachRemoteAudioPlayback(stream) {
     precreateAudioElements();
+    if (remoteAudioEl.srcObject === stream) return;
     remoteAudioEl.srcObject = stream;
     remoteAudioEl.muted = false;
-    remoteAudioEl.volume = 1.0;
+    remoteAudioEl.volume = 0.90;
 
     const tryPlay = () => {
       if (!remoteAudioEl) return;
@@ -1357,6 +1269,9 @@
     rtcAudioFlowing = false;
     audioTransceiver = null;
     makingOffer = false;
+    if (remoteAudioEl) {
+      try { remoteAudioEl.srcObject = null; } catch (_) { }
+    }
     if (dc) {
       try { dc.close(); } catch (_) { }
       dc = null;
@@ -1465,8 +1380,7 @@
 
     // 1. Sample microphone & remote speaking amplitudes
     localVoiceLevel = sampleAnalyserLevel(localVoiceAnalyser, localVoiceData);
-    fallbackVoiceLevel *= 0.88;
-    remoteVoiceLevel = Math.max(sampleAnalyserLevel(remoteVoiceAnalyser, remoteVoiceData), fallbackVoiceLevel);
+    remoteVoiceLevel = sampleAnalyserLevel(remoteVoiceAnalyser, remoteVoiceData);
 
     // 2. Outgoing Position Streaming
     const movedDist = Math.hypot(pose.x - lastSentPos.x, pose.y - lastSentPos.y, pose.z - lastSentPos.z);
@@ -1718,11 +1632,6 @@
       localMicStream = null;
     }
     micPromise = null;
-    if (fallbackVoiceProc) {
-      try { fallbackVoiceProc.disconnect(); } catch (_) { }
-      fallbackVoiceProc = null;
-    }
-    fallbackSendQueue = [];
     if (remoteAudioEl) {
       try { remoteAudioEl.srcObject = null; } catch (_) { }
     }
