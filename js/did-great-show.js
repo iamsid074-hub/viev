@@ -380,6 +380,15 @@
       return a;
     });
 
+    const bgmAudio = document.createElement('audio');
+    bgmAudio.src = 'assets/audio/hale_dil_backtrack.mp3';
+    bgmAudio.loop = true;
+    bgmAudio.preload = 'auto';
+    bgmAudio.crossOrigin = 'anonymous';
+    bgmAudio.style.display = 'none';
+    if (document.body) document.body.appendChild(bgmAudio);
+    const BGM_START_SEC = 53.0;
+
     const motes = Array.from({ length: 28 }, (_, i) => ({
       x: ((i * 197 + 41) % 1000) / 1000,
       y: ((i * 313 + 73) % 1000) / 1000,
@@ -395,6 +404,9 @@
       ctx,
       tex,
       audios,
+      bgmAudio,
+      bgmStarted: false,
+      bgmVolCur: 0,
       motes,
       sceneIdx: 0,
       inGap: false,
@@ -435,6 +447,16 @@
         state.sceneIdx += 1;
         state.elapsedFallback = 0;
         state.lastTickMs = performance.now();
+        // Kick in Hale Dil backtrack smoothly at 0:53 right after Prologue finishes (Chapter 1+)
+        if (state.sceneIdx >= 2 && !state.bgmStarted) {
+          state.bgmStarted = true;
+          state.bgmVolCur = 0.01;
+          try {
+            bgmAudio.currentTime = BGM_START_SEC;
+            bgmAudio.volume = 0.01;
+            bgmAudio.play().catch(() => { });
+          } catch (_) { }
+        }
         const nextAud = audios[state.sceneIdx];
         if (nextAud) {
           try {
@@ -462,6 +484,9 @@
       state.active = false;
       state.paused = false;
       state.inGap = false;
+      state.bgmStarted = false;
+      state.bgmVolCur = 0;
+      try { bgmAudio.pause(); bgmAudio.currentTime = BGM_START_SEC; } catch (_) { }
       audios.forEach((a) => {
         try { a.pause(); a.currentTime = 0; } catch (_) { }
       });
@@ -478,7 +503,22 @@
       state.globalClock = 0;
       state.sceneIdx = 0;
       state.elapsedFallback = 0;
+      state.bgmStarted = false;
+      state.bgmVolCur = 0;
       state.lastTickMs = performance.now();
+      try {
+        bgmAudio.volume = 0;
+        bgmAudio.currentTime = BGM_START_SEC;
+        const bp = bgmAudio.play();
+        if (bp && typeof bp.then === 'function') {
+          bp.then(() => {
+            if (!state.bgmStarted) {
+              bgmAudio.pause();
+              bgmAudio.currentTime = BGM_START_SEC;
+            }
+          }).catch(() => { });
+        }
+      } catch (_) { }
       audios.forEach((a) => {
         try {
           a.currentTime = 0;
@@ -504,6 +544,9 @@
       state.endedFired = false;
       state.sceneIdx = 0;
       state.elapsedFallback = 0;
+      state.bgmStarted = false;
+      state.bgmVolCur = 0;
+      try { bgmAudio.pause(); bgmAudio.currentTime = BGM_START_SEC; bgmAudio.volume = 0; } catch (_) { }
       state.lastTickMs = performance.now();
       audios.forEach((a, idx) => {
         try {
@@ -524,6 +567,13 @@
       if (!state.active) return false;
       state.paused = !state.paused;
       state.lastTickMs = performance.now();
+      if (state.bgmStarted) {
+        if (state.paused) {
+          try { bgmAudio.pause(); } catch (_) { }
+        } else {
+          try { bgmAudio.play().catch(() => { }); } catch (_) { }
+        }
+      }
       if (!state.inGap) {
         const curAud = audios[state.sceneIdx];
         if (curAud) {
@@ -541,6 +591,9 @@
       state.active = false;
       state.paused = false;
       state.inGap = false;
+      state.bgmStarted = false;
+      state.bgmVolCur = 0;
+      try { bgmAudio.pause(); bgmAudio.currentTime = BGM_START_SEC; bgmAudio.volume = 0; } catch (_) { }
       audios.forEach((a) => {
         try { a.pause(); a.currentTime = 0; } catch (_) { }
       });
@@ -592,8 +645,26 @@
       state.lastTickMs = nowMs;
       if (!state.paused) state.globalClock += dt;
 
+      // Smoothly mix & duck Hale Dil background music behind voiceover (never overshadows speech)
+      if (state.bgmStarted && !state.paused) {
+        const isLastFade = (state.sceneIdx === SCENES.length - 1 && state.inGap);
+        const targetBgmVol = isLastFade ? 0.0 : (state.inGap ? 0.19 : 0.11);
+        state.bgmVolCur += (targetBgmVol - state.bgmVolCur) * Math.min(1, dt * 3.0);
+        try { bgmAudio.volume = Math.max(0, Math.min(1, state.bgmVolCur)); } catch (_) { }
+      }
+
       // Handle calm silence breath pause between chapters
       if (state.inGap) {
+        // Gently fade in backtrack during the final 0.55s of Prologue's exit gap
+        if (state.sceneIdx === 1 && !state.bgmStarted && state.gapElapsed >= ((scene.pauseAfterSec || 2.4) - 0.55)) {
+          state.bgmStarted = true;
+          state.bgmVolCur = 0.01;
+          try {
+            bgmAudio.currentTime = BGM_START_SEC;
+            bgmAudio.volume = 0.01;
+            bgmAudio.play().catch(() => { });
+          } catch (_) { }
+        }
         if (!state.paused) state.gapElapsed += dt;
         const gapTotal = scene.pauseAfterSec || 1.5;
         if (state.gapElapsed >= gapTotal) {
