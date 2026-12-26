@@ -96,6 +96,11 @@
     }
   ];
 
+  // Preload Top Hero Banner (exact 2000x750 / 8:3 aspect)
+  const heroBannerImg = new Image();
+  heroBannerImg.crossOrigin = 'anonymous';
+  heroBannerImg.src = 'assets/viev-hero-banner.jpg';
+
   // Persistent watch stats
   let watchStats = {};
   function loadStats() {
@@ -351,11 +356,13 @@
       baseIdx: 0,
       recentScrollX: 0,
       trendScrollX: 0,
+      homeScrollY: 0,
+      lastHomeCardRow: 0,
       baseScrollY: 0,
       glowC1: [99, 102, 241],
       glowC2: [56, 189, 248],
-      glowX: 312,
-      glowY: 356,
+      glowX: 296,
+      glowY: 810,
       cardScales: {},
       hitRegions: [],
       activeShow: null
@@ -824,21 +831,55 @@
     const r1 = Math.round(st.glowC1[0]), g1 = Math.round(st.glowC1[1]), b1 = Math.round(st.glowC1[2]);
     const r2 = Math.round(st.glowC2[0]), g2 = Math.round(st.glowC2[1]), b2 = Math.round(st.glowC2[2]);
 
+    // Smooth slide between Home (0) and Base (1) + smooth Home vertical scroll for Hero Banner
+    const tabTarget = st.activeTab === 'base' ? 1 : 0;
+    st.tabSlideT += (tabTarget - st.tabSlideT) * 0.16;
+    if (st.activeTab === 'home') {
+      if (st.homeRowFocus === 0) st.lastHomeCardRow = 0;
+      else if (st.homeRowFocus === 1) st.lastHomeCardRow = 1;
+    }
+    const targetHomeScrollY = st.lastHomeCardRow === 1 ? 355 : 0;
+    st.homeScrollY += (targetHomeScrollY - st.homeScrollY) * 0.16;
+
+    const HERO_H = 720;
+    const hCardW = 420, hCardH = 228, hCardGap = 36, hLeftPad = 86;
+    const RECENT_HEAD_Y = 668;
+    const RECENT_CARD_Y = 696;
+    const TREND_HEAD_Y = 1002;
+    const TREND_CARD_Y = 1030;
+
     // Deep OLED Black canvas
     ctx.fillStyle = '#05060a';
     ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+
+    // Draw Top Hero Banner smoothly scrolling out as user moves down to Trending
+    if (st.tabSlideT < 0.98) {
+      ctx.save();
+      ctx.globalAlpha = (1 - st.tabSlideT) * st.masterFade;
+      ctx.translate(-st.tabSlideT * 180, -st.homeScrollY);
+      if (heroBannerImg.complete && heroBannerImg.naturalWidth > 0) {
+        ctx.drawImage(heroBannerImg, 0, 0, SCREEN_W, HERO_H);
+      }
+      // Smooth bottom black fade so Hero melts seamlessly into Recently Watching
+      const heroFade = ctx.createLinearGradient(0, HERO_H - 250, 0, HERO_H + 12);
+      heroFade.addColorStop(0.0, 'rgba(5, 6, 10, 0.0)');
+      heroFade.addColorStop(0.55, 'rgba(5, 6, 10, 0.65)');
+      heroFade.addColorStop(1.0, 'rgba(5, 6, 10, 1.0)');
+      ctx.fillStyle = heroFade;
+      ctx.fillRect(0, HERO_H - 250, SCREEN_W, 265);
+      ctx.restore();
+    }
 
     // Smoothly track the EXACT selected show card/row so the glow lives ONLY around it
     let targetGx = SCREEN_W * 0.5;
     let targetGy = SCREEN_H - 69;
     if (st.activeTab === 'home') {
-      const cW = 452, cH = 248, cGap = 38, lPad = 86;
       if (st.homeRowFocus === 0) {
-        targetGx = lPad + st.recentIdx * (cW + cGap) - st.recentScrollX + cW * 0.5;
-        targetGy = 232 + cH * 0.5;
+        targetGx = hLeftPad + st.recentIdx * (hCardW + hCardGap) - st.recentScrollX + hCardW * 0.5;
+        targetGy = RECENT_CARD_Y - st.homeScrollY + hCardH * 0.5;
       } else if (st.homeRowFocus === 1) {
-        targetGx = lPad + st.trendIdx * (cW + cGap) - st.trendScrollX + cW * 0.5;
-        targetGy = 612 + cH * 0.5;
+        targetGx = hLeftPad + st.trendIdx * (hCardW + hCardGap) - st.trendScrollX + hCardW * 0.5;
+        targetGy = TREND_CARD_Y - st.homeScrollY + hCardH * 0.5;
       }
     } else if (st.homeRowFocus !== 2) {
       targetGx = SCREEN_W * 0.5;
@@ -848,7 +889,7 @@
     st.glowY += (targetGy - st.glowY) * 0.16;
 
     // Localized multi-stop radial glow: bright near the focused show, cleanly fading out to pure black
-    const glowNear = ctx.createRadialGradient(st.glowX, st.glowY, 60, st.glowX, st.glowY, 440);
+    const glowNear = ctx.createRadialGradient(st.glowX, st.glowY, 55, st.glowX, st.glowY, 420);
     glowNear.addColorStop(0.0, `rgba(${r1}, ${g1}, ${b1}, 0.62)`);
     glowNear.addColorStop(0.38, `rgba(${r1}, ${g1}, ${b1}, 0.34)`);
     glowNear.addColorStop(0.68, `rgba(${r1}, ${g1}, ${b1}, 0.10)`);
@@ -856,39 +897,15 @@
     ctx.fillStyle = glowNear;
     ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
 
-    const glowAccent = ctx.createRadialGradient(st.glowX + 110, st.glowY + 55, 30, st.glowX + 110, st.glowY + 55, 320);
+    const glowAccent = ctx.createRadialGradient(st.glowX + 105, st.glowY + 50, 25, st.glowX + 105, st.glowY + 50, 300);
     glowAccent.addColorStop(0.0, `rgba(${r2}, ${g2}, ${b2}, 0.34)`);
     glowAccent.addColorStop(0.55, `rgba(${r2}, ${g2}, ${b2}, 0.11)`);
     glowAccent.addColorStop(1.0, 'rgba(5, 6, 10, 0)');
     ctx.fillStyle = glowAccent;
     ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
 
-    // Top-Right "VIEV +" Header + Top-Left Live Date/Time
-    ctx.textBaseline = 'middle';
-    ctx.textAlign = 'right';
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '900 58px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
-    ctx.fillText('VIEV', SCREEN_W - 118, 84);
-    ctx.save();
-    ctx.shadowColor = `rgba(${r1}, ${g1}, ${b1}, 0.9)`;
-    ctx.shadowBlur = 18;
-    ctx.fillStyle = `rgb(${r1}, ${g1}, ${b1})`;
-    ctx.fillText('+', SCREEN_W - 72, 83);
-    ctx.restore();
-
-    const nowDate = new Date();
-    const clockStr = formatWatchedDate(nowDate.getTime());
-    ctx.textAlign = 'left';
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.56)';
-    ctx.font = '600 22px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
-    ctx.fillText(clockStr, 86, 84);
-
-    // Smooth slide between Home (0) and Base (1)
-    const tabTarget = st.activeTab === 'base' ? 1 : 0;
-    st.tabSlideT += (tabTarget - st.tabSlideT) * 0.16;
-
     // -----------------------------------------------------------------------
-    // HOME VIEW
+    // HOME VIEW (Recently Watching + Trending This Week below Hero Banner)
     // -----------------------------------------------------------------------
     if (st.tabSlideT < 0.98) {
       ctx.save();
@@ -897,56 +914,56 @@
 
       const recentShows = getRecentShows();
       const trendingShows = getTrendingShows();
-      const cardW = 452;
-      const cardH = 248;
-      const cardGap = 38;
-      const leftPad = 86;
 
+      const rHeadY = RECENT_HEAD_Y - st.homeScrollY;
+      const rCardY = RECENT_CARD_Y - st.homeScrollY;
       ctx.textAlign = 'left';
       ctx.fillStyle = '#f8fafc';
-      ctx.font = '700 30px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
-      ctx.fillText('Recently Watching', leftPad, 198);
+      ctx.font = '700 28px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+      ctx.fillText('Recently Watching', hLeftPad, rHeadY);
 
-      const targetRecentScroll = Math.max(0, st.recentIdx - 2) * (cardW + cardGap);
+      const targetRecentScroll = Math.max(0, st.recentIdx - 2) * (hCardW + hCardGap);
       st.recentScrollX += (targetRecentScroll - st.recentScrollX) * 0.18;
 
       ctx.save();
       ctx.beginPath();
-      ctx.rect(0, 198, SCREEN_W, 355);
+      ctx.rect(0, Math.max(96, rCardY - 24), SCREEN_W, hCardH + 74);
       ctx.clip();
       recentShows.forEach((sh, i) => {
-        const cx = leftPad + i * (cardW + cardGap) - st.recentScrollX;
-        const cy = 232;
-        if (cx + cardW < -60 || cx > SCREEN_W + 60) return;
+        const cx = hLeftPad + i * (hCardW + hCardGap) - st.recentScrollX;
+        if (cx + hCardW < -60 || cx > SCREEN_W + 60) return;
         const isFoc = st.activeTab === 'home' && st.homeRowFocus === 0 && st.recentIdx === i;
         const badge = i === 0 ? 'TODAY · LAST PLAYED' : `RECENT #${i + 1}`;
-        const box = drawShowCard(ctx, st, sh, cx, cy, cardW, cardH, isFoc, badge);
+        const box = drawShowCard(ctx, st, sh, cx, rCardY, hCardW, hCardH, isFoc, badge);
         st.hitRegions.push({ kind: 'card', tab: 'home', row: 0, idx: i, show: sh, ...box });
       });
       ctx.restore();
 
-      ctx.fillStyle = '#f8fafc';
-      ctx.font = '700 30px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
-      ctx.fillText('Trending This Week', leftPad, 578);
+      const tHeadY = TREND_HEAD_Y - st.homeScrollY;
+      const tCardY = TREND_CARD_Y - st.homeScrollY;
+      if (tHeadY < SCREEN_H - 30) {
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '700 28px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+        ctx.fillText('Trending This Week', hLeftPad, tHeadY);
 
-      const targetTrendScroll = Math.max(0, st.trendIdx - 2) * (cardW + cardGap);
-      st.trendScrollX += (targetTrendScroll - st.trendScrollX) * 0.18;
+        const targetTrendScroll = Math.max(0, st.trendIdx - 2) * (hCardW + hCardGap);
+        st.trendScrollX += (targetTrendScroll - st.trendScrollX) * 0.18;
 
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(0, 578, SCREEN_W, 360);
-      ctx.clip();
-      trendingShows.forEach((sh, i) => {
-        const cx = leftPad + i * (cardW + cardGap) - st.trendScrollX;
-        const cy = 612;
-        if (cx + cardW < -60 || cx > SCREEN_W + 60) return;
-        const isFoc = st.activeTab === 'home' && st.homeRowFocus === 1 && st.trendIdx === i;
-        const plays = watchStats[sh.id]?.playCount || sh.defaultPlays || 1;
-        const badge = `#${i + 1} TRENDING · ${plays}× PLAYED`;
-        const box = drawShowCard(ctx, st, sh, cx, cy, cardW, cardH, isFoc, badge);
-        st.hitRegions.push({ kind: 'card', tab: 'home', row: 1, idx: i, show: sh, ...box });
-      });
-      ctx.restore();
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, tCardY - 24, SCREEN_W, hCardH + 74);
+        ctx.clip();
+        trendingShows.forEach((sh, i) => {
+          const cx = hLeftPad + i * (hCardW + hCardGap) - st.trendScrollX;
+          if (cx + hCardW < -60 || cx > SCREEN_W + 60) return;
+          const isFoc = st.activeTab === 'home' && st.homeRowFocus === 1 && st.trendIdx === i;
+          const plays = watchStats[sh.id]?.playCount || sh.defaultPlays || 1;
+          const badge = `#${i + 1} TRENDING · ${plays}× PLAYED`;
+          const box = drawShowCard(ctx, st, sh, cx, tCardY, hCardW, hCardH, isFoc, badge);
+          st.hitRegions.push({ kind: 'card', tab: 'home', row: 1, idx: i, show: sh, ...box });
+        });
+        ctx.restore();
+      }
       ctx.restore();
     }
 
@@ -1043,6 +1060,40 @@
       ctx.restore();
       ctx.restore();
     }
+
+    // Floating Top Header ("VIEV +" top-right + Date/Time top-left) cleanly readable over Hero Banner
+    const topScrim = ctx.createLinearGradient(0, 0, 0, 128);
+    topScrim.addColorStop(0.0, 'rgba(5, 6, 10, 0.72)');
+    topScrim.addColorStop(1.0, 'rgba(5, 6, 10, 0.0)');
+    ctx.fillStyle = topScrim;
+    ctx.fillRect(0, 0, SCREEN_W, 128);
+
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 56px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+    ctx.fillText('VIEV', SCREEN_W - 118, 66);
+    ctx.save();
+    ctx.shadowColor = `rgba(${r1}, ${g1}, ${b1}, 0.9)`;
+    ctx.shadowBlur = 18;
+    ctx.fillStyle = `rgb(${r1}, ${g1}, ${b1})`;
+    ctx.fillText('+', SCREEN_W - 72, 65);
+    ctx.restore();
+
+    const nowDate = new Date();
+    const clockStr = formatWatchedDate(nowDate.getTime());
+    ctx.textAlign = 'left';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.68)';
+    ctx.font = '600 22px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+    ctx.fillText(clockStr, 86, 66);
+
+    // Subtle bottom fade vignette behind Home | Base capsule
+    const botScrim = ctx.createLinearGradient(0, SCREEN_H - 145, 0, SCREEN_H);
+    botScrim.addColorStop(0.0, 'rgba(5, 6, 10, 0.0)');
+    botScrim.addColorStop(0.75, 'rgba(5, 6, 10, 0.82)');
+    botScrim.addColorStop(1.0, 'rgba(5, 6, 10, 0.96)');
+    ctx.fillStyle = botScrim;
+    ctx.fillRect(0, SCREEN_H - 145, SCREEN_W, 145);
 
     // -----------------------------------------------------------------------
     // Bottom Sliding Navigation Capsule (Home | Base) on OLED Black
