@@ -8,6 +8,8 @@
 
   const SHOW_W = 1920;
   const SHOW_H = 1040;
+  const WING_W = 1024;
+  const WING_H = 512;
   const FONT_FAMILY = '"Space Grotesk", "Outfit", -apple-system, BlinkMacSystemFont, sans-serif';
 
   if (document.fonts && document.fonts.load) {
@@ -353,11 +355,39 @@
     }
   }
 
+  function createBlurredForestPlate() {
+    const off = document.createElement('canvas');
+    off.width = 512;
+    off.height = 256;
+    const oCtx = off.getContext('2d');
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    let ready = false;
+    img.onload = () => {
+      try {
+        oCtx.filter = 'blur(18px) saturate(1.18) brightness(0.62)';
+        const sw = Math.round((img.naturalWidth || 2000) * 0.52);
+        const sx = (img.naturalWidth || 2000) - sw;
+        const sh = img.naturalHeight || 750;
+        oCtx.drawImage(img, sx, 0, sw, sh, -24, -24, 560, 304);
+        ready = true;
+      } catch (_) { }
+    };
+    img.src = 'assets/viev-hero-banner.jpg';
+    return () => (ready ? off : null);
+  }
+  const getForestPlate = createBlurredForestPlate();
+
   function createHallState(hallNum, featherTex, onEndedCallback) {
     const canvas = document.createElement('canvas');
     canvas.width = SHOW_W;
     canvas.height = SHOW_H;
     const ctx = canvas.getContext('2d');
+
+    const wingCanvas = document.createElement('canvas');
+    wingCanvas.width = WING_W;
+    wingCanvas.height = WING_H;
+    const wingCtx = wingCanvas.getContext('2d');
 
     const THREE = window.THREE;
     const tex = THREE ? new THREE.CanvasTexture(canvas) : null;
@@ -367,6 +397,16 @@
       if (THREE.LinearFilter) {
         tex.minFilter = THREE.LinearFilter;
         tex.magFilter = THREE.LinearFilter;
+      }
+    }
+
+    const wingTex = THREE ? new THREE.CanvasTexture(wingCanvas) : null;
+    if (wingTex) {
+      if (THREE.sRGBEncoding !== undefined) wingTex.encoding = THREE.sRGBEncoding;
+      if (THREE.SRGBColorSpace) wingTex.colorSpace = THREE.SRGBColorSpace;
+      if (THREE.LinearFilter) {
+        wingTex.minFilter = THREE.LinearFilter;
+        wingTex.magFilter = THREE.LinearFilter;
       }
     }
 
@@ -397,17 +437,33 @@
       phase: i * 0.7
     }));
 
+    // Organic out-of-focus atmospheric bokeh lenses for realistic ScreenX side-wall projection
+    const wingBokeh = Array.from({ length: 18 }, (_, i) => ({
+      side: i % 2,
+      u: ((i * 137 + 29) % 1000) / 1000,
+      v: 0.14 + (((i * 251 + 61) % 760) / 1000),
+      rad: 26 + (i % 5) * 22,
+      drift: 0.004 + (i % 4) * 0.0025,
+      phase: i * 1.15
+    }));
+
     const state = {
       hallNum,
       onEndedCallback,
       canvas,
       ctx,
       tex,
+      wingCanvas,
+      wingCtx,
+      wingTex,
       audios,
       bgmAudio,
       bgmStarted: false,
       bgmVolCur: 0,
       motes,
+      wingBokeh,
+      bounceColor: [1.0, 0.78, 0.48],
+      bounceIntensity: 0.22,
       sceneIdx: 0,
       inGap: false,
       gapElapsed: 0,
@@ -418,11 +474,11 @@
       lastTickMs: 0,
       endedFired: false,
       mainMat: THREE ? new THREE.MeshBasicMaterial({ map: tex, color: 0xffffff, fog: false, side: THREE.DoubleSide }) : null,
-      leftWingMat: (THREE && featherTex) ? new THREE.MeshBasicMaterial({
-        map: tex, color: 0x8f7450, alphaMap: featherTex, transparent: true, opacity: 0, fog: false, side: THREE.DoubleSide
+      leftWingMat: (THREE && featherTex && wingTex) ? new THREE.MeshBasicMaterial({
+        map: wingTex, color: 0xffffff, alphaMap: featherTex, transparent: true, opacity: 0, fog: false, side: THREE.DoubleSide
       }) : null,
-      rightWingMat: (THREE && featherTex) ? new THREE.MeshBasicMaterial({
-        map: tex, color: 0x8f7450, alphaMap: featherTex, transparent: true, opacity: 0, fog: false, side: THREE.DoubleSide
+      rightWingMat: (THREE && featherTex && wingTex) ? new THREE.MeshBasicMaterial({
+        map: wingTex, color: 0xffffff, alphaMap: featherTex, transparent: true, opacity: 0, fog: false, side: THREE.DoubleSide
       }) : null
     };
 
@@ -687,15 +743,170 @@
 
       const t = state.elapsedFallback;
       const totalClock = state.globalClock;
+      const clamp01 = (v) => Math.max(0, Math.min(1, v));
+      const lerp = (a, b, k) => a + (b - a) * clamp01(k);
 
-      // 1. Deep OLED Cinema Pitch-Black Canvas + Delicate Warm Golden Center Aura
+      // Photorealistic ScreenX 270° Atmospheric Horizon & Scene-Reactive Light Grade (1 + 2 combined)
+      let skyTop = [6, 5, 7];
+      let skyHoriz = [38, 24, 14];
+      let glowCol = [255, 198, 128];
+      let forestAlpha = 0.0;
+      let bokehWarmth = 1.0;
+      let horizonGain = 0.34;
+
+      if (state.sceneIdx === 0) {
+        // Safy Intro: Out-of-focus sunlit woodland dusk plate
+        forestAlpha = state.inGap ? lerp(0.55, 0.14, state.gapElapsed / (scene.pauseAfterSec || 2.0)) : 0.55;
+        skyTop = [14, 10, 8];
+        skyHoriz = [74, 46, 22];
+        glowCol = [255, 204, 134];
+        bokehWarmth = 1.0;
+        horizonGain = state.inGap ? 0.22 : 0.42;
+      } else if (state.sceneIdx === 1) {
+        // PROLOGUE: Sunset dusk fading to quiet twilight velvet + subtle golden breath on "together & forever"
+        const p = clamp01(t / 47.0);
+        forestAlpha = Math.max(0, 1 - p * 3.2) * 0.22;
+        const togetherBoost = Math.sin(clamp01((t - 9.2) / 7.8) * Math.PI) * 0.55;
+        skyTop = [Math.round(lerp(10, 5, p)), Math.round(lerp(9, 8, p)), Math.round(lerp(14, 18, p))];
+        skyHoriz = [
+          Math.round(lerp(42, 22, p) + togetherBoost * 42),
+          Math.round(lerp(28, 28, p) + togetherBoost * 24),
+          Math.round(lerp(24, 46, p) + togetherBoost * 10)
+        ];
+        glowCol = [
+          Math.round(lerp(145, 238, togetherBoost)),
+          Math.round(lerp(160, 186, togetherBoost)),
+          Math.round(lerp(210, 135, togetherBoost))
+        ];
+        bokehWarmth = lerp(0.35, 0.85, togetherBoost);
+        horizonGain = state.inGap ? 0.18 : 0.30;
+      } else if (state.sceneIdx === 2) {
+        // MY SAFY'S HANDS P1: Cool winter air mist shifting to warm hearth amber at "warm hands in winter"
+        const warmShift = clamp01((t - 6.8) / 5.5);
+        const callIntimacy = clamp01((t - 52.0) / 8.0);
+        skyTop = [Math.round(lerp(7, 10, warmShift)), Math.round(lerp(10, 9, warmShift)), Math.round(lerp(18, 11, warmShift))];
+        skyHoriz = [
+          Math.round(lerp(24, 72, warmShift) - callIntimacy * 16),
+          Math.round(lerp(36, 42, warmShift) - callIntimacy * 10),
+          Math.round(lerp(56, 22, warmShift) - callIntimacy * 6)
+        ];
+        glowCol = [
+          Math.round(lerp(140, 255, warmShift)),
+          Math.round(lerp(175, 192, warmShift)),
+          Math.round(lerp(225, 124, warmShift))
+        ];
+        bokehWarmth = lerp(0.15, 0.92, warmShift);
+        horizonGain = state.inGap ? 0.28 : 0.38;
+      } else {
+        // MY SAFY'S HANDS P2: Quiet deep night shifting into pre-dawn champagne sunrise at "And that day was…"
+        const dawn = clamp01((t - 34.0) / 11.5);
+        const outroFade = state.inGap ? clamp01(1 - state.gapElapsed / (scene.pauseAfterSec || 1.4)) : 1;
+        skyTop = [Math.round(lerp(6, 16, dawn)), Math.round(lerp(8, 11, dawn)), Math.round(lerp(14, 12, dawn))];
+        skyHoriz = [
+          Math.round(lerp(26, 98, dawn) * outroFade),
+          Math.round(lerp(30, 68, dawn) * outroFade),
+          Math.round(lerp(42, 34, dawn) * outroFade)
+        ];
+        glowCol = [
+          Math.round(lerp(165, 255, dawn)),
+          Math.round(lerp(182, 222, dawn)),
+          Math.round(lerp(215, 164, dawn))
+        ];
+        forestAlpha = dawn * 0.38 * outroFade;
+        bokehWarmth = lerp(0.4, 1.0, dawn);
+        horizonGain = (0.30 + dawn * 0.28) * outroFade;
+      }
+
+      state.bounceColor[0] = lerp(state.bounceColor[0], glowCol[0] / 255, 0.06);
+      state.bounceColor[1] = lerp(state.bounceColor[1], glowCol[1] / 255, 0.06);
+      state.bounceColor[2] = lerp(state.bounceColor[2], glowCol[2] / 255, 0.06);
+      state.bounceIntensity = lerp(state.bounceIntensity, 0.16 + horizonGain * 0.34, 0.06);
+
+      // Dedicated ScreenX 270° Wing CanvasTexture (left 0..0.28 & right 0.72..1.0)
+      if (wingCtx && wingTex) {
+        wingCtx.fillStyle = '#010102';
+        wingCtx.fillRect(0, 0, WING_W, WING_H);
+
+        const plate = getForestPlate();
+        const wingZones = [
+          { x0: 0, w: 300, frontEdgeX: 300 },
+          { x0: 724, w: 300, frontEdgeX: 724 }
+        ];
+        wingZones.forEach((wz, zi) => {
+          wingCtx.save();
+          wingCtx.beginPath();
+          wingCtx.rect(wz.x0, 0, wz.w, WING_H);
+          wingCtx.clip();
+
+          const skyG = wingCtx.createLinearGradient(0, 0, 0, WING_H);
+          skyG.addColorStop(0.0, `rgb(${skyTop[0]}, ${skyTop[1]}, ${skyTop[2]})`);
+          skyG.addColorStop(0.62, `rgb(${Math.round(skyTop[0] * 0.6 + skyHoriz[0] * 0.4)}, ${Math.round(skyTop[1] * 0.6 + skyHoriz[1] * 0.4)}, ${Math.round(skyTop[2] * 0.6 + skyHoriz[2] * 0.4)})`);
+          skyG.addColorStop(0.88, `rgb(${skyHoriz[0]}, ${skyHoriz[1]}, ${skyHoriz[2]})`);
+          skyG.addColorStop(1.0, 'rgb(4, 4, 6)');
+          wingCtx.fillStyle = skyG;
+          wingCtx.fillRect(wz.x0, 0, wz.w, WING_H);
+
+          if (plate && forestAlpha > 0.01) {
+            const driftX = Math.sin(totalClock * 0.14 + zi * 1.9) * 14;
+            const driftY = Math.cos(totalClock * 0.11 + zi) * 6;
+            wingCtx.save();
+            wingCtx.globalAlpha = forestAlpha;
+            if (zi === 0) {
+              wingCtx.translate(wz.x0 + wz.w, 0);
+              wingCtx.scale(-1, 1);
+              wingCtx.drawImage(plate, driftX, driftY, wz.w + 24, WING_H + 16);
+            } else {
+              wingCtx.drawImage(plate, wz.x0 - 12 + driftX, driftY, wz.w + 24, WING_H + 16);
+            }
+            wingCtx.restore();
+          }
+
+          const spill = wingCtx.createRadialGradient(wz.frontEdgeX, WING_H * 0.56, 8, wz.frontEdgeX, WING_H * 0.56, 310);
+          spill.addColorStop(0.0, `rgba(${glowCol[0]}, ${glowCol[1]}, ${glowCol[2]}, ${(horizonGain * 0.58).toFixed(3)})`);
+          spill.addColorStop(0.55, `rgba(${glowCol[0]}, ${glowCol[1]}, ${glowCol[2]}, ${(horizonGain * 0.18).toFixed(3)})`);
+          spill.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+          wingCtx.fillStyle = spill;
+          wingCtx.fillRect(wz.x0, 0, wz.w, WING_H);
+
+          wingBokeh.forEach((bk) => {
+            if (bk.side !== zi) return;
+            const bx = wz.x0 + ((bk.u + Math.sin(totalClock * 0.09 + bk.phase) * 0.06 + 1) % 1) * wz.w;
+            const by = ((bk.v - totalClock * bk.drift) % 1 + 1) % 1 * WING_H;
+            const pulse = 0.5 + 0.5 * Math.sin(totalClock * 0.45 + bk.phase);
+            const a = (0.025 + pulse * 0.045) * Math.min(1, horizonGain * 2.2);
+            const br = Math.round(lerp(150, glowCol[0], bokehWarmth));
+            const bg = Math.round(lerp(178, glowCol[1], bokehWarmth));
+            const bb = Math.round(lerp(220, glowCol[2], bokehWarmth));
+            const bGrad = wingCtx.createRadialGradient(bx, by, 0, bx, by, bk.rad);
+            bGrad.addColorStop(0.0, `rgba(${br}, ${bg}, ${bb}, ${a.toFixed(3)})`);
+            bGrad.addColorStop(0.6, `rgba(${br}, ${bg}, ${bb}, ${(a * 0.35).toFixed(3)})`);
+            bGrad.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+            wingCtx.fillStyle = bGrad;
+            wingCtx.beginPath();
+            wingCtx.arc(bx, by, bk.rad, 0, Math.PI * 2);
+            wingCtx.fill();
+          });
+
+          const vigV = wingCtx.createLinearGradient(0, 0, 0, WING_H);
+          vigV.addColorStop(0.0, 'rgba(1, 1, 2, 0.72)');
+          vigV.addColorStop(0.26, 'rgba(1, 1, 2, 0.0)');
+          vigV.addColorStop(0.82, 'rgba(1, 1, 2, 0.0)');
+          vigV.addColorStop(1.0, 'rgba(1, 1, 2, 0.65)');
+          wingCtx.fillStyle = vigV;
+          wingCtx.fillRect(wz.x0, 0, wz.w, WING_H);
+          wingCtx.restore();
+        });
+        wingTex.needsUpdate = true;
+      }
+
+      // 1. Deep OLED Cinema Pitch-Black Canvas + Delicate Mood-Matched Center Aura
       ctx.fillStyle = '#020204';
       ctx.fillRect(0, 0, SHOW_W, SHOW_H);
 
       const breathe = 0.5 + 0.5 * Math.sin(totalClock * 1.1);
       const bgGlow = ctx.createRadialGradient(SHOW_W / 2, SHOW_H / 2, 30, SHOW_W / 2, SHOW_H / 2, 780);
-      bgGlow.addColorStop(0.0, `rgba(255, 206, 138, ${(state.inGap ? 0.032 : (0.055 + breathe * 0.025)).toFixed(3)})`);
-      bgGlow.addColorStop(0.48, 'rgba(180, 110, 52, 0.022)');
+      bgGlow.addColorStop(0.0, `rgba(${glowCol[0]}, ${glowCol[1]}, ${glowCol[2]}, ${(state.inGap ? 0.028 : (0.045 + breathe * 0.022)).toFixed(3)})`);
+      bgGlow.addColorStop(0.48, `rgba(${skyHoriz[0]}, ${skyHoriz[1]}, ${skyHoriz[2]}, 0.032)`);
       bgGlow.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = bgGlow;
       ctx.fillRect(0, 0, SHOW_W, SHOW_H);

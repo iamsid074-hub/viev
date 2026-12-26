@@ -7115,8 +7115,8 @@
       }
 
       if (sx.customShow && sx.customShow.leftWingMat && sx.customShow.rightWingMat) {
-        const cOp = wantCustomWings ? 0.65 : 0.0;
-        sx.customShow.leftWingMat.opacity += (cOp - sx.customShow.leftWingMat.opacity) * 0.05;
+        const cOp = wantCustomWings ? 0.92 : 0.0;
+        sx.customShow.leftWingMat.opacity += (cOp - sx.customShow.leftWingMat.opacity) * 0.04;
         sx.customShow.rightWingMat.opacity = sx.customShow.leftWingMat.opacity;
       }
 
@@ -7172,11 +7172,12 @@
       }
 
       if (insideHall && isCustomActive) {
+        const bc = sx.customShow.bounceColor || [1.0, 0.78, 0.48];
         sx._targetBounceColor = sx._targetBounceColor || new THREE.Color();
-        sx._targetBounceColor.setRGB(1.0, 0.78, 0.48);
-        sx.screenBounceLight.color.lerp(sx._targetBounceColor, 0.08);
-        const cInt = 0.24 + 0.08 * Math.sin(nowSec * 1.4);
-        sx.screenBounceLight.intensity += (cInt - sx.screenBounceLight.intensity) * 0.08;
+        sx._targetBounceColor.setRGB(bc[0], bc[1], bc[2]);
+        sx.screenBounceLight.color.lerp(sx._targetBounceColor, 0.06);
+        const cInt = sx.customShow.bounceIntensity || 0.24;
+        sx.screenBounceLight.intensity += (cInt - sx.screenBounceLight.intensity) * 0.06;
       } else if (insideHall && sx.isPlaying && sx.video && sx.video.readyState >= 2) {
         const nowMs = performance.now();
         if (!sx._lastBounceMs || nowMs - sx._lastBounceMs >= 260) {
