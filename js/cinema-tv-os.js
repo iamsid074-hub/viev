@@ -24,6 +24,7 @@
       fallbackSrc: 'video/exxclusive.mp4',
       seekSec: 46.0,
       addedAt: '15 Dec 2026 · 03:33 AM',
+      addedAtMs: Date.parse('2026-12-15T03:33:00+05:30'),
       defaultLastPlayedMs: Date.now() - 1000 * 60 * 18,
       defaultPlays: 14,
       glow: [[255, 168, 212], [255, 200, 232]] // Light Pink
@@ -39,22 +40,10 @@
       skipFrameExtract: true,
       seekSec: 620.0,
       addedAt: '30 Nov 2026 · 10:00 PM',
+      addedAtMs: Date.parse('2026-11-30T22:00:00+05:30'),
       defaultLastPlayedMs: Date.now() - 1000 * 60 * 60 * 3,
       defaultPlays: 15,
       glow: [[255, 180, 112], [255, 208, 156]] // Light Orange
-    },
-    {
-      id: 'main_singer_khaandani',
-      title: 'Main Singer Khaandani',
-      subtitle: '1080p Cinema Cut · Dolby Atmos',
-      duration: '05:39',
-      src: 'song/main_singer_khaandani.mp4',
-      fallbackSrc: 'video/exxclusive.mp4',
-      seekSec: 42.0,
-      addedAt: '29 Nov 2026 · 02:56 AM',
-      defaultLastPlayedMs: Date.now() - 1000 * 60 * 60 * 10,
-      defaultPlays: 12,
-      glow: [[204, 160, 255], [224, 195, 255]] // Light Purple
     },
     {
       id: 'cinema_feature_atmos',
@@ -65,9 +54,24 @@
       fallbackSrc: 'video/exxclusive.mp4',
       seekSec: 36.0,
       addedAt: '29 Nov 2026 · 05:19 PM',
+      addedAtMs: Date.parse('2026-11-29T17:19:00+05:30'),
       defaultLastPlayedMs: Date.now() - 1000 * 60 * 60 * 24,
       defaultPlays: 6,
       glow: [[245, 248, 255], [220, 228, 242]] // Soft White
+    },
+    {
+      id: 'main_singer_khaandani',
+      title: 'Main Singer Khaandani',
+      subtitle: '1080p Cinema Cut · Dolby Atmos',
+      duration: '05:39',
+      src: 'song/main_singer_khaandani.mp4',
+      fallbackSrc: 'video/exxclusive.mp4',
+      seekSec: 42.0,
+      addedAt: '29 Nov 2026 · 02:56 AM',
+      addedAtMs: Date.parse('2026-11-29T02:56:00+05:30'),
+      defaultLastPlayedMs: Date.now() - 1000 * 60 * 60 * 10,
+      defaultPlays: 12,
+      glow: [[204, 160, 255], [224, 195, 255]] // Light Purple
     },
     {
       id: 'nashe_si_chadh_gayi',
@@ -79,6 +83,7 @@
       posterFallback: 'assets/befikre_logo.png',
       seekSec: 48.0,
       addedAt: '21 Nov 2026 · 03:37 AM',
+      addedAtMs: Date.parse('2026-11-21T03:37:00+05:30'),
       defaultLastPlayedMs: Date.now() - 1000 * 60 * 60 * 40,
       defaultPlays: 9,
       glow: [[255, 138, 164], [255, 182, 200]] // Light Red-Pink
@@ -93,6 +98,7 @@
       posterFallback: 'assets/ramayana_logo.png',
       seekSec: 32.0,
       addedAt: '16 Nov 2026 · 10:38 PM',
+      addedAtMs: Date.parse('2026-11-16T22:38:00+05:30'),
       defaultLastPlayedMs: Date.now() - 1000 * 60 * 60 * 62,
       defaultPlays: 10,
       glow: [[255, 188, 120], [255, 214, 164]] // Light Orange-Gold
@@ -106,6 +112,7 @@
       fallbackSrc: 'video/exxclusive.mp4',
       seekSec: 24.0,
       addedAt: '05 Nov 2026 · 05:23 AM',
+      addedAtMs: Date.parse('2026-11-05T05:23:00+05:30'),
       defaultLastPlayedMs: Date.now() - 1000 * 60 * 60 * 84,
       defaultPlays: 11,
       glow: [[255, 132, 148], [255, 175, 185]] // Light Red
@@ -119,6 +126,7 @@
       fallbackSrc: 'video/exxclusive.mp4',
       seekSec: 38.0,
       addedAt: '24 Oct 2026 · 11:47 PM',
+      addedAtMs: Date.parse('2026-10-24T23:47:00+05:30'),
       defaultLastPlayedMs: Date.now() - 1000 * 60 * 60 * 110,
       defaultPlays: 4,
       glow: [[214, 166, 255], [244, 198, 224]] // Light Purple-Pink
@@ -287,7 +295,7 @@
         clearTimeout(failTimer);
         done();
       }
-    }, { once: true });
+    });
 
     vid.addEventListener('seeked', () => {
       try {
@@ -307,6 +315,13 @@
         if (avgLum < 14 && seekAttempt + 1 < seekCandidates.length) {
           seekAttempt++;
           vid.currentTime = seekCandidates[seekAttempt];
+          return;
+        }
+        if (avgLum < 12 && !usedFallback && show.fallbackSrc && show.fallbackSrc !== show.src && !show.fallbackSrc.match(/\.(jpg|jpeg|png|webp)$/i)) {
+          usedFallback = true;
+          seekAttempt = 0;
+          vid.src = show.fallbackSrc;
+          vid.load();
           return;
         }
         realThumbCache[show.id] = tc;
@@ -551,11 +566,8 @@
   }
 
   function getBaseShows() {
-    return [...BASE_CATALOG].sort((a, b) => {
-      const ta = watchStats[a.id]?.lastPlayedMs || a.defaultLastPlayedMs || 0;
-      const tb = watchStats[b.id]?.lastPlayedMs || b.defaultLastPlayedMs || 0;
-      return tb - ta;
-    });
+    // Pure chronological upload timeline: oldest at bottom, newest at top (no recent reordering)
+    return [...BASE_CATALOG].sort((a, b) => (b.addedAtMs || 0) - (a.addedAtMs || 0));
   }
 
   function formatWatchedDate(ms) {
@@ -1394,18 +1406,17 @@
         ctx.font = '600 18px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
         ctx.fillText(`${sh.subtitle}  ·  ${sh.duration}`, tx + thumbW + 26, ry + rh * 0.68);
 
-        // Date, Time & Play Count
+        // Pure Upload / Added Date & Time (no recent lastPlayed shifting)
         const stat = watchStats[sh.id];
-        const dateTimeText = stat && stat.lastPlayedMs ? formatWatchedDate(stat.lastPlayedMs) : sh.addedAt;
         const plays = (stat && stat.playCount) || sh.defaultPlays || 1;
         ctx.textAlign = 'right';
         ctx.fillStyle = isFoc ? '#fde68a' : 'rgba(255, 255, 255, 0.85)';
         ctx.font = 'bold 20px "Courier New", monospace';
-        ctx.fillText(dateTimeText, rx + rw - 30, ry + rh * 0.40);
+        ctx.fillText(sh.addedAt, rx + rw - 30, ry + rh * 0.40);
 
         ctx.fillStyle = isFoc ? `rgb(${c1[0]}, ${c1[1]}, ${c1[2]})` : 'rgba(255, 255, 255, 0.52)';
         ctx.font = '700 17px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
-        ctx.fillText(`▶ ${plays}× played  ·  Added ${sh.addedAt}`, rx + rw - 30, ry + rh * 0.68);
+        ctx.fillText(`Uploaded · ▶ ${plays}× played`, rx + rw - 30, ry + rh * 0.68);
 
         st.hitRegions.push({ kind: 'card', tab: 'base', row: 0, idx: i, show: sh, x: rx, y: ry, w: rw, h: rh });
       });
