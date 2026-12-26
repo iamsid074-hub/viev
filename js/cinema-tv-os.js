@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  const STORAGE_KEY = 'viev_tv_os_stats_v3';
+  const STORAGE_KEY = 'viev_tv_os_stats_v4';
   const SCREEN_W = 1920;
   const SCREEN_H = 1080;
   const DISPLAY_FONT_FAMILY = '"Space Grotesk", "Outfit", -apple-system, BlinkMacSystemFont, sans-serif';
@@ -22,6 +22,22 @@
   }
 
   const BASE_CATALOG = [
+    {
+      id: 'did_great_do_again',
+      title: 'Did Great, Do Again',
+      subtitle: 'A Booklet by Anshu · ScreenX 270°',
+      duration: '00:13',
+      customShowId: 'did_great_do_again',
+      src: 'assets/audio/did_great_intro.mp3',
+      fallbackSrc: 'video/WhatsApp%20Video%202026-12-15%20at%203.29.08%20AM.mp4',
+      posterFallback: 'assets/viev-hero-banner.jpg',
+      skipFrameExtract: true,
+      addedAt: '27 Dec 2026 · 12:27 AM',
+      addedAtMs: Date.parse('2026-12-27T00:27:00+05:30'),
+      defaultLastPlayedMs: Date.now() - 1000 * 60 * 4,
+      defaultPlays: 16,
+      glow: [[255, 210, 140], [255, 178, 120]] // Warm Golden Hour Glow
+    },
     {
       id: 'viev_tonight',
       title: 'Hold On · Cinema Premiere',
@@ -825,6 +841,11 @@
           powerOff(st);
           return true;
         }
+        if (r.kind === 'hero') {
+          const heroShow = BASE_CATALOG.find(s => s.id === 'did_great_do_again') || BASE_CATALOG[0];
+          triggerSelectedShow(st, heroShow);
+          return true;
+        }
         if (r.kind === 'tab') {
           st.homeRowFocus = 2;
           switchTab(st, r.tab);
@@ -1398,6 +1419,9 @@
       ctx.fillStyle = heroFade;
       ctx.fillRect(0, HERO_H - 220, SCREEN_W, 256);
       ctx.restore();
+      if (st.activeTab === 'home' && st.homeScrollY < 180) {
+        st.hitRegions.push({ kind: 'hero', x: 0, y: 110, w: SCREEN_W, h: Math.max(0, HERO_H - 165 - st.homeScrollY) });
+      }
     }
 
     // Smoothly track focused card center for subtle localized glow

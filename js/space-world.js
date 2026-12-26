@@ -4797,11 +4797,29 @@
       sx.preShowMat = new THREE.MeshBasicMaterial({ map: preTex, fog: false, side: THREE.DoubleSide });
       sx.preShowDoneSlots = new Set();
 
+      sx.customShow = (window.vievDidGreatShow && typeof window.vievDidGreatShow.createHallState === 'function')
+        ? window.vievDidGreatShow.createHallState(sx.hallNum, isDome ? null : featherTex, () => {
+          sx.isPlaying = false;
+          if (sx.tvOs && window.vievCinemaTvOs) window.vievCinemaTvOs.startShowOutro(sx.tvOs);
+          lastSeatBarKey = '';
+        })
+        : null;
+
       sx.tvOs = window.vievCinemaTvOs && typeof window.vievCinemaTvOs.createHallOsState === 'function'
         ? window.vievCinemaTvOs.createHallOsState(
           sx.hallNum,
           (show) => {
-            if (!show || !sx.video) return;
+            if (!show) return;
+            if (show.customShowId === 'did_great_do_again' && sx.customShow) {
+              sx._playToken = (sx._playToken || 0) + 1;
+              if (sx.video && !sx.video.paused) sx.video.pause();
+              sx.featureSrc = show.src;
+              sx.customShow.prepareGesture();
+              lastSeatBarKey = '';
+              return;
+            }
+            if (sx.customShow) sx.customShow.stop();
+            if (!sx.video) return;
             const fb = (show.fallbackSrc && !show.fallbackSrc.match(/\.(jpg|jpeg|png|webp)$/i))
               ? show.fallbackSrc
               : DEFAULT_CINEMA_VIDEO_SRC;
@@ -4811,7 +4829,14 @@
             }
             lastSeatBarKey = '';
           },
-          () => {
+          (activeShow) => {
+            if (activeShow && activeShow.customShowId === 'did_great_do_again' && sx.customShow) {
+              sx.isPlaying = true;
+              if (sx.tvOs) sx.tvOs.mode = 'playing';
+              sx.customShow.startPlayback();
+              lastSeatBarKey = '';
+              return;
+            }
             if (!sx.video) return;
             sx.isPlaying = true;
             sx.video.play().then(() => {
@@ -5273,6 +5298,7 @@
           e.stopPropagation();
           e.stopImmediatePropagation();
           hallSx._playToken = (hallSx._playToken || 0) + 1;
+          if (hallSx.customShow) hallSx.customShow.stop();
           if (hallSx.video && !hallSx.video.paused) hallSx.video.pause();
           hallSx.isPlaying = false;
           broadcastCinemaSyncState(hallSx, 'pause');
@@ -6825,6 +6851,11 @@
 
   function toggleCinemaPlayback(sx) {
     sx = sx || cinemaScreenXState;
+    if (sx.customShow && sx.customShow.active) {
+      sx.isPlaying = sx.customShow.togglePause();
+      lastSeatBarKey = '';
+      return;
+    }
     if (!sx.video) return;
     ensureCinemaAudioGraph(sx);
     if (sx.inIntermission) {
@@ -6954,6 +6985,12 @@
       }
     }
 
+    if (!insideHall && sx.customShow && sx.customShow.active) {
+      sx.customShow.stop();
+      sx.isPlaying = false;
+      lastSeatBarKey = '';
+    }
+
     if (!insideHall && sx.isPlaying && sx.video) {
       sx.video.pause();
       sx.isPlaying = false;
@@ -7046,8 +7083,13 @@
       }
     }
 
+    const isCustomActive = Boolean(!tvOsActive && sx.customShow && sx.customShow.active && sx.tvOs && sx.tvOs.mode === 'playing');
+    if (isCustomActive) {
+      sx.customShow.renderFrame();
+    }
+
     const videoReadyToShow = Boolean(sx.video && sx.video.readyState >= 2 && sx.videoMainMat);
-    if (sx.isPlaying && videoReadyToShow && sx.tex) {
+    if (!isCustomActive && sx.isPlaying && videoReadyToShow && sx.tex) {
       sx.tex.needsUpdate = true;
     }
 
@@ -7055,16 +7097,27 @@
       ? sx.preShowMat
       : (tvOsActive && sx.tvOs.mat
         ? sx.tvOs.mat
-        : ((sx.isPlaying || (sx.tvOs && sx.tvOs.mode === 'playing')) && videoReadyToShow ? sx.videoMainMat : sx.idleMat));
+        : (isCustomActive && sx.customShow.mainMat
+          ? sx.customShow.mainMat
+          : ((sx.isPlaying || (sx.tvOs && sx.tvOs.mode === 'playing')) && videoReadyToShow ? sx.videoMainMat : sx.idleMat)));
     if (sx.mainMesh.material !== wantMainMat) {
       sx.mainMesh.material = wantMainMat;
     }
 
     if (!sx.isDomeScreen && sx.leftWing && sx.rightWing) {
-      const wantWingVideo = !tvOsActive && sx.isPlaying && videoReadyToShow && sx.screenXEnabled && sx.videoLeftWingMat && sx.videoRightWingMat;
-      if (sx.leftWing.material !== (wantWingVideo ? sx.videoLeftWingMat : sx.idleMat)) {
-        sx.leftWing.material = wantWingVideo ? sx.videoLeftWingMat : sx.idleMat;
-        sx.rightWing.material = wantWingVideo ? sx.videoRightWingMat : sx.idleMat;
+      const wantCustomWings = isCustomActive && sx.screenXEnabled && sx.customShow.leftWingMat && sx.customShow.rightWingMat;
+      const wantWingVideo = !tvOsActive && !isCustomActive && sx.isPlaying && videoReadyToShow && sx.screenXEnabled && sx.videoLeftWingMat && sx.videoRightWingMat;
+      const targetWingMatL = wantCustomWings ? sx.customShow.leftWingMat : (wantWingVideo ? sx.videoLeftWingMat : sx.idleMat);
+      const targetWingMatR = wantCustomWings ? sx.customShow.rightWingMat : (wantWingVideo ? sx.videoRightWingMat : sx.idleMat);
+      if (sx.leftWing.material !== targetWingMatL) {
+        sx.leftWing.material = targetWingMatL;
+        sx.rightWing.material = targetWingMatR;
+      }
+
+      if (sx.customShow && sx.customShow.leftWingMat && sx.customShow.rightWingMat) {
+        const cOp = wantCustomWings ? 0.65 : 0.0;
+        sx.customShow.leftWingMat.opacity += (cOp - sx.customShow.leftWingMat.opacity) * 0.05;
+        sx.customShow.rightWingMat.opacity = sx.customShow.leftWingMat.opacity;
       }
 
       const wingTargetOp = wantWingVideo ? 1.0 : 0.0;
@@ -7118,7 +7171,13 @@
         bass = 0.25 + 0.15 * Math.sin(nowSec * 3.0);
       }
 
-      if (insideHall && sx.isPlaying && sx.video && sx.video.readyState >= 2) {
+      if (insideHall && isCustomActive) {
+        sx._targetBounceColor = sx._targetBounceColor || new THREE.Color();
+        sx._targetBounceColor.setRGB(1.0, 0.78, 0.48);
+        sx.screenBounceLight.color.lerp(sx._targetBounceColor, 0.08);
+        const cInt = 0.24 + 0.08 * Math.sin(nowSec * 1.4);
+        sx.screenBounceLight.intensity += (cInt - sx.screenBounceLight.intensity) * 0.08;
+      } else if (insideHall && sx.isPlaying && sx.video && sx.video.readyState >= 2) {
         const nowMs = performance.now();
         if (!sx._lastBounceMs || nowMs - sx._lastBounceMs >= 260) {
           sx._lastBounceMs = nowMs;
