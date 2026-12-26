@@ -32,7 +32,7 @@
   let walkStepTime = 0;
   const isMobileDevice = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
     (('ontouchstart' in window || navigator.maxTouchPoints > 0) && Math.min(window.innerWidth, window.innerHeight) <= 950);
-  const WALK_SPEED = isMobileDevice ? 0.155 : 0.115; // Responsive walking speed
+  const WALK_SPEED = isMobileDevice ? 0.175 : 0.22; // Crisp brisk speed directly on W/A/S/D without Shift
   let lastMovePerfMs = performance.now();
 
   // Keyboard Movement State (Desktop / Laptop)
@@ -5222,6 +5222,20 @@
       }
     }
 
+    let hoverLastX = null;
+    let hoverLastY = null;
+
+    function applyLookDelta(screenDeltaX, screenDeltaY) {
+      if (Math.hypot(screenDeltaX, screenDeltaY) > 120) return;
+      const isPortrait = window.innerHeight > window.innerWidth;
+      const visualDeltaX = isPortrait ? screenDeltaY : screenDeltaX;
+      const visualDeltaY = isPortrait ? -screenDeltaX : screenDeltaY;
+
+      targetYaw -= visualDeltaX * (0.0054 * lookSensitivity);
+      targetPitch -= visualDeltaY * (0.0042 * lookSensitivity);
+      targetPitch = Math.max(-0.65, Math.min(0.75, targetPitch));
+    }
+
     function onMouseDown(e) {
       if (isInsideJoystickZone(e.clientX, e.clientY, e.target)) return;
       if (lookTouchId !== null) return;
@@ -5229,23 +5243,38 @@
       lookTouchId = 'mouse';
       prevPointerX = e.clientX;
       prevPointerY = e.clientY;
+      hoverLastX = e.clientX;
+      hoverLastY = e.clientY;
     }
 
     function onMouseMove(e) {
-      if (!isDraggingLook || lookTouchId !== 'mouse') return;
-      const screenDeltaX = e.clientX - prevPointerX;
-      const screenDeltaY = e.clientY - prevPointerY;
+      if (!isRunning || ticketBookingState.isOpen || isJoystickActive) return;
 
-      prevPointerX = e.clientX;
-      prevPointerY = e.clientY;
+      // Mobile / active mouse drag
+      if (isDraggingLook && lookTouchId === 'mouse') {
+        const dx = e.clientX - prevPointerX;
+        const dy = e.clientY - prevPointerY;
+        prevPointerX = e.clientX;
+        prevPointerY = e.clientY;
+        hoverLastX = e.clientX;
+        hoverLastY = e.clientY;
+        applyLookDelta(dx, dy);
+        return;
+      }
 
-      const isPortrait = window.innerHeight > window.innerWidth;
-      const visualDeltaX = isPortrait ? screenDeltaY : screenDeltaX;
-      const visualDeltaY = isPortrait ? -screenDeltaX : screenDeltaY;
-
-      targetYaw -= visualDeltaX * (0.0048 * lookSensitivity);
-      targetPitch -= visualDeltaY * (0.0040 * lookSensitivity);
-      targetPitch = Math.max(-0.65, Math.min(0.75, targetPitch));
+      // Direct trackpad / mouse hover look on desktop — zero click or double-click needed
+      if (!isMobileDevice) {
+        if (e.target && e.target.closest && e.target.closest('button, input, #ticket-ipad-overlay, #ticket-zoom-overlay, #cinema-seat-bar, .space-top-bar')) {
+          hoverLastX = null;
+          hoverLastY = null;
+          return;
+        }
+        if (hoverLastX !== null && hoverLastY !== null) {
+          applyLookDelta(e.clientX - hoverLastX, e.clientY - hoverLastY);
+        }
+        hoverLastX = e.clientX;
+        hoverLastY = e.clientY;
+      }
     }
 
     function onMouseUp(e) {
@@ -5255,12 +5284,18 @@
       }
     }
 
+    function onMouseLeave() {
+      hoverLastX = null;
+      hoverLastY = null;
+    }
+
     element.addEventListener('touchstart', onTouchStart, { passive: true });
     window.addEventListener('touchmove', onTouchMove, { passive: true });
     window.addEventListener('touchend', onTouchEnd, { passive: true });
     window.addEventListener('touchcancel', onTouchEnd, { passive: true });
 
     element.addEventListener('mousedown', onMouseDown);
+    element.addEventListener('mouseleave', onMouseLeave);
     window.addEventListener('mousemove', onMouseMove);
     window.addEventListener('mouseup', onMouseUp);
   }
@@ -5504,7 +5539,7 @@
       lastMovePerfMs = nowMoveMs;
       const frameScale = moveDt * 60;
       const joySprintBoost = (isMobileDevice && Math.hypot(joyX, joyY) > 0.72) ? 1.45 : 1.0;
-      const currentSpeed = (keysPressed.sprint ? WALK_SPEED * 2.15 : WALK_SPEED) * joySprintBoost * frameScale;
+      const currentSpeed = (keysPressed.sprint ? WALK_SPEED * 1.45 : WALK_SPEED) * joySprintBoost * frameScale;
       const yaw = camera.rotation.y;
 
       // Direction vectors in X-Z ground plane
