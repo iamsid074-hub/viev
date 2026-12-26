@@ -264,7 +264,7 @@
               if (this.ws && this.ws.readyState === 1) {
                 try { this.ws.send(new Uint8Array([0xc0, 0x00])); } catch (_) { }
               }
-            }, 18000);
+            }, 12000);
             if (this.onConnected) this.onConnected();
           }
         } else if (type === 0x30 && body.length >= 2) {
@@ -303,6 +303,7 @@
     const THREE = window.THREE;
     if (!THREE) return null;
 
+    const isGirl = profile.partnerCode === '3009';
     const root = new THREE.Group();
     root.visible = false;
 
@@ -323,22 +324,29 @@
       roughness: 0.65,
       metalness: 0.12
     });
+    const skirtMat = new THREE.MeshStandardMaterial({
+      color: 0x1a111c,
+      roughness: 0.52,
+      metalness: 0.18
+    });
     const bootMat = new THREE.MeshStandardMaterial({
-      color: 0x0a0b0f,
+      color: isGirl ? 0x16121a : 0x0a0b0f,
       roughness: 0.4,
       metalness: 0.3
     });
     const skinMat = new THREE.MeshStandardMaterial({
-      color: 0xe6bfa0,
-      roughness: 0.55,
+      color: isGirl ? 0xf0cbb0 : 0xe6bfa0,
+      roughness: 0.52,
       metalness: 0.04
     });
     const hairMat = new THREE.MeshStandardMaterial({
-      color: 0x161214,
-      roughness: 0.62,
-      metalness: 0.12
+      color: isGirl ? 0x1b1215 : 0x161214,
+      roughness: 0.55,
+      metalness: 0.14
     });
     const eyeMat = new THREE.MeshBasicMaterial({ color: 0x141418 });
+    const lipMat = new THREE.MeshBasicMaterial({ color: 0xd96b8a });
+    const blushMat = new THREE.MeshBasicMaterial({ color: 0xf093ab, transparent: true, opacity: 0.45 });
 
     // Local forward faces -Z cleanly so avatarRoot.rotation.y === cameraYaw!
     const hipsGroup = new THREE.Group();
@@ -348,31 +356,59 @@
     const torsoGroup = new THREE.Group();
     hipsGroup.add(torsoGroup);
 
-    const torsoMesh = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.56, 0.23), coatMat);
-    torsoMesh.position.set(0, 0.28, 0);
-    torsoGroup.add(torsoMesh);
+    if (isGirl) {
+      // Feminine fitted cropped jacket + contoured waist + high-waist pleated skirt
+      const upperChest = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.32, 0.20), coatMat);
+      upperChest.position.set(0, 0.38, 0);
+      torsoGroup.add(upperChest);
 
-    // Sleek front collar & glowing chest crest stripe
-    const lapelStripe = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.46, 0.242), accentMat);
-    lapelStripe.position.set(0, 0.28, 0);
-    torsoGroup.add(lapelStripe);
+      const slimWaist = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.20, 0.175), coatMat);
+      slimWaist.position.set(0, 0.16, 0);
+      torsoGroup.add(slimWaist);
 
-    const backEmblem = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 0.015), accentMat);
-    backEmblem.position.set(0, 0.42, 0.12);
-    torsoGroup.add(backEmblem);
+      const belt = new THREE.Mesh(new THREE.BoxGeometry(0.295, 0.045, 0.19), accentMat);
+      belt.position.set(0, 0.08, 0);
+      torsoGroup.add(belt);
+
+      // Pleated mini-skirt flare around hips
+      const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.24, 0.26, 16), skirtMat);
+      skirt.position.set(0, -0.05, 0);
+      hipsGroup.add(skirt);
+
+      const skirtHem = new THREE.Mesh(new THREE.CylinderGeometry(0.236, 0.245, 0.024, 16), accentMat);
+      skirtHem.position.set(0, -0.17, 0);
+      hipsGroup.add(skirtHem);
+
+      const zipStripe = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.44, 0.208), accentMat);
+      zipStripe.position.set(0, 0.30, 0);
+      torsoGroup.add(zipStripe);
+    } else {
+      const torsoMesh = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.56, 0.23), coatMat);
+      torsoMesh.position.set(0, 0.28, 0);
+      torsoGroup.add(torsoMesh);
+
+      const lapelStripe = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.46, 0.242), accentMat);
+      lapelStripe.position.set(0, 0.28, 0);
+      torsoGroup.add(lapelStripe);
+
+      const backEmblem = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 0.015), accentMat);
+      backEmblem.position.set(0, 0.42, 0.12);
+      torsoGroup.add(backEmblem);
+    }
 
     // Arms pivoted at shoulders
     function buildArm(side) {
       const pivot = new THREE.Group();
-      pivot.position.set(side * 0.265, 0.51, 0);
-      const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.44, 0.11), coatMat);
-      sleeve.position.set(0, -0.21, 0);
+      pivot.position.set(side * (isGirl ? 0.215 : 0.265), 0.50, 0);
+      const w = isGirl ? 0.088 : 0.11;
+      const sleeve = new THREE.Mesh(new THREE.BoxGeometry(w, 0.42, w), coatMat);
+      sleeve.position.set(0, -0.20, 0);
       pivot.add(sleeve);
-      const cuff = new THREE.Mesh(new THREE.BoxGeometry(0.116, 0.035, 0.116), accentMat);
-      cuff.position.set(0, -0.41, 0);
+      const cuff = new THREE.Mesh(new THREE.BoxGeometry(w + 0.008, 0.032, w + 0.008), accentMat);
+      cuff.position.set(0, -0.39, 0);
       pivot.add(cuff);
-      const hand = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.10, 0.085), skinMat);
-      hand.position.set(0, -0.48, 0);
+      const hand = new THREE.Mesh(new THREE.BoxGeometry(w * 0.78, 0.09, w * 0.78), skinMat);
+      hand.position.set(0, -0.46, 0);
       pivot.add(hand);
       return pivot;
     }
@@ -383,62 +419,101 @@
 
     // Head pivoted at neck
     const headPivot = new THREE.Group();
-    headPivot.position.set(0, 0.58, 0);
+    headPivot.position.set(0, 0.56, 0);
     torsoGroup.add(headPivot);
 
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.10, 10), skinMat);
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(isGirl ? 0.048 : 0.06, isGirl ? 0.056 : 0.07, 0.10, 10), skinMat);
     neck.position.set(0, 0.04, 0);
     headPivot.add(neck);
 
-    const headMesh = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.25, 0.23), skinMat);
-    headMesh.position.set(0, 0.20, 0);
+    const headMesh = new THREE.Mesh(new THREE.BoxGeometry(isGirl ? 0.21 : 0.23, 0.235, isGirl ? 0.21 : 0.23), skinMat);
+    headMesh.position.set(0, 0.195, 0);
     headPivot.add(headMesh);
 
-    const hairTop = new THREE.Mesh(new THREE.BoxGeometry(0.246, 0.085, 0.248), hairMat);
-    hairTop.position.set(0, 0.305, 0.005);
+    const hairTop = new THREE.Mesh(new THREE.BoxGeometry(isGirl ? 0.232 : 0.246, 0.085, isGirl ? 0.232 : 0.248), hairMat);
+    hairTop.position.set(0, 0.295, 0.005);
     headPivot.add(hairTop);
 
-    const hairBack = new THREE.Mesh(
-      new THREE.BoxGeometry(0.244, profile.partnerCode === '3009' ? 0.26 : 0.14, 0.07),
-      hairMat
-    );
-    hairBack.position.set(0, profile.partnerCode === '3009' ? 0.16 : 0.23, 0.105);
-    headPivot.add(hairBack);
+    if (isGirl) {
+      // Long flowing female hairstyle: lush back hair cascading over shoulders + side face-framing strands
+      const longHairBack = new THREE.Mesh(new THREE.BoxGeometry(0.245, 0.44, 0.085), hairMat);
+      longHairBack.position.set(0, 0.09, 0.105);
+      headPivot.add(longHairBack);
 
-    // Eyes facing -Z
-    [-0.052, 0.052].forEach((ex) => {
-      const eye = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.022, 0.015), eyeMat);
-      eye.position.set(ex, 0.215, -0.116);
-      headPivot.add(eye);
-    });
+      const lowerHairTip = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.16, 0.075), hairMat);
+      lowerHairTip.position.set(0, -0.14, 0.115);
+      headPivot.add(lowerHairTip);
+
+      // Soft cheek-framing hair locks left & right
+      [-0.108, 0.108].forEach((hx) => {
+        const lock = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.28, 0.07), hairMat);
+        lock.position.set(hx, 0.13, -0.02);
+        headPivot.add(lock);
+      });
+
+      // Side-swept forehead bangs
+      const bangs = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.042, 0.045), hairMat);
+      bangs.position.set(-0.02, 0.275, -0.102);
+      bangs.rotation.z = -0.14;
+      headPivot.add(bangs);
+
+      // Expressive eyes, subtle blush & rose lips
+      [-0.046, 0.046].forEach((ex) => {
+        const eye = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.025, 0.015), eyeMat);
+        eye.position.set(ex, 0.208, -0.106);
+        headPivot.add(eye);
+        const lash = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.008, 0.016), eyeMat);
+        lash.position.set(ex * 1.06, 0.223, -0.106);
+        headPivot.add(lash);
+        const blush = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.018, 0.008), blushMat);
+        blush.position.set(ex * 1.25, 0.175, -0.106);
+        headPivot.add(blush);
+      });
+      const lips = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.015, 0.012), lipMat);
+      lips.position.set(0, 0.132, -0.106);
+      headPivot.add(lips);
+    } else {
+      const hairBack = new THREE.Mesh(new THREE.BoxGeometry(0.244, 0.14, 0.07), hairMat);
+      hairBack.position.set(0, 0.225, 0.105);
+      headPivot.add(hairBack);
+
+      [-0.052, 0.052].forEach((ex) => {
+        const eye = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.022, 0.015), eyeMat);
+        eye.position.set(ex, 0.21, -0.116);
+        headPivot.add(eye);
+      });
+    }
 
     // Studio Headset (signature VIEV audio wear with glowing side rings!)
-    const headband = new THREE.Mesh(new THREE.BoxGeometry(0.265, 0.028, 0.048), bootMat);
-    headband.position.set(0, 0.35, 0);
+    const headSpan = isGirl ? 0.245 : 0.265;
+    const earOffset = isGirl ? 0.122 : 0.132;
+    const headband = new THREE.Mesh(new THREE.BoxGeometry(headSpan, 0.028, 0.048), bootMat);
+    headband.position.set(0, 0.345, 0);
     headPivot.add(headband);
     [-1, 1].forEach((side) => {
-      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.035, 14), bootMat);
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.034, 14), bootMat);
       cup.rotation.z = Math.PI / 2;
-      cup.position.set(side * 0.132, 0.21, 0);
+      cup.position.set(side * earOffset, 0.205, 0);
       headPivot.add(cup);
-      const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.04, 14), accentMat);
+      const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.033, 0.039, 14), accentMat);
       ring.rotation.z = Math.PI / 2;
-      ring.position.set(side * 0.135, 0.21, 0);
+      ring.position.set(side * (earOffset + 0.003), 0.205, 0);
       headPivot.add(ring);
     });
 
     // Legs pivoted at hips
     function buildLeg(side) {
       const pivot = new THREE.Group();
-      pivot.position.set(side * 0.115, 0, 0);
-      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.145, 0.74, 0.155), pantsMat);
+      pivot.position.set(side * (isGirl ? 0.095 : 0.115), 0, 0);
+      const lw = isGirl ? 0.112 : 0.145;
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(lw, 0.74, lw + 0.01), pantsMat);
       leg.position.set(0, -0.37, 0);
       pivot.add(leg);
-      const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.11, 0.22), bootMat);
-      shoe.position.set(0, -0.80, -0.028);
+      const shoe = new THREE.Mesh(new THREE.BoxGeometry(lw + 0.01, 0.11, 0.20), bootMat);
+      shoe.position.set(0, -0.80, -0.024);
       pivot.add(shoe);
-      const sole = new THREE.Mesh(new THREE.BoxGeometry(0.154, 0.026, 0.226), accentMat);
-      sole.position.set(0, -0.845, -0.028);
+      const sole = new THREE.Mesh(new THREE.BoxGeometry(lw + 0.014, 0.026, 0.206), accentMat);
+      sole.position.set(0, -0.845, -0.024);
       pivot.add(sole);
       return pivot;
     }
@@ -478,6 +553,9 @@
     tagSprite.position.set(0, 2.08, 0);
     tagSprite.scale.set(1.65, 0.41, 1);
     root.add(tagSprite);
+
+    // Never allow frustum-cull flickers when standing close beside partner
+    root.traverse((obj) => { obj.frustumCulled = false; });
 
     return {
       root,
@@ -637,6 +715,7 @@
   const seenOrder = [];
   let msgCounter = 0;
   let lastFastMoveSentMs = 0;
+  let heartbeatTimer = null;
   let lastMqttMoveSentMs = 0;
   let lastPresenceSentMs = 0;
   let lastCinemaHeartbeatMs = 0;
@@ -1187,8 +1266,8 @@
       if (c2 && c2.isPlaying) sendSignal('cinema', { hall: 2, ...c2 });
     }
 
-    // 3. Timeout offline partner if silent for 9s
-    if (partner.online && nowMs - partner.lastSeenMs > 9000) {
+    // 3. Timeout offline partner only if silent for >45s (bye packet hides immediately on exit)
+    if (partner.online && nowMs - partner.lastSeenMs > 45000) {
       partner.online = false;
       if (avatar) avatar.root.visible = false;
       updateTitleBadgePresence();
@@ -1346,6 +1425,17 @@
       mqttClient.start();
     }
 
+    // Independent background heartbeat so standing still or unfocused tabs never time out
+    if (heartbeatTimer) clearInterval(heartbeatTimer);
+    heartbeatTimer = setInterval(() => {
+      if (!active || !profile) return;
+      if (!bridge && window.__vievSpaceWorldBridge) bridge = window.__vievSpaceWorldBridge;
+      if (!bridge || !bridge.getPoseState) return;
+      const pose = bridge.getPoseState();
+      sendSignal('presence', pose, { skipDc: false });
+      lastPresenceSentMs = performance.now();
+    }, 1800);
+
     // Announce entry cleanly
     setTimeout(() => pushHelloSnapshot(false), 180);
     updateTitleBadgePresence();
@@ -1355,6 +1445,10 @@
     if (!active) return;
     sendSignal('bye', {});
     active = false;
+    if (heartbeatTimer) {
+      clearInterval(heartbeatTimer);
+      heartbeatTimer = null;
+    }
     partner.online = false;
     partner.hasInitialPos = false;
     if (avatar) avatar.root.visible = false;
