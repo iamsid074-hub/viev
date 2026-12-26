@@ -1,31 +1,45 @@
 /* =========================================================================
-   VIEV + CINEMA TV OS (Apple tvOS-Inspired 3D Screen OS)
+   VIEV + CINEMA TV OS (OLED Black Apple tvOS-Inspired 3D Screen OS)
+   - True OLED Black Background (#05060a) with Vivid Per-Show Ambient Glows
+   - Real Video Frame Thumbnails Extracted Directly From Actual Show Videos
    - Spacebar Power Toggle (Opening/Closing Fade + "VIEV +" Boot Animation)
    - Home Tab: Recently Watching + Trending This Week (Play-count Ranked)
    - Base Tab: Full Vertical Archive with Date & Time
-   - Smooth Spring Card Scaling + Dynamic Per-Show Ambient Background Glows
-   - Sliding Home | Base Bottom Navigation Pill + WebAudio Apple TV Switch SFX
+   - Sliding Home | Base Bottom Navigation Pill + Apple TV Switch SFX
    ========================================================================= */
 (function () {
   'use strict';
 
-  const STORAGE_KEY = 'viev_tv_os_stats_v1';
+  const STORAGE_KEY = 'viev_tv_os_stats_v2';
   const SCREEN_W = 1920;
   const SCREEN_H = 1080;
 
   const BASE_CATALOG = [
     {
       id: 'viev_tonight',
-      title: 'VIEV Tonight Premiere',
-      subtitle: 'Featured Cinema Cut · Today',
-      duration: '04:12',
+      title: 'Hold On · Cinema Premiere',
+      subtitle: 'Today Feature · ScreenX 270°',
+      duration: '03:29',
       src: 'video/WhatsApp%20Video%202026-12-15%20at%203.29.08%20AM.mp4',
       fallbackSrc: 'video/WhatsApp%20Video%202026-12-15%20at%203.29.08%20AM.mp4',
-      poster: 'assets/digi_home.jpg',
+      seekSec: 6.0,
       addedAt: '26 Dec 2026 · 03:29 AM',
-      defaultLastPlayedMs: Date.now() - 1000 * 60 * 35,
+      defaultLastPlayedMs: Date.now() - 1000 * 60 * 25,
       defaultPlays: 7,
-      glow: [[99, 102, 241], [56, 189, 248]] // Indigo + Sky
+      glow: [[99, 102, 241], [56, 189, 248]]
+    },
+    {
+      id: 'chhod_diya',
+      title: 'Chhod Diya (Exxclusive)',
+      subtitle: '1080p Cinema Cut · Atmos',
+      duration: '04:08',
+      src: 'video/exxclusive.mp4',
+      fallbackSrc: 'video/exxclusive.mp4',
+      seekSec: 10.0,
+      addedAt: '24 Oct 2026 · 11:47 PM',
+      defaultLastPlayedMs: Date.now() - 1000 * 60 * 60 * 4,
+      defaultPlays: 11,
+      glow: [[244, 63, 94], [251, 113, 133]]
     },
     {
       id: 'drishyam_conclusion',
@@ -34,76 +48,51 @@
       duration: '2h 28m',
       src: 'shows/drishyam_conclusion.mp4',
       fallbackSrc: 'video/WhatsApp%20Video%202026-12-15%20at%203.29.08%20AM.mp4',
-      poster: 'assets/drishyam-poster.jpg',
+      posterFallback: 'assets/drishyam-poster.jpg',
+      seekSec: 18.0,
       addedAt: '30 Nov 2026 · 10:00 PM',
-      defaultLastPlayedMs: Date.now() - 1000 * 60 * 60 * 5,
+      defaultLastPlayedMs: Date.now() - 1000 * 60 * 60 * 18,
       defaultPlays: 14,
-      glow: [[245, 158, 11], [234, 88, 12]] // Amber Gold
+      glow: [[245, 158, 11], [234, 88, 12]]
     },
     {
-      id: 'exxclusive_special',
-      title: 'Exxclusive',
-      subtitle: 'VIEV Original · ScreenX 270°',
-      duration: '03:48',
-      src: 'video/exxclusive.mp4',
-      fallbackSrc: 'video/exxclusive.mp4',
-      poster: 'assets/nashe_note_poster.webp',
-      addedAt: '24 Oct 2026 · 11:47 PM',
-      defaultLastPlayedMs: Date.now() - 1000 * 60 * 60 * 20,
-      defaultPlays: 9,
-      glow: [[244, 63, 94], [190, 24, 93]] // Rose Crimson
-    },
-    {
-      id: 'days_300',
-      title: '300 Days of Us',
-      subtitle: 'Romantic Anthology · 270°',
-      duration: '05:10',
-      src: 'assets/video/corridor_led.mp4',
+      id: 'show_cosmic_horizon',
+      title: 'Cosmic Horizon',
+      subtitle: 'Shows Collection · HD',
+      duration: '00:42',
+      src: 'shows/109411-684053763_medium.mp4',
       fallbackSrc: 'assets/video/corridor_led.mp4',
-      poster: 'assets/300-days-poster.jpg',
-      addedAt: '18 Nov 2026 · 09:15 PM',
-      defaultLastPlayedMs: Date.now() - 1000 * 60 * 60 * 44,
-      defaultPlays: 11,
-      glow: [[236, 72, 153], [168, 85, 247]] // Pink Violet
-    },
-    {
-      id: 'ramayana_epic',
-      title: 'Ramayana: The Legend',
-      subtitle: 'IMAX Special Edition',
-      duration: '06:24',
-      src: 'assets/video/shop2_led.mp4',
-      fallbackSrc: 'assets/video/shop2_led.mp4',
-      poster: 'assets/ramayana_logo.png',
+      seekSec: 3.0,
       addedAt: '12 Dec 2026 · 08:30 PM',
-      defaultLastPlayedMs: Date.now() - 1000 * 60 * 60 * 72,
+      defaultLastPlayedMs: Date.now() - 1000 * 60 * 60 * 36,
+      defaultPlays: 6,
+      glow: [[16, 185, 129], [56, 189, 248]]
+    },
+    {
+      id: 'show_midnight_drift',
+      title: 'Midnight Drift',
+      subtitle: 'Shows Collection · HD',
+      duration: '00:28',
+      src: 'shows/204652-925146264_medium.mp4',
+      fallbackSrc: 'assets/video/shop2_led.mp4',
+      seekSec: 2.5,
+      addedAt: '08 Dec 2026 · 09:15 PM',
+      defaultLastPlayedMs: Date.now() - 1000 * 60 * 60 * 60,
       defaultPlays: 5,
-      glow: [[249, 115, 22], [234, 179, 8]] // Saffron Gold
+      glow: [[168, 85, 247], [236, 72, 153]]
     },
     {
-      id: 'befikre_cut',
-      title: 'Befikre',
-      subtitle: 'Studio Cinema Cut',
-      duration: '02:55',
-      src: 'assets/ads/ad1.mp4',
-      fallbackSrc: 'assets/ads/ad1.mp4',
-      poster: 'assets/befikre_logo.png',
-      addedAt: '05 Dec 2026 · 06:40 PM',
-      defaultLastPlayedMs: Date.now() - 1000 * 60 * 60 * 96,
-      defaultPlays: 4,
-      glow: [[16, 185, 129], [20, 184, 166]] // Emerald Teal
-    },
-    {
-      id: 'luxe_visual',
-      title: 'Luxe Promenade Visual',
-      subtitle: 'Ambient Atelier Reel',
-      duration: '02:18',
-      src: 'assets/video/shop3_led.mp4',
+      id: 'show_october_cut',
+      title: 'October Special Reel',
+      subtitle: 'VIEV Archive · Original',
+      duration: '03:15',
+      src: 'video/video_20261024_234728.mp4',
       fallbackSrc: 'assets/video/shop3_led.mp4',
-      poster: 'assets/video/shop3_poster.jpg',
-      addedAt: '02 Dec 2026 · 05:10 PM',
-      defaultLastPlayedMs: Date.now() - 1000 * 60 * 60 * 120,
-      defaultPlays: 3,
-      glow: [[59, 130, 246], [37, 99, 235]] // Royal Azure
+      seekSec: 5.0,
+      addedAt: '24 Oct 2026 · 11:47 PM',
+      defaultLastPlayedMs: Date.now() - 1000 * 60 * 60 * 90,
+      defaultPlays: 4,
+      glow: [[59, 130, 246], [99, 102, 241]]
     }
   ];
 
@@ -132,15 +121,120 @@
   }
   loadStats();
 
-  // Preload poster images cleanly
-  const posterCache = {};
-  BASE_CATALOG.forEach((sh) => {
-    if (!sh.poster) return;
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.src = sh.poster;
-    posterCache[sh.id] = img;
-  });
+  // -------------------------------------------------------------------------
+  // Real Video-Frame Thumbnail Extractor + Auto Dominant Glow Sampler
+  // -------------------------------------------------------------------------
+  const realThumbCache = {}; // showId -> HTMLCanvasElement
+  const fallbackPosterCache = {};
+
+  function boostRgb(r, g, b) {
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    if (max < 25) return [99, 102, 241];
+    const scale = 235 / Math.max(1, max);
+    return [
+      Math.min(255, Math.max(30, Math.round(r * scale - min * 0.25))),
+      Math.min(255, Math.max(30, Math.round(g * scale - min * 0.25))),
+      Math.min(255, Math.max(30, Math.round(b * scale - min * 0.25)))
+    ];
+  }
+
+  function extractShowGlowFromCanvas(show, cCtx, w, h) {
+    try {
+      const d = cCtx.getImageData(0, 0, w, h).data;
+      let r1 = 0, g1 = 0, b1 = 0, n1 = 0;
+      let r2 = 0, g2 = 0, b2 = 0, n2 = 0;
+      for (let y = 0; y < h; y += 6) {
+        for (let x = 0; x < w; x += 6) {
+          const idx = (y * w + x) * 4;
+          const r = d[idx], g = d[idx + 1], b = d[idx + 2];
+          if (r + g + b < 45) continue;
+          if (x < w * 0.5) { r1 += r; g1 += g; b1 += b; n1++; }
+          else { r2 += r; g2 += g; b2 += b; n2++; }
+        }
+      }
+      if (n1 > 10 && n2 > 10) {
+        show.glow = [
+          boostRgb(r1 / n1, g1 / n1, b1 / n1),
+          boostRgb(r2 / n2, g2 / n2, b2 / n2)
+        ];
+      }
+    } catch (_) { }
+  }
+
+  function captureRealFramesSequentially(index) {
+    if (index >= BASE_CATALOG.length) return;
+    const show = BASE_CATALOG[index];
+    if (show.posterFallback) {
+      const im = new Image();
+      im.crossOrigin = 'anonymous';
+      im.src = show.posterFallback;
+      fallbackPosterCache[show.id] = im;
+    }
+
+    const vid = document.createElement('video');
+    vid.muted = true;
+    vid.playsInline = true;
+    vid.crossOrigin = 'anonymous';
+    vid.preload = 'metadata';
+
+    let usedFallback = false;
+    let finished = false;
+    const done = () => {
+      if (finished) return;
+      finished = true;
+      try {
+        vid.pause();
+        vid.removeAttribute('src');
+        vid.load();
+      } catch (_) { }
+      setTimeout(() => captureRealFramesSequentially(index + 1), 60);
+    };
+
+    const failTimer = setTimeout(done, 5500);
+
+    vid.addEventListener('error', () => {
+      if (!usedFallback && show.fallbackSrc && show.fallbackSrc !== show.src) {
+        usedFallback = true;
+        vid.src = show.fallbackSrc;
+        vid.load();
+      } else {
+        clearTimeout(failTimer);
+        done();
+      }
+    });
+
+    vid.addEventListener('loadedmetadata', () => {
+      const dur = isFinite(vid.duration) ? vid.duration : 10;
+      const targetSec = Math.max(0.8, Math.min(dur * 0.25, show.seekSec || 4.0));
+      try {
+        vid.currentTime = targetSec;
+      } catch (_) {
+        clearTimeout(failTimer);
+        done();
+      }
+    }, { once: true });
+
+    vid.addEventListener('seeked', () => {
+      clearTimeout(failTimer);
+      try {
+        const tc = document.createElement('canvas');
+        tc.width = 640;
+        tc.height = 360;
+        const tCtx = tc.getContext('2d', { willReadFrequently: true });
+        tCtx.drawImage(vid, 0, 0, 640, 360);
+        realThumbCache[show.id] = tc;
+        extractShowGlowFromCanvas(show, tCtx, 640, 360);
+      } catch (_) { }
+      done();
+    }, { once: true });
+
+    vid.src = show.src;
+    vid.load();
+  }
+
+  // Kick off real video-frame capture smoothly right after page settle
+  setTimeout(() => captureRealFramesSequentially(0), 600);
 
   // -------------------------------------------------------------------------
   // Apple TV (tvOS) Tactile WebAudio Sound Synthesizer
@@ -160,7 +254,6 @@
     const t = ctx.currentTime;
 
     if (type === 'move') {
-      // Crisp ultra-subtle Apple TV wooden/glass tactile thock
       const osc = ctx.createOscillator();
       const filter = ctx.createBiquadFilter();
       const gain = ctx.createGain();
@@ -178,7 +271,6 @@
       osc.start(t);
       osc.stop(t + 0.03);
     } else if (type === 'select') {
-      // Warm silky crystal double chime
       [523.25, 783.99].forEach((freq, idx) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
@@ -194,7 +286,6 @@
         osc.stop(st + 0.21);
       });
     } else if (type === 'boot') {
-      // Luminous VIEV + startup chord swell
       [220, 329.63, 440, 659.25].forEach((freq, idx) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
@@ -247,16 +338,16 @@
       ctx,
       tex,
       mat: THREE ? new THREE.MeshBasicMaterial({ map: tex, color: 0xffffff, fog: false, side: THREE.DoubleSide }) : null,
-      mode: 'off', // 'off' | 'booting' | 'os' | 'closing' | 'playing'
+      mode: 'off',
       bootStartMs: 0,
       masterFade: 0,
       targetFade: 0,
-      activeTab: 'home', // 'home' | 'base'
-      tabSlideT: 0, // 0 = Home, 1 = Base
-      homeRowFocus: 0, // 0 = Recently Watching, 1 = Trending, 2 = Bottom Nav
+      activeTab: 'home',
+      tabSlideT: 0,
+      homeRowFocus: 0,
       recentIdx: 0,
       trendIdx: 0,
-      navFocusIdx: 0, // 0 = Home, 1 = Base
+      navFocusIdx: 0,
       baseIdx: 0,
       recentScrollX: 0,
       trendScrollX: 0,
@@ -265,7 +356,6 @@
       glowC2: [56, 189, 248],
       cardScales: {},
       hitRegions: [],
-      lastRenderMs: 0,
       activeShow: null
     };
   }
@@ -538,13 +628,38 @@
     return false;
   }
 
+  function drawThumbArtwork(ctx, show, dx, dy, dw, dh, alphaVal) {
+    const thumbCanvas = realThumbCache[show.id];
+    const fallbackImg = fallbackPosterCache[show.id];
+    const source = thumbCanvas || (fallbackImg && fallbackImg.complete && fallbackImg.naturalWidth > 0 ? fallbackImg : null);
+    if (!source) return false;
+
+    const swOrig = source.width || source.naturalWidth;
+    const shOrig = source.height || source.naturalHeight;
+    const imgAspect = swOrig / shOrig;
+    const boxAspect = dw / dh;
+    let sx = 0, sy = 0, sw = swOrig, sh = shOrig;
+    if (imgAspect > boxAspect) {
+      sw = shOrig * boxAspect;
+      sx = (swOrig - sw) / 2;
+    } else {
+      sh = swOrig / boxAspect;
+      sy = (shOrig - sh) / 2;
+    }
+    ctx.save();
+    ctx.globalAlpha = alphaVal;
+    ctx.drawImage(source, sx, sy, sw, sh, dx, dy, dw, dh);
+    ctx.restore();
+    return true;
+  }
+
   // -------------------------------------------------------------------------
-  // 60fps Apple TV Style Screen Renderer (1920x1080)
+  // 60fps OLED Black Apple TV Renderer (1920x1080)
   // -------------------------------------------------------------------------
   function drawShowCard(ctx, st, show, x, y, w, h, isFocused, badgeText) {
     const scaleKey = `${show.id}_${badgeText || 'c'}`;
     const curScale = st.cardScales[scaleKey] || 1.0;
-    const targetScale = isFocused ? 1.065 : 1.0;
+    const targetScale = isFocused ? 1.07 : 1.0;
     const nextScale = curScale + (targetScale - curScale) * 0.20;
     st.cardScales[scaleKey] = nextScale;
 
@@ -557,17 +672,17 @@
 
     ctx.save();
     if (isFocused) {
-      ctx.shadowColor = `rgba(${c1[0]}, ${c1[1]}, ${c1[2]}, 0.58)`;
-      ctx.shadowBlur = 38;
-      ctx.shadowOffsetY = 16;
+      ctx.shadowColor = `rgba(${c1[0]}, ${c1[1]}, ${c1[2]}, 0.72)`;
+      ctx.shadowBlur = 46;
+      ctx.shadowOffsetY = 14;
     } else {
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.22)';
-      ctx.shadowBlur = 16;
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+      ctx.shadowBlur = 18;
       ctx.shadowOffsetY = 8;
     }
 
     roundRectPath(ctx, dx, dy, dw, dh, 24);
-    ctx.fillStyle = '#181a22';
+    ctx.fillStyle = '#0c0e14';
     ctx.fill();
     ctx.restore();
 
@@ -575,72 +690,60 @@
     roundRectPath(ctx, dx, dy, dw, dh, 24);
     ctx.clip();
 
-    // Rich card artwork or fallback gradient
-    const img = posterCache[show.id];
+    // Subtle colored ambient backdrop while real frame loads
     const grad = ctx.createLinearGradient(dx, dy, dx + dw, dy + dh);
-    grad.addColorStop(0, `rgb(${Math.round(c1[0] * 0.45)}, ${Math.round(c1[1] * 0.45)}, ${Math.round(c1[2] * 0.45)})`);
-    grad.addColorStop(1, `rgb(${Math.round(c2[0] * 0.25)}, ${Math.round(c2[1] * 0.25)}, ${Math.round(c2[2] * 0.25)})`);
+    grad.addColorStop(0, `rgb(${Math.round(c1[0] * 0.24)}, ${Math.round(c1[1] * 0.24)}, ${Math.round(c1[2] * 0.24)})`);
+    grad.addColorStop(1, '#090b10');
     ctx.fillStyle = grad;
     ctx.fillRect(dx, dy, dw, dh);
 
-    if (img && img.complete && img.naturalWidth > 0) {
-      const imgAspect = img.naturalWidth / img.naturalHeight;
-      const boxAspect = dw / dh;
-      let sx = 0, sy = 0, sw = img.naturalWidth, sh = img.naturalHeight;
-      if (imgAspect > boxAspect) {
-        sw = img.naturalHeight * boxAspect;
-        sx = (img.naturalWidth - sw) / 2;
-      } else {
-        sh = img.naturalWidth / boxAspect;
-        sy = (img.naturalHeight - sh) / 2;
-      }
-      ctx.globalAlpha = isFocused ? 0.96 : 0.84;
-      ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
-      ctx.globalAlpha = 1;
-    }
+    // Real video frame thumbnail extracted from actual show video!
+    drawThumbArtwork(ctx, show, dx, dy, dw, dh, isFocused ? 1.0 : 0.78);
 
-    // Bottom cinematic scrim
+    // Bottom dark gradient scrim
     const scrim = ctx.createLinearGradient(dx, dy + dh * 0.35, dx, dy + dh);
-    scrim.addColorStop(0, 'rgba(10, 12, 18, 0.0)');
-    scrim.addColorStop(0.55, 'rgba(10, 12, 18, 0.48)');
-    scrim.addColorStop(1, 'rgba(8, 10, 15, 0.92)');
+    scrim.addColorStop(0, 'rgba(5, 6, 10, 0.0)');
+    scrim.addColorStop(0.55, 'rgba(5, 6, 10, 0.52)');
+    scrim.addColorStop(1, 'rgba(4, 5, 8, 0.94)');
     ctx.fillStyle = scrim;
     ctx.fillRect(dx, dy, dw, dh);
 
-    // Subtle colored badge pill top-left
     if (badgeText) {
-      ctx.fillStyle = isFocused ? `rgba(${c1[0]}, ${c1[1]}, ${c1[2]}, 0.92)` : 'rgba(16, 18, 26, 0.72)';
-      roundRectPath(ctx, dx + 18, dy + 16, ctx.measureText(badgeText).width + 32, 30, 15);
+      ctx.font = 'bold 14px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+      const tw = ctx.measureText(badgeText).width;
+      ctx.fillStyle = isFocused ? `rgba(${c1[0]}, ${c1[1]}, ${c1[2]}, 0.92)` : 'rgba(8, 10, 15, 0.78)';
+      roundRectPath(ctx, dx + 18, dy + 16, tw + 28, 28, 14);
       ctx.fill();
       ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 15px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(badgeText, dx + 34, dy + 31);
+      ctx.fillText(badgeText, dx + 32, dy + 30);
     }
 
-    // Show Title & Subtitle
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 26px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
     ctx.fillText(show.title, dx + 22, dy + dh - 44, dw - 44);
 
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+    ctx.fillStyle = isFocused ? `rgba(${Math.round(c2[0] * 0.4 + 150)}, ${Math.round(c2[1] * 0.4 + 150)}, ${Math.round(c2[2] * 0.4 + 150)}, 0.92)` : 'rgba(255, 255, 255, 0.68)';
     ctx.font = '600 16px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
     ctx.fillText(`${show.subtitle}  ·  ${show.duration}`, dx + 22, dy + dh - 18, dw - 44);
 
     ctx.restore();
 
-    // Specular rim border on focused card
+    // Glowing specular rim border
+    ctx.save();
+    roundRectPath(ctx, dx, dy, dw, dh, 24);
     if (isFocused) {
-      ctx.save();
-      roundRectPath(ctx, dx, dy, dw, dh, 24);
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
-      ctx.lineWidth = 4;
-      ctx.stroke();
-      ctx.restore();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
+      ctx.lineWidth = 3.5;
+    } else {
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+      ctx.lineWidth = 1.5;
     }
+    ctx.stroke();
+    ctx.restore();
 
     return { x: dx, y: dy, w: dw, h: dh };
   }
@@ -650,7 +753,6 @@
     if (st.mode === 'off' || st.mode === 'playing') return;
 
     const nowMs = performance.now();
-    // Smooth fade interpolation
     st.masterFade += (st.targetFade - st.masterFade) * 0.14;
     if (st.mode === 'closing' && st.masterFade < 0.02) {
       st.masterFade = 0;
@@ -661,8 +763,8 @@
     const ctx = st.ctx;
     ctx.clearRect(0, 0, SCREEN_W, SCREEN_H);
 
-    // True black base for clean opening/closing fade
-    ctx.fillStyle = '#030407';
+    // Pure OLED black base
+    ctx.fillStyle = '#040508';
     ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
 
     if (st.masterFade <= 0.005) {
@@ -673,23 +775,15 @@
     ctx.save();
     ctx.globalAlpha = Math.max(0, Math.min(1, st.masterFade));
 
-    // Phase 1: "VIEV +" Boot Animation (0 -> 1.95s)
+    // Phase 1: "VIEV +" Boot Animation
     if (st.mode === 'booting') {
       const elapsed = (nowMs - st.bootStartMs) / 1000;
       const bootIn = Math.min(1, elapsed / 0.55);
       const bootOut = elapsed > 1.45 ? Math.max(0, 1 - (elapsed - 1.45) / 0.50) : 1;
 
-      const bgGrad = ctx.createRadialGradient(SCREEN_W / 2, SCREEN_H / 2, 40, SCREEN_W / 2, SCREEN_H / 2, 920);
-      bgGrad.addColorStop(0, `rgba(42, 48, 72, ${0.85 * bootIn})`);
-      bgGrad.addColorStop(0.55, `rgba(14, 16, 24, ${0.95 * bootIn})`);
-      bgGrad.addColorStop(1, '#040508');
-      ctx.fillStyle = bgGrad;
-      ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
-
-      // Subtle glowing halo behind VIEV +
-      const halo = ctx.createRadialGradient(SCREEN_W / 2, SCREEN_H / 2, 10, SCREEN_W / 2, SCREEN_H / 2, 340 * (0.7 + 0.3 * bootIn));
-      halo.addColorStop(0, `rgba(139, 92, 246, ${0.28 * bootIn * bootOut})`);
-      halo.addColorStop(0.5, `rgba(56, 189, 248, ${0.14 * bootIn * bootOut})`);
+      const halo = ctx.createRadialGradient(SCREEN_W / 2, SCREEN_H / 2, 10, SCREEN_W / 2, SCREEN_H / 2, 420 * (0.7 + 0.3 * bootIn));
+      halo.addColorStop(0, `rgba(139, 92, 246, ${0.34 * bootIn * bootOut})`);
+      halo.addColorStop(0.5, `rgba(56, 189, 248, ${0.16 * bootIn * bootOut})`);
       halo.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = halo;
       ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
@@ -704,7 +798,7 @@
       ctx.fillStyle = '#ffffff';
       ctx.font = '900 132px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
       ctx.fillText('VIEV', -34, 0);
-      ctx.fillStyle = '#a5b4fc';
+      ctx.fillStyle = '#818cf8';
       ctx.fillText('+', 164, -2);
       ctx.restore();
 
@@ -716,7 +810,7 @@
       return;
     }
 
-    // Phase 2: VIEV + TV OS Home / Base
+    // Phase 2: OLED Black VIEV + TV OS with Vivid Dynamic Show Glows
     st.hitRegions = [];
     const focusedShow = getFocusedShow(st);
     const tc1 = focusedShow.glow[0];
@@ -728,37 +822,42 @@
     const r1 = Math.round(st.glowC1[0]), g1 = Math.round(st.glowC1[1]), b1 = Math.round(st.glowC1[2]);
     const r2 = Math.round(st.glowC2[0]), g2 = Math.round(st.glowC2[1]), b2 = Math.round(st.glowC2[2]);
 
-    // Frosted Apple TV silver-mist canvas infused with dynamic show-reactive ambient glows
-    ctx.fillStyle = '#e5e7ec';
+    // Deep OLED Black canvas
+    ctx.fillStyle = '#05060a';
     ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
 
-    const glowA = ctx.createRadialGradient(380, 260, 40, 460, 340, 1080);
-    glowA.addColorStop(0, `rgba(${r1}, ${g1}, ${b1}, 0.34)`);
-    glowA.addColorStop(0.55, `rgba(${r1}, ${g1}, ${b1}, 0.11)`);
-    glowA.addColorStop(1, 'rgba(229, 231, 236, 0)');
+    // Rich vivid ambient glows blooming across black background for the currently selected show
+    const glowA = ctx.createRadialGradient(420, 320, 30, 520, 380, 980);
+    glowA.addColorStop(0, `rgba(${r1}, ${g1}, ${b1}, 0.44)`);
+    glowA.addColorStop(0.45, `rgba(${r1}, ${g1}, ${b1}, 0.16)`);
+    glowA.addColorStop(1, 'rgba(5, 6, 10, 0)');
     ctx.fillStyle = glowA;
     ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
 
-    const glowB = ctx.createRadialGradient(1540, 820, 60, 1460, 740, 960);
-    glowB.addColorStop(0, `rgba(${r2}, ${g2}, ${b2}, 0.30)`);
-    glowB.addColorStop(0.6, `rgba(${r2}, ${g2}, ${b2}, 0.09)`);
-    glowB.addColorStop(1, 'rgba(229, 231, 236, 0)');
+    const glowB = ctx.createRadialGradient(1480, 760, 40, 1420, 700, 920);
+    glowB.addColorStop(0, `rgba(${r2}, ${g2}, ${b2}, 0.36)`);
+    glowB.addColorStop(0.5, `rgba(${r2}, ${g2}, ${b2}, 0.12)`);
+    glowB.addColorStop(1, 'rgba(5, 6, 10, 0)');
     ctx.fillStyle = glowB;
     ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
 
     // Top-Right "VIEV +" Header + Top-Left Live Date/Time
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'right';
-    ctx.fillStyle = '#0e1015';
+    ctx.fillStyle = '#ffffff';
     ctx.font = '900 58px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
     ctx.fillText('VIEV', SCREEN_W - 118, 84);
+    ctx.save();
+    ctx.shadowColor = `rgba(${r1}, ${g1}, ${b1}, 0.9)`;
+    ctx.shadowBlur = 18;
     ctx.fillStyle = `rgb(${r1}, ${g1}, ${b1})`;
     ctx.fillText('+', SCREEN_W - 72, 83);
+    ctx.restore();
 
     const nowDate = new Date();
     const clockStr = formatWatchedDate(nowDate.getTime());
     ctx.textAlign = 'left';
-    ctx.fillStyle = 'rgba(18, 20, 28, 0.58)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.56)';
     ctx.font = '600 22px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
     ctx.fillText(clockStr, 86, 84);
 
@@ -767,7 +866,7 @@
     st.tabSlideT += (tabTarget - st.tabSlideT) * 0.16;
 
     // -----------------------------------------------------------------------
-    // HOME VIEW (slides out left as Base slides in)
+    // HOME VIEW
     // -----------------------------------------------------------------------
     if (st.tabSlideT < 0.98) {
       ctx.save();
@@ -781,9 +880,8 @@
       const cardGap = 38;
       const leftPad = 86;
 
-      // Section 1: Recently Watching
       ctx.textAlign = 'left';
-      ctx.fillStyle = '#14161e';
+      ctx.fillStyle = '#f8fafc';
       ctx.font = '700 30px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
       ctx.fillText('Recently Watching', leftPad, 198);
 
@@ -805,8 +903,7 @@
       });
       ctx.restore();
 
-      // Section 2: Trending This Week
-      ctx.fillStyle = '#14161e';
+      ctx.fillStyle = '#f8fafc';
       ctx.font = '700 30px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
       ctx.fillText('Trending This Week', leftPad, 578);
 
@@ -846,7 +943,7 @@
       const rowGap = 20;
 
       ctx.textAlign = 'left';
-      ctx.fillStyle = '#14161e';
+      ctx.fillStyle = '#f8fafc';
       ctx.font = '700 32px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
       ctx.fillText(`Base Library · All Cinema Shows (${baseList.length})`, leftPad, 184);
 
@@ -870,21 +967,19 @@
 
         ctx.save();
         if (isFoc) {
-          ctx.shadowColor = `rgba(${c1[0]}, ${c1[1]}, ${c1[2]}, 0.42)`;
-          ctx.shadowBlur = 28;
+          ctx.shadowColor = `rgba(${c1[0]}, ${c1[1]}, ${c1[2]}, 0.55)`;
+          ctx.shadowBlur = 32;
           ctx.shadowOffsetY = 10;
         }
         roundRectPath(ctx, rx, ry, rw, rh, 22);
-        ctx.fillStyle = isFoc ? 'rgba(18, 20, 28, 0.94)' : 'rgba(255, 255, 255, 0.62)';
+        ctx.fillStyle = isFoc ? 'rgba(22, 26, 38, 0.92)' : 'rgba(255, 255, 255, 0.06)';
         ctx.fill();
-        if (isFoc) {
-          ctx.strokeStyle = `rgb(${c1[0]}, ${c1[1]}, ${c1[2]})`;
-          ctx.lineWidth = 3;
-          ctx.stroke();
-        }
+        ctx.strokeStyle = isFoc ? `rgb(${c1[0]}, ${c1[1]}, ${c1[2]})` : 'rgba(255, 255, 255, 0.10)';
+        ctx.lineWidth = isFoc ? 3 : 1.2;
+        ctx.stroke();
         ctx.restore();
 
-        // Mini poster thumbnail
+        // Real video-frame thumbnail
         const thumbW = 168;
         const thumbH = rh - 24;
         const tx = rx + 14;
@@ -892,34 +987,31 @@
         ctx.save();
         roundRectPath(ctx, tx, ty, thumbW, thumbH, 14);
         ctx.clip();
-        ctx.fillStyle = `rgb(${c1[0]}, ${c1[1]}, ${c1[2]})`;
+        ctx.fillStyle = '#0e1118';
         ctx.fillRect(tx, ty, thumbW, thumbH);
-        const img = posterCache[sh.id];
-        if (img && img.complete && img.naturalWidth > 0) {
-          ctx.drawImage(img, tx, ty, thumbW, thumbH);
-        }
+        drawThumbArtwork(ctx, sh, tx, ty, thumbW, thumbH, isFoc ? 1.0 : 0.82);
         ctx.restore();
 
         // Show Title + Subtitle
         ctx.textAlign = 'left';
-        ctx.fillStyle = isFoc ? '#ffffff' : '#111318';
+        ctx.fillStyle = '#ffffff';
         ctx.font = 'bold 26px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
         ctx.fillText(sh.title, tx + thumbW + 26, ry + rh * 0.40);
 
-        ctx.fillStyle = isFoc ? 'rgba(255,255,255,0.72)' : 'rgba(20,22,30,0.62)';
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
         ctx.font = '600 18px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
         ctx.fillText(`${sh.subtitle}  ·  ${sh.duration}`, tx + thumbW + 26, ry + rh * 0.68);
 
-        // Date, Time & Play Count aligned cleanly on the right
+        // Date, Time & Play Count
         const stat = watchStats[sh.id];
         const dateTimeText = stat && stat.lastPlayedMs ? formatWatchedDate(stat.lastPlayedMs) : sh.addedAt;
         const plays = (stat && stat.playCount) || sh.defaultPlays || 1;
         ctx.textAlign = 'right';
-        ctx.fillStyle = isFoc ? '#fde68a' : '#1e2029';
+        ctx.fillStyle = isFoc ? '#fde68a' : 'rgba(255, 255, 255, 0.85)';
         ctx.font = 'bold 20px "Courier New", monospace';
         ctx.fillText(dateTimeText, rx + rw - 30, ry + rh * 0.40);
 
-        ctx.fillStyle = isFoc ? `rgb(${c1[0]}, ${c1[1]}, ${c1[2]})` : 'rgba(20,22,30,0.58)';
+        ctx.fillStyle = isFoc ? `rgb(${c1[0]}, ${c1[1]}, ${c1[2]})` : 'rgba(255, 255, 255, 0.52)';
         ctx.font = '700 17px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
         ctx.fillText(`▶ ${plays}× played  ·  Added ${sh.addedAt}`, rx + rw - 30, ry + rh * 0.68);
 
@@ -931,7 +1023,7 @@
     }
 
     // -----------------------------------------------------------------------
-    // Bottom Sliding Navigation Capsule (Home | Base)
+    // Bottom Sliding Navigation Capsule (Home | Base) on OLED Black
     // -----------------------------------------------------------------------
     const navW = 310;
     const navH = 66;
@@ -940,34 +1032,34 @@
     const halfW = navW / 2;
 
     ctx.save();
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.22)';
-    ctx.shadowBlur = 22;
+    ctx.shadowColor = `rgba(${r1}, ${g1}, ${b1}, 0.25)`;
+    ctx.shadowBlur = 24;
     ctx.shadowOffsetY = 8;
     roundRectPath(ctx, navX, navY, navW, navH, navH / 2);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.56)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.11)';
     ctx.fill();
     ctx.restore();
 
     roundRectPath(ctx, navX, navY, navW, navH, navH / 2);
-    ctx.strokeStyle = st.homeRowFocus === 2 ? 'rgba(255, 255, 255, 0.96)' : 'rgba(255, 255, 255, 0.55)';
-    ctx.lineWidth = st.homeRowFocus === 2 ? 3.5 : 2;
+    ctx.strokeStyle = st.homeRowFocus === 2 ? `rgb(${r1}, ${g1}, ${b1})` : 'rgba(255, 255, 255, 0.24)';
+    ctx.lineWidth = st.homeRowFocus === 2 ? 3 : 1.5;
     ctx.stroke();
 
-    // Sliding dark pill indicator
+    // Sliding crisp white pill
     const slideX = navX + 5 + st.tabSlideT * (halfW - 5);
     const pillW = halfW - 5;
     roundRectPath(ctx, slideX, navY + 5, pillW, navH - 10, (navH - 10) / 2);
-    ctx.fillStyle = '#12141c';
+    ctx.fillStyle = '#ffffff';
     ctx.fill();
 
     ctx.font = '700 24px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
-    ctx.fillStyle = st.tabSlideT < 0.5 ? '#ffffff' : '#1b1d26';
+    ctx.fillStyle = st.tabSlideT < 0.5 ? '#0b0d14' : 'rgba(255, 255, 255, 0.78)';
     ctx.fillText('Home', navX + halfW * 0.5, navY + navH / 2 + 1);
 
-    ctx.fillStyle = st.tabSlideT >= 0.5 ? '#ffffff' : '#1b1d26';
+    ctx.fillStyle = st.tabSlideT >= 0.5 ? '#0b0d14' : 'rgba(255, 255, 255, 0.78)';
     ctx.fillText('Base', navX + halfW * 1.5, navY + navH / 2 + 1);
 
     st.hitRegions.push({ kind: 'tab', tab: 'home', x: navX, y: navY, w: halfW, h: navH });
