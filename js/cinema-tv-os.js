@@ -187,7 +187,7 @@
       heroCleanCanvas = hc;
     } catch (_) { }
   };
-  heroBannerImg.src = 'assets/viev-hero-banner.jpg';
+  heroBannerImg.src = 'assets/viev-hero-banner.jpg?v=2';
 
   // Persistent watch stats
   let watchStats = {};
