@@ -40,7 +40,7 @@
     },
     {
       id: 'viev_tonight',
-      title: 'Hold On · Cinema Premiere',
+      title: '2026 FAREWELL',
       subtitle: 'Today Feature · ScreenX 270°',
       duration: '02:01',
       src: 'video/WhatsApp%20Video%202026-12-15%20at%203.29.08%20AM.mp4',
@@ -70,7 +70,7 @@
     },
     {
       id: 'cinema_feature_atmos',
-      title: 'VIEV Atmos Showcase',
+      title: 'Fairy',
       subtitle: 'Cinema Feature · Dolby Atmos',
       duration: '03:13',
       src: 'song/cinema_feature.mp4',
@@ -97,21 +97,6 @@
       glow: [[204, 160, 255], [224, 195, 255]] // Light Purple
     },
     {
-      id: 'nashe_si_chadh_gayi',
-      title: 'Nashe Si Chadh Gayi · Befikre',
-      subtitle: 'Cinema Cut · Dolby Atmos',
-      duration: '02:35',
-      src: 'song/nashe_si_chadh_gayi.mp4',
-      fallbackSrc: 'video/exxclusive.mp4',
-      posterFallback: 'assets/befikre_logo.png',
-      seekSec: 48.0,
-      addedAt: '21 Nov 2026 · 03:37 AM',
-      addedAtMs: Date.parse('2026-11-21T03:37:00+05:30'),
-      defaultLastPlayedMs: Date.now() - 1000 * 60 * 60 * 40,
-      defaultPlays: 9,
-      glow: [[255, 138, 164], [255, 182, 200]] // Light Red-Pink
-    },
-    {
       id: 'mangal_rang',
       title: 'Mangal Rang · Ramayana',
       subtitle: 'ScreenX 270° · Dolby Atmos',
@@ -125,34 +110,6 @@
       defaultLastPlayedMs: Date.now() - 1000 * 60 * 60 * 62,
       defaultPlays: 10,
       glow: [[255, 188, 120], [255, 214, 164]] // Light Orange-Gold
-    },
-    {
-      id: 'chhod_diya',
-      title: 'Chhod Diya (Exxclusive)',
-      subtitle: '1080p Cinema Cut · Atmos',
-      duration: '02:42',
-      src: 'video/exxclusive.mp4',
-      fallbackSrc: 'video/exxclusive.mp4',
-      seekSec: 24.0,
-      addedAt: '05 Nov 2026 · 05:23 AM',
-      addedAtMs: Date.parse('2026-11-05T05:23:00+05:30'),
-      defaultLastPlayedMs: Date.now() - 1000 * 60 * 60 * 84,
-      defaultPlays: 11,
-      glow: [[255, 132, 148], [255, 175, 185]] // Light Red
-    },
-    {
-      id: 'october_special_reel',
-      title: 'October Special · VIEV Archive',
-      subtitle: 'Original Feature · Dolby Atmos',
-      duration: '04:09',
-      src: 'video/video_20261024_234728.mp4',
-      fallbackSrc: 'video/exxclusive.mp4',
-      seekSec: 38.0,
-      addedAt: '24 Oct 2026 · 11:47 PM',
-      addedAtMs: Date.parse('2026-10-24T23:47:00+05:30'),
-      defaultLastPlayedMs: Date.now() - 1000 * 60 * 60 * 110,
-      defaultPlays: 4,
-      glow: [[214, 166, 255], [244, 198, 224]] // Light Purple-Pink
     }
   ];
 
