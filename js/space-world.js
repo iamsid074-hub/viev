@@ -4564,9 +4564,15 @@
         let settled = false;
         const onReady = () => {
           if (settled || myToken !== sx._playToken) return;
-          if (sx.video.readyState >= 2 && sx.tvOs && sx.tvOs.mode === 'loading') {
-            sx.tvOs.mode = 'playing';
-            lastSeatBarKey = '';
+          if (sx.video.readyState >= 2 && sx.tvOs) {
+            if (sx.tvOs.mode === 'v_intro') {
+              // Hold paused silently at 0s while the Netflix-style "V" intro finishes
+              if (!sx.video.paused) sx.video.pause();
+              try { sx.video.currentTime = 0; } catch (_) { }
+            } else if (sx.tvOs.mode === 'loading') {
+              sx.tvOs.mode = 'playing';
+              lastSeatBarKey = '';
+            }
           }
         };
 
@@ -4590,6 +4596,35 @@
 
         const tryStartPlay = () => {
           if (myToken !== sx._playToken) return;
+          if (sx.tvOs && sx.tvOs.mode === 'v_intro') {
+            // Unlock gesture silently while V animation runs, then hold at 0s until intro ends
+            const p = sx.video.play();
+            if (p && typeof p.then === 'function') {
+              p.then(() => {
+                if (myToken !== sx._playToken) return;
+                if (sx.tvOs && sx.tvOs.mode === 'v_intro') {
+                  sx.video.pause();
+                  try { sx.video.currentTime = 0; } catch (_) { }
+                } else {
+                  onReady();
+                }
+              }).catch((err) => {
+                if (myToken !== sx._playToken) return;
+                if (err && err.name === 'NotAllowedError') {
+                  sx.video.muted = true;
+                  sx.video.play().then(() => {
+                    if (sx.tvOs && sx.tvOs.mode === 'v_intro') sx.video.pause();
+                    const unmuteOnce = () => { if (sx.video) sx.video.muted = false; };
+                    window.addEventListener('pointerdown', unmuteOnce, { once: true, passive: true });
+                    window.addEventListener('keydown', unmuteOnce, { once: true });
+                  }).catch(onMediaErr);
+                } else if (err && err.name !== 'AbortError') {
+                  onMediaErr();
+                }
+              });
+            }
+            return;
+          }
           const p = sx.video.play();
           if (p && typeof p.then === 'function') {
             p.then(() => {
@@ -4675,7 +4710,7 @@
         sx.adsDone = false;
         sx.inIntermission = false;
         sx.intermissionDone = false;
-        if (sx.tvOs && window.vievCinemaTvOs) window.vievCinemaTvOs.returnToOsFromVideo(sx.tvOs);
+        if (sx.tvOs && window.vievCinemaTvOs) window.vievCinemaTvOs.startShowOutro(sx.tvOs);
         lastSeatBarKey = '';
         broadcastCinemaSyncState(sx, 'ended');
       });
@@ -4739,18 +4774,33 @@
       sx.preShowDoneSlots = new Set();
 
       sx.tvOs = window.vievCinemaTvOs && typeof window.vievCinemaTvOs.createHallOsState === 'function'
-        ? window.vievCinemaTvOs.createHallOsState(sx.hallNum, (show) => {
-          if (!show || !sx.video) return;
-          const fb = (show.fallbackSrc && !show.fallbackSrc.match(/\.(jpg|jpeg|png|webp)$/i))
-            ? show.fallbackSrc
-            : DEFAULT_CINEMA_VIDEO_SRC;
-          sx._fallbackShowSrc = fb;
-          if (typeof sx._startCinemaMediaUrl === 'function') {
-            sx._startCinemaMediaUrl(show.src || DEFAULT_CINEMA_VIDEO_SRC, fb);
+        ? window.vievCinemaTvOs.createHallOsState(
+          sx.hallNum,
+          (show) => {
+            if (!show || !sx.video) return;
+            const fb = (show.fallbackSrc && !show.fallbackSrc.match(/\.(jpg|jpeg|png|webp)$/i))
+              ? show.fallbackSrc
+              : DEFAULT_CINEMA_VIDEO_SRC;
+            sx._fallbackShowSrc = fb;
+            if (typeof sx._startCinemaMediaUrl === 'function') {
+              sx._startCinemaMediaUrl(show.src || DEFAULT_CINEMA_VIDEO_SRC, fb);
+            }
+            lastSeatBarKey = '';
+          },
+          () => {
+            if (!sx.video) return;
+            sx.isPlaying = true;
+            sx.video.play().then(() => {
+              if (sx.tvOs && sx.video.readyState >= 2) sx.tvOs.mode = 'playing';
+              lastSeatBarKey = '';
+              broadcastCinemaSyncState(sx, 'play');
+            }).catch(() => {
+              if (sx.tvOs && sx.video.readyState >= 2) sx.tvOs.mode = 'playing';
+              lastSeatBarKey = '';
+              broadcastCinemaSyncState(sx, 'play');
+            });
           }
-          lastSeatBarKey = '';
-          broadcastCinemaSyncState(sx, 'play');
-        })
+        )
         : null;
     }
 
@@ -5157,21 +5207,21 @@
           lastSeatBarKey = '';
           return;
         }
-        if ((hallSx.tvOs.mode === 'playing' || hallSx.tvOs.mode === 'loading') && (e.code === 'Escape' || e.code === 'Backspace')) {
+        if ((hallSx.tvOs.mode === 'playing' || hallSx.tvOs.mode === 'loading' || hallSx.tvOs.mode === 'v_intro') && (e.code === 'Escape' || e.code === 'Backspace')) {
           e.preventDefault();
           e.stopPropagation();
           hallSx._playToken = (hallSx._playToken || 0) + 1;
           if (hallSx.video && !hallSx.video.paused) hallSx.video.pause();
           hallSx.isPlaying = false;
           broadcastCinemaSyncState(hallSx, 'pause');
-          window.vievCinemaTvOs.returnToOsFromVideo(hallSx.tvOs);
+          window.vievCinemaTvOs.startShowOutro(hallSx.tvOs);
           lastSeatBarKey = '';
           return;
         }
         const isNavCode = e.code === 'ArrowLeft' || e.code === 'ArrowRight' || e.code === 'ArrowUp' || e.code === 'ArrowDown' ||
           e.code === 'Enter' || e.code === 'Escape' || e.code === 'Backspace' || e.code === 'KeyP' ||
           (seatedState.active && (e.code === 'KeyW' || e.code === 'KeyA' || e.code === 'KeyS' || e.code === 'KeyD'));
-        if (isNavCode && (hallSx.tvOs.mode === 'os' || hallSx.tvOs.mode === 'booting' || hallSx.tvOs.mode === 'loading')) {
+        if (isNavCode && (hallSx.tvOs.mode === 'os' || hallSx.tvOs.mode === 'booting' || hallSx.tvOs.mode === 'loading' || hallSx.tvOs.mode === 'v_intro')) {
           if (window.vievCinemaTvOs.handleNavKey(hallSx.tvOs, e.code)) {
             e.preventDefault();
             e.stopPropagation();
@@ -6871,7 +6921,7 @@
       lastSeatBarKey = '';
     }
 
-    const tvOsActive = Boolean(insideHall && sx.tvOs && (sx.tvOs.mode === 'booting' || sx.tvOs.mode === 'os' || sx.tvOs.mode === 'closing' || sx.tvOs.mode === 'loading'));
+    const tvOsActive = Boolean(insideHall && sx.tvOs && (sx.tvOs.mode === 'booting' || sx.tvOs.mode === 'os' || sx.tvOs.mode === 'closing' || sx.tvOs.mode === 'loading' || sx.tvOs.mode === 'v_intro' || sx.tvOs.mode === 'v_outro'));
     if (tvOsActive && window.vievCinemaTvOs) {
       window.vievCinemaTvOs.renderFrame(sx.tvOs);
     }
@@ -6906,7 +6956,8 @@
 
     const nearEndCredits = sx.adIndex === -1 && sx.isPlaying && sx.video && sx.video.duration >= 60 && sx.video.currentTime >= sx.video.duration - 12;
     let dimTarget = 0;
-    if (tvOsActive) dimTarget = sx.tvOs.mode === 'closing' ? (sx.tvOs.masterFade * 0.55) : 0.62;
+    if (tvOsActive && (sx.tvOs.mode === 'v_intro' || sx.tvOs.mode === 'v_outro')) dimTarget = 0.96;
+    else if (tvOsActive) dimTarget = sx.tvOs.mode === 'closing' ? (sx.tvOs.masterFade * 0.55) : 0.62;
     else if (sx.adIndex >= 0 && sx.isPlaying) dimTarget = 0.92;
     else if (sx.inIntermission) dimTarget = 0.45;
     else if (nearEndCredits) dimTarget = 0.78;
@@ -7109,7 +7160,7 @@
             lastSeatBarKey = '';
           });
           bar.appendChild(playBtn);
-        } else if (tvMode === 'playing' || tvMode === 'loading') {
+        } else if (tvMode === 'playing' || tvMode === 'loading' || tvMode === 'v_intro') {
           const backBtn = document.createElement('button');
           backBtn.type = 'button';
           backBtn.textContent = '↩ VIEV +';
@@ -7119,7 +7170,7 @@
             sx._playToken = (sx._playToken || 0) + 1;
             if (sx.video && !sx.video.paused) sx.video.pause();
             sx.isPlaying = false;
-            window.vievCinemaTvOs.returnToOsFromVideo(sx.tvOs);
+            window.vievCinemaTvOs.startShowOutro(sx.tvOs);
             lastSeatBarKey = '';
           });
           bar.appendChild(backBtn);
