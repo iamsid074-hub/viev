@@ -13,6 +13,13 @@
   const STORAGE_KEY = 'viev_tv_os_stats_v3';
   const SCREEN_W = 1920;
   const SCREEN_H = 1080;
+  const DISPLAY_FONT_FAMILY = '"Space Grotesk", "Outfit", -apple-system, BlinkMacSystemFont, sans-serif';
+  if (document.fonts && document.fonts.load) {
+    try {
+      document.fonts.load('600 116px "Space Grotesk"').catch(() => { });
+      document.fonts.load('600 50px "Space Grotesk"').catch(() => { });
+    } catch (_) { }
+  }
 
   const BASE_CATALOG = [
     {
@@ -1165,34 +1172,175 @@
     ctx.save();
     ctx.globalAlpha = Math.max(0, Math.min(1, st.masterFade));
 
-    // Phase 1: "VIEV +" Boot Animation
+    // Phase 1: Advanced Apple-Style "V I E V  +" Boot Animation
+    // - Medium-Bold distinct geometric font (Space Grotesk 600)
+    // - Left side: V-I-E-V staggered letter-by-letter Apple Keynote glide reveal + metallic sheen
+    // - Right side: Dual-line "+" (vertical from top, horizontal from bottom) colliding & blooming with glow
     if (st.mode === 'booting') {
       const elapsed = (nowMs - st.bootStartMs) / 1000;
-      const bootIn = Math.min(1, elapsed / 0.55);
-      const bootOut = elapsed > 1.45 ? Math.max(0, 1 - (elapsed - 1.45) / 0.50) : 1;
+      const totalDur = 2.75;
+      const easeOutQuart = (x) => 1 - Math.pow(1 - Math.max(0, Math.min(1, x)), 4);
+      const easeOutBack = (x) => {
+        const c1 = 1.45;
+        const c3 = c1 + 1;
+        const t = Math.max(0, Math.min(1, x));
+        return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+      };
+      const bootOut = elapsed > 2.22 ? Math.max(0, 1 - (elapsed - 2.22) / 0.53) : 1;
+      const outEase = bootOut * bootOut * (3 - 2 * bootOut);
 
-      const halo = ctx.createRadialGradient(SCREEN_W / 2, SCREEN_H / 2, 10, SCREEN_W / 2, SCREEN_H / 2, 420 * (0.7 + 0.3 * bootIn));
-      halo.addColorStop(0, `rgba(139, 92, 246, ${0.34 * bootIn * bootOut})`);
-      halo.addColorStop(0.5, `rgba(56, 189, 248, ${0.16 * bootIn * bootOut})`);
-      halo.addColorStop(1, 'rgba(0,0,0,0)');
+      // Subtle breathing ambient center light bloom
+      const bgBloom = Math.min(1, elapsed / 0.85) * outEase;
+      const halo = ctx.createRadialGradient(SCREEN_W / 2 + 20, SCREEN_H / 2, 14, SCREEN_W / 2 + 20, SCREEN_H / 2, 540);
+      halo.addColorStop(0.0, `rgba(129, 140, 248, ${(0.22 * bgBloom).toFixed(3)})`);
+      halo.addColorStop(0.42, `rgba(56, 189, 248, ${(0.09 * bgBloom).toFixed(3)})`);
+      halo.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = halo;
       ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
 
-      const scale = 0.88 + 0.14 * (1 - Math.pow(1 - bootIn, 3));
+      const exitScale = 1.0 + (1 - outEase) * 0.045;
       ctx.save();
       ctx.translate(SCREEN_W / 2, SCREEN_H / 2);
-      ctx.scale(scale, scale);
-      ctx.globalAlpha = bootIn * bootOut;
+      ctx.scale(exitScale, exitScale);
+      ctx.globalAlpha = outEase;
+
+      // 1. Left Side: Letter-by-letter Apple Keynote glide ("V", "I", "E", "V")
+      const letters = [
+        { ch: 'V', x: -206, delay: 0.08 },
+        { ch: 'I', x: -120, delay: 0.25 },
+        { ch: 'E', x: -38, delay: 0.42 },
+        { ch: 'V', x: 54, delay: 0.59 }
+      ];
+      ctx.font = `600 118px ${DISPLAY_FONT_FAMILY}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '900 132px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
-      ctx.fillText('VIEV', -34, 0);
-      ctx.fillStyle = '#818cf8';
-      ctx.fillText('+', 164, -2);
+
+      letters.forEach((lt) => {
+        const ltT = Math.max(0, Math.min(1, (elapsed - lt.delay) / 0.48));
+        if (ltT <= 0.005) return;
+        const e = easeOutQuart(ltT);
+        const yOff = (1 - e) * 32;
+        const sc = 0.86 + 0.14 * e;
+        const glowPeak = Math.sin(ltT * Math.PI);
+
+        // Optional Apple metallic light sweep after all letters settle (1.15s..1.72s)
+        const sheenWindow = Math.max(0, 1 - Math.abs((elapsed - (1.12 + lt.delay * 0.55)) / 0.24));
+
+        ctx.save();
+        ctx.translate(lt.x, yOff);
+        ctx.scale(sc, sc);
+        ctx.globalAlpha = e * outEase;
+        ctx.shadowColor = sheenWindow > 0.05
+          ? `rgba(186, 230, 253, ${(0.75 * sheenWindow).toFixed(3)})`
+          : `rgba(165, 180, 252, ${(0.55 * glowPeak).toFixed(3)})`;
+        ctx.shadowBlur = 10 + 26 * Math.max(glowPeak, sheenWindow);
+        ctx.fillStyle = sheenWindow > 0.1 ? '#ffffff' : 'rgba(248, 250, 252, 0.96)';
+        ctx.fillText(lt.ch, 0, 0);
+        ctx.restore();
+      });
+
+      // 2. Right Side Beside VIEV: Dual-Line "+" (vertical from UP, horizontal from DOWN -> glowing lock-in)
+      const plusX = 186;
+      const plusY = -2;
+      const lineLen = 78;
+      const lineThick = 11;
+
+      const joinDelay = 0.72;
+      const joinDur = 0.56;
+      const joinT = Math.max(0, Math.min(1, (elapsed - joinDelay) / joinDur));
+      if (joinT > 0.005) {
+        const moveE = easeOutBack(joinT);
+        const vertY = plusY - (1 - moveE) * 230;  // drops smoothly from ABOVE
+        const horizY = plusY + (1 - moveE) * 230; // rises smoothly from BELOW
+
+        // Join flash & concentric ripple right when they meet (elapsed >= 1.26s)
+        const impactElapsed = elapsed - (joinDelay + joinDur);
+        const isLocked = impactElapsed >= -0.02;
+        const flashPulse = isLocked ? Math.exp(-Math.max(0, impactElapsed) * 3.8) : 0;
+        const steadyAura = isLocked ? (0.45 + 0.20 * Math.sin((elapsed - 1.28) * 4.5)) : 0.18;
+
+        // Expanding precision light ripple at intersection
+        if (impactElapsed > 0 && impactElapsed < 0.85) {
+          const rp = impactElapsed / 0.85;
+          const ringR = 12 + (1 - Math.pow(1 - rp, 3)) * 135;
+          const ringA = (1 - rp) * 0.65 * outEase;
+          ctx.save();
+          ctx.strokeStyle = `rgba(165, 180, 252, ${ringA.toFixed(3)})`;
+          ctx.lineWidth = 3.5 * (1 - rp * 0.7);
+          ctx.beginPath();
+          ctx.arc(plusX, plusY, ringR, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Trailing vertical light streak while dropping from above
+        if (joinT < 0.96) {
+          ctx.save();
+          const trG = ctx.createLinearGradient(plusX, vertY - 140, plusX, vertY);
+          trG.addColorStop(0, 'rgba(129, 140, 248, 0)');
+          trG.addColorStop(1, `rgba(199, 210, 254, ${(0.45 * (1 - joinT)).toFixed(3)})`);
+          ctx.fillStyle = trG;
+          ctx.fillRect(plusX - 3, vertY - 140, 6, 140);
+          ctx.restore();
+        }
+
+        // Trailing horizontal light streak while rising from below
+        if (joinT < 0.96) {
+          ctx.save();
+          const trG2 = ctx.createLinearGradient(plusX, horizY + 140, plusX, horizY);
+          trG2.addColorStop(0, 'rgba(56, 189, 248, 0)');
+          trG2.addColorStop(1, `rgba(186, 230, 253, ${(0.45 * (1 - joinT)).toFixed(3)})`);
+          ctx.fillStyle = trG2;
+          ctx.fillRect(plusX - lineLen * 0.45, horizY, lineLen * 0.9, 120);
+          ctx.restore();
+        }
+
+        // Radiant glow bloom behind the locked +
+        if (isLocked) {
+          const plusHalo = ctx.createRadialGradient(plusX, plusY, 2, plusX, plusY, 125 + flashPulse * 55);
+          plusHalo.addColorStop(0.0, `rgba(255, 255, 255, ${(0.55 * flashPulse + 0.16 * steadyAura).toFixed(3)})`);
+          plusHalo.addColorStop(0.35, `rgba(129, 140, 248, ${(0.52 * flashPulse + 0.30 * steadyAura).toFixed(3)})`);
+          plusHalo.addColorStop(0.70, `rgba(56, 189, 248, ${(0.22 * steadyAura).toFixed(3)})`);
+          plusHalo.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = plusHalo;
+          ctx.fillRect(plusX - 180, plusY - 180, 360, 360);
+        }
+
+        // Draw Vertical Bar (from UP) & Horizontal Bar (from DOWN)
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, joinT * 2.2) * outEase;
+        ctx.shadowColor = isLocked ? 'rgba(165, 180, 252, 0.95)' : 'rgba(129, 140, 248, 0.75)';
+        ctx.shadowBlur = isLocked ? (22 + 34 * flashPulse) : 14;
+
+        const barGradV = ctx.createLinearGradient(plusX, vertY - lineLen / 2, plusX, vertY + lineLen / 2);
+        barGradV.addColorStop(0.0, '#c7d2fe');
+        barGradV.addColorStop(0.5, '#ffffff');
+        barGradV.addColorStop(1.0, '#818cf8');
+        roundRectPath(ctx, plusX - lineThick / 2, vertY - lineLen / 2, lineThick, lineLen, lineThick / 2);
+        ctx.fillStyle = barGradV;
+        ctx.fill();
+
+        const barGradH = ctx.createLinearGradient(plusX - lineLen / 2, horizY, plusX + lineLen / 2, horizY);
+        barGradH.addColorStop(0.0, '#7dd3fc');
+        barGradH.addColorStop(0.5, '#ffffff');
+        barGradH.addColorStop(1.0, '#a5b4fc');
+        roundRectPath(ctx, plusX - lineLen / 2, horizY - lineThick / 2, lineLen, lineThick, lineThick / 2);
+        ctx.fillStyle = barGradH;
+        ctx.fill();
+
+        // Crisp pure-white hot core sparkle right at the joined intersection
+        if (isLocked) {
+          ctx.fillStyle = `rgba(255, 255, 255, ${(0.45 + 0.55 * flashPulse).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(plusX, plusY, 6 + 4 * flashPulse, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
       ctx.restore();
 
-      if (elapsed >= 1.95) {
+      if (elapsed >= totalDur) {
         st.mode = 'os';
       }
       ctx.restore();
@@ -1435,12 +1583,13 @@
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'right';
     ctx.fillStyle = '#ffffff';
-    ctx.font = '900 56px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
-    ctx.fillText('VIEV', SCREEN_W - 118, 66);
+    ctx.font = `600 50px ${DISPLAY_FONT_FAMILY}`;
+    ctx.fillText('V I E V', SCREEN_W - 118, 66);
     ctx.save();
-    ctx.shadowColor = `rgba(${r1}, ${g1}, ${b1}, 0.9)`;
+    ctx.shadowColor = `rgba(${r1}, ${g1}, ${b1}, 0.95)`;
     ctx.shadowBlur = 18;
     ctx.fillStyle = `rgb(${r1}, ${g1}, ${b1})`;
+    ctx.font = `600 54px ${DISPLAY_FONT_FAMILY}`;
     ctx.fillText('+', SCREEN_W - 72, 65);
     ctx.restore();
 
