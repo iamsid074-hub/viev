@@ -714,7 +714,6 @@
   const seenMsgIds = new Set();
   const seenOrder = [];
   let msgCounter = 0;
-  let lastFastMoveSentMs = 0;
   let heartbeatTimer = null;
   let lastFastMoveSentMs = 0;
   let lastMqttMoveSentMs = 0;
