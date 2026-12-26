@@ -1753,7 +1753,96 @@
       }
     });
 
-    // Right corridor wall OLED LED panels & corridor ad video removed cleanly
+    // 4.2. Sleek Wall-Mounted Obsidian Glass OLED Panels on Right Wall (ad video removed)
+    corridorVideoState.video = null;
+    corridorVideoState.tex = null;
+
+    const oledMountMat = new THREE.MeshStandardMaterial({
+      color: 0x16181e,
+      roughness: 0.45,
+      metalness: 0.75
+    });
+    const oledChassisMat = new THREE.MeshStandardMaterial({
+      color: 0x101218,
+      roughness: 0.22,
+      metalness: 0.88
+    });
+    const oledGlassMat = new THREE.MeshStandardMaterial({
+      color: 0x050609,
+      roughness: 0.08,
+      metalness: 0.25,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2
+    });
+    const oledStandbyDotMat = new THREE.MeshStandardMaterial({
+      color: 0xffd54f,
+      emissive: new THREE.Color(0xffb800),
+      emissiveIntensity: 1.4,
+      roughness: 0.2
+    });
+
+    const ledWidth = 5.0;
+    const ledHeight = 2.4;
+    const ledCenterY = 4.25; // Cleanly above eye-level quote (y ~ 2.0m) and below yellow lamps (y ~ 6.1m)
+    const rimT = 0.045;      // Slim 4.5cm outer bezel rim thickness
+    const rimD = 0.055;      // Chassis depth
+
+    corridorVideoState.tvZList = [];
+    boutiqueBrands.forEach((brand, i) => {
+      const zStart = 6 - i * shopSpan;
+      const zEnd = zStart - shopSpan;
+      const zCenter = (zStart + zEnd) / 2;
+      corridorVideoState.tvZList.push(zCenter);
+
+      // 1. Recessed Wall-Mount Bracket (gives authentic floating shadow gap off the cream wall)
+      const wallMount = new THREE.Mesh(
+        new THREE.BoxGeometry(0.05, ledHeight * 0.55, ledWidth * 0.65),
+        oledMountMat
+      );
+      wallMount.position.set(halfW - 0.025, ledCenterY, zCenter);
+      scene.add(wallMount);
+
+      // 2. Main Ultra-Slim Brushed Metal Backing Chassis (spaced cleanly behind glass to prevent mobile Z-fighting)
+      const chassisBox = new THREE.Mesh(
+        new THREE.BoxGeometry(0.024, ledHeight, ledWidth),
+        oledChassisMat
+      );
+      chassisBox.position.set(halfW - 0.055, ledCenterY, zCenter);
+      scene.add(chassisBox);
+
+      // 3. Raised Slim Perimeter Bezel Frame (Top, Bottom, Left, Right)
+      const topRim = new THREE.Mesh(new THREE.BoxGeometry(rimD, rimT, ledWidth + rimT * 2), oledChassisMat);
+      topRim.position.set(halfW - 0.078, ledCenterY + ledHeight / 2 + rimT / 2, zCenter);
+      scene.add(topRim);
+
+      const botRim = new THREE.Mesh(new THREE.BoxGeometry(rimD, rimT, ledWidth + rimT * 2), oledChassisMat);
+      botRim.position.set(halfW - 0.078, ledCenterY - ledHeight / 2 - rimT / 2, zCenter);
+      scene.add(botRim);
+
+      const leftRim = new THREE.Mesh(new THREE.BoxGeometry(rimD, ledHeight, rimT), oledChassisMat);
+      leftRim.position.set(halfW - 0.078, ledCenterY, zCenter + ledWidth / 2 + rimT / 2);
+      scene.add(leftRim);
+
+      const rightRim = new THREE.Mesh(new THREE.BoxGeometry(rimD, ledHeight, rimT), oledChassisMat);
+      rightRim.position.set(halfW - 0.078, ledCenterY, zCenter - ledWidth / 2 - rimT / 2);
+      scene.add(rightRim);
+
+      // 4. Glossy OLED Video Panel (3.1cm clear of baglow circle shape me acking chassis so it never blinks from afar on mobile)
+      const glassGeo = new THREE.PlaneGeometry(ledWidth, ledHeight);
+      glassGeo.rotateY(-Math.PI / 2);
+      const glassMesh = new THREE.Mesh(glassGeo, oledGlassMat);
+      glassMesh.position.set(halfW - 0.098, ledCenterY, zCenter);
+      scene.add(glassMesh);
+
+      // 5. Tiny Standby Power Indicator Pin-LED on Bottom-Right Bezel
+      const standbyDot = new THREE.Mesh(
+        new THREE.BoxGeometry(0.015, 0.018, 0.04),
+        oledStandbyDotMat
+      );
+      standbyDot.position.set(halfW - 0.106, ledCenterY - ledHeight / 2 - rimT / 2, zCenter - ledWidth / 2 + 0.18);
+      scene.add(standbyDot);
+    });
 
     // Luxury Planters placed rhythmically along the Right Gallery Wall
     const rightPlanterZList = [4, -16, -36, -56];
@@ -1966,46 +2055,9 @@
     cinemaDoorState.doorGroup = createCinemaDoorPortal(doorCenterX, zEndWall, 0, woodWallDepth + 0.06, woodWallDepth / 2 + 0.04, 'GATE 1');
     cinemaDoorState.doorX = doorCenterX;
 
-    // Real 3D Wall-Mounted Commercial OLED LED Display protruding from Left Wood Wall beside Gate 1
-    const schedWallZ = zEndWall + woodWallDepth / 2;
-    const ledChassisMat = new THREE.MeshStandardMaterial({ color: 0x0b0c10, roughness: 0.26, metalness: 0.82 });
-    const ledMountArm = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.72, 0.10), ledChassisMat);
-    ledMountArm.position.set(-3.2, 3.05, schedWallZ + 0.05);
-    scene.add(ledMountArm);
-
-    const schedLedFrame = new THREE.Mesh(
-      new THREE.BoxGeometry(4.52, 2.94, 0.11),
-      ledChassisMat
-    );
-    schedLedFrame.position.set(-3.2, 3.05, schedWallZ + 0.145);
-    scene.add(schedLedFrame);
-
-    const schedCanv = document.createElement('canvas');
-    schedCanv.width = 1024;
-    schedCanv.height = 660;
-    const schedCtx = schedCanv.getContext('2d');
-    const schedTex = new THREE.CanvasTexture(schedCanv);
-    schedTex.colorSpace = THREE.SRGBColorSpace;
-    const schedScreen = new THREE.Mesh(
-      new THREE.PlaneGeometry(4.36, 2.78),
-      new THREE.MeshStandardMaterial({
-        map: schedTex,
-        emissiveMap: schedTex,
-        emissive: new THREE.Color(0xffffff),
-        emissiveIntensity: 0.92,
-        roughness: 0.14,
-        metalness: 0.08
-      })
-    );
-    schedScreen.position.set(-3.2, 3.05, schedWallZ + 0.205);
-    scene.add(schedScreen);
-
-    const schedBackGlow = new THREE.PointLight(0x88b8ff, 0.35, 5.5, 2.0);
-    schedBackGlow.position.set(-3.2, 3.05, schedWallZ + 0.10);
-    scene.add(schedBackGlow);
-
-    siteTimeEngine.schedCtx = schedCtx;
-    siteTimeEngine.schedTex = schedTex;
+    // Showtimes LED TV removed per user request
+    siteTimeEngine.schedCtx = null;
+    siteTimeEngine.schedTex = null;
 
     // GATE 2 (Right Wall at x = +6.0m, z = -72.8m — exact mirror/twin of Gate 1 leading to Cinema 2)
     gate2State.doorX = halfW;
@@ -6023,6 +6075,31 @@
     renderFirstShopLedScreen(true);
   }
 
+  function updateCorridorLedProximityAudio() {
+    const vid = corridorVideoState.video;
+    if (!vid || !camera) return;
+
+    if (getPlayingShopLedIndex() !== null || camera.position.x < -5.8 || corridorVideoState.tvZList.length === 0) {
+      vid.volume = 0;
+      return;
+    }
+
+    let minDist = Infinity;
+    for (let i = 0; i < corridorVideoState.tvZList.length; i++) {
+      const dx = camera.position.x - corridorVideoState.tvX;
+      const dz = camera.position.z - corridorVideoState.tvZList[i];
+      const d = Math.hypot(dx, dz);
+      if (d < minDist) minDist = d;
+    }
+
+    if (minDist >= 8.0) {
+      vid.volume = 0;
+    } else {
+      const norm = Math.min(1, Math.max(0, (8.0 - minDist) / 6.5));
+      vid.volume = Math.pow(norm, 1.8) * 0.22;
+    }
+  }
+
   const cinemaGateAccessState = {
     unlocked: true, // Testing mode: Gate 1 open for testing
     wasInside: false,
@@ -7893,6 +7970,7 @@
     updateShopLedButtonUI();
     updateAllShopLightingFades();
     renderFirstShopLedScreen(false);
+    updateCorridorLedProximityAudio();
     updateCinemaDoors();
     updateLeftRoomDoors();
     updateCinemaScreenX();
@@ -7914,12 +7992,18 @@
   function start() {
     if (isRunning) return;
     isRunning = true;
+    if (corridorVideoState.video) {
+      corridorVideoState.video.play().catch(() => { });
+    }
     onWindowResize();
     animFrameId = requestAnimationFrame(animate);
   }
 
   function stop() {
     isRunning = false;
+    if (corridorVideoState.video) {
+      corridorVideoState.video.pause();
+    }
     if (shop2VideoState.video) {
       shop2VideoState.video.pause();
     }
