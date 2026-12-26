@@ -708,25 +708,38 @@
     const dy = y - (dh - h) / 2;
     const c1 = show.glow[0];
 
+    const cardRadius = 8;
+
     ctx.save();
     if (isFocused) {
-      ctx.shadowColor = `rgba(${c1[0]}, ${c1[1]}, ${c1[2]}, 0.42)`;
+      // Multi-pass rectangular silhouette outer glow (matches card rectangle, not a circle)
+      const c2 = show.glow[1] || c1;
+      ctx.shadowOffsetX = 0;
+      ctx.shadowOffsetY = 0;
+      ctx.fillStyle = '#000000';
+
+      ctx.shadowColor = `rgba(${c2[0]}, ${c2[1]}, ${c2[2]}, 0.26)`;
+      ctx.shadowBlur = 54;
+      roundRectPath(ctx, dx, dy, dw, dh, cardRadius);
+      ctx.fill();
+
+      ctx.shadowColor = `rgba(${c1[0]}, ${c1[1]}, ${c1[2]}, 0.48)`;
       ctx.shadowBlur = 24;
-      ctx.shadowOffsetY = 8;
+      roundRectPath(ctx, dx, dy, dw, dh, cardRadius);
+      ctx.fill();
     } else {
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.70)';
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.72)';
       ctx.shadowBlur = 14;
       ctx.shadowOffsetY = 6;
+      ctx.fillStyle = '#000000';
+      roundRectPath(ctx, dx, dy, dw, dh, cardRadius);
+      ctx.fill();
     }
-
-    roundRectPath(ctx, dx, dy, dw, dh, 20);
-    ctx.fillStyle = '#000000';
-    ctx.fill();
     ctx.restore();
 
-    // Pure clean artwork inside the rounded-rectangle card (NO text or badges inside)
+    // Pure clean artwork inside the crisp rectangle card (NO text or badges inside)
     ctx.save();
-    roundRectPath(ctx, dx, dy, dw, dh, 20);
+    roundRectPath(ctx, dx, dy, dw, dh, cardRadius);
     ctx.clip();
 
     ctx.fillStyle = '#000000';
@@ -736,12 +749,12 @@
 
     // Crisp rim border on card
     ctx.save();
-    roundRectPath(ctx, dx, dy, dw, dh, 20);
+    roundRectPath(ctx, dx, dy, dw, dh, cardRadius);
     if (isFocused) {
-      ctx.strokeStyle = `rgba(${c1[0]}, ${c1[1]}, ${c1[2]}, 0.85)`;
-      ctx.lineWidth = 3.0;
+      ctx.strokeStyle = `rgba(${c1[0]}, ${c1[1]}, ${c1[2]}, 0.92)`;
+      ctx.lineWidth = 3.2;
     } else {
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.10)';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
       ctx.lineWidth = 1.2;
     }
     ctx.stroke();
@@ -845,15 +858,15 @@
       if (st.homeRowFocus === 0) st.lastHomeCardRow = 0;
       else if (st.homeRowFocus === 1) st.lastHomeCardRow = 1;
     }
-    const targetHomeScrollY = st.lastHomeCardRow === 1 ? 375 : 0;
+    const targetHomeScrollY = st.lastHomeCardRow === 1 ? 390 : 0;
     st.homeScrollY += (targetHomeScrollY - st.homeScrollY) * 0.16;
 
-    const HERO_H = 690;
-    const hCardW = 412, hCardH = 222, hCardGap = 36, hLeftPad = 86;
-    const RECENT_HEAD_Y = 636;
-    const RECENT_CARD_Y = 662;
-    const TREND_HEAD_Y = 996;
-    const TREND_CARD_Y = 1022;
+    const HERO_H = 650;
+    const hCardW = 476, hCardH = 258, hCardGap = 34, hLeftPad = 86;
+    const RECENT_HEAD_Y = 598;
+    const RECENT_CARD_Y = 622;
+    const TREND_HEAD_Y = 988;
+    const TREND_CARD_Y = 1012;
 
     // True Pitch-Black #000000 OLED Canvas (zero navy tint)
     ctx.fillStyle = '#000000';
@@ -896,21 +909,7 @@
     st.glowX += (targetGx - st.glowX) * 0.16;
     st.glowY += (targetGy - st.glowY) * 0.16;
 
-    // Subtle localized glow around the selected show -> fading cleanly into pure #000000 black
-    const glowNear = ctx.createRadialGradient(st.glowX, st.glowY, 45, st.glowX, st.glowY, 330);
-    glowNear.addColorStop(0.0, `rgba(${r1}, ${g1}, ${b1}, 0.24)`);
-    glowNear.addColorStop(0.45, `rgba(${r1}, ${g1}, ${b1}, 0.09)`);
-    glowNear.addColorStop(0.80, `rgba(${r1}, ${g1}, ${b1}, 0.02)`);
-    glowNear.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = glowNear;
-    ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
-
-    const glowAccent = ctx.createRadialGradient(st.glowX + 85, st.glowY + 35, 20, st.glowX + 85, st.glowY + 35, 230);
-    glowAccent.addColorStop(0.0, `rgba(${r2}, ${g2}, ${b2}, 0.13)`);
-    glowAccent.addColorStop(0.60, `rgba(${r2}, ${g2}, ${b2}, 0.03)`);
-    glowAccent.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = glowAccent;
-    ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+    // Circular background radial glow removed so focused glow stays strictly in the card's rectangular silhouette
 
     // -----------------------------------------------------------------------
     // HOME VIEW (Recently Watching + Trending This Week below Hero Banner)
@@ -935,7 +934,7 @@
 
       ctx.save();
       ctx.beginPath();
-      ctx.rect(0, Math.max(96, rCardY - 22), SCREEN_W, hCardH + 104);
+      ctx.rect(0, Math.max(96, rCardY - 46), SCREEN_W, hCardH + 136);
       ctx.clip();
       recentShows.forEach((sh, i) => {
         const cx = hLeftPad + i * (hCardW + hCardGap) - st.recentScrollX;
@@ -958,7 +957,7 @@
 
         ctx.save();
         ctx.beginPath();
-        ctx.rect(0, tCardY - 22, SCREEN_W, hCardH + 104);
+        ctx.rect(0, tCardY - 46, SCREEN_W, hCardH + 136);
         ctx.clip();
         trendingShows.forEach((sh, i) => {
           const cx = hLeftPad + i * (hCardW + hCardGap) - st.trendScrollX;
@@ -1015,7 +1014,7 @@
           ctx.shadowBlur = 32;
           ctx.shadowOffsetY = 10;
         }
-        roundRectPath(ctx, rx, ry, rw, rh, 22);
+        roundRectPath(ctx, rx, ry, rw, rh, 12);
         ctx.fillStyle = isFoc ? 'rgba(16, 16, 18, 0.96)' : 'rgba(255, 255, 255, 0.05)';
         ctx.fill();
         ctx.strokeStyle = isFoc ? `rgb(${c1[0]}, ${c1[1]}, ${c1[2]})` : 'rgba(255, 255, 255, 0.09)';
@@ -1029,7 +1028,7 @@
         const tx = rx + 14;
         const ty = ry + 12;
         ctx.save();
-        roundRectPath(ctx, tx, ty, thumbW, thumbH, 14);
+        roundRectPath(ctx, tx, ty, thumbW, thumbH, 8);
         ctx.clip();
         ctx.fillStyle = '#000000';
         ctx.fillRect(tx, ty, thumbW, thumbH);
