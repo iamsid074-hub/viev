@@ -267,10 +267,76 @@ function broadcastCastEvent(eventType, payload) {
   }
 }
 
+// VIEV Space Real-Time Multiplayer Relay (localhost / LAN instant sync)
+const spaceSseClients = new Set();
+const spaceRelayCache = {
+  players: {},
+  cinema: { 1: null, 2: null }
+};
+
+function broadcastSpaceSignal(msg) {
+  const data = `event: msg\ndata: ${JSON.stringify(msg)}\n\n`;
+  for (const client of spaceSseClients) {
+    try {
+      client.write(data);
+    } catch (_) {
+      spaceSseClients.delete(client);
+    }
+  }
+}
+
 const server = http.createServer((req, res) => {
   const parsedUrl = url.parse(req.url, true);
   const pathname = parsedUrl.pathname;
   const forceRefresh = parsedUrl.query.refresh === '1' || parsedUrl.query.reload === '1';
+
+  // -1. VIEV Space Real-Time Multiplayer & WebRTC Signaling (Localhost / LAN)
+  if (pathname === '/api/space/events') {
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache',
+      'Connection': 'keep-alive',
+      'Access-Control-Allow-Origin': '*'
+    });
+    res.write(`event: snapshot\ndata: ${JSON.stringify(spaceRelayCache)}\n\n`);
+    spaceSseClients.add(res);
+    req.on('close', () => {
+      spaceSseClients.delete(res);
+    });
+    return;
+  }
+
+  if (pathname === '/api/space/signal' && req.method === 'POST') {
+    let body = '';
+    req.on('data', chunk => { body += chunk; });
+    req.on('end', () => {
+      try {
+        const msg = JSON.parse(body || '{}');
+        if (msg && msg.senderCode) {
+          if (msg.kind === 'presence' || msg.kind === 'move' || msg.kind === 'hello') {
+            spaceRelayCache.players[msg.senderCode] = { ...msg, serverTs: Date.now() };
+          } else if (msg.kind === 'bye') {
+            delete spaceRelayCache.players[msg.senderCode];
+          } else if (msg.kind === 'cinema' && msg.payload && msg.payload.hall) {
+            spaceRelayCache.cinema[msg.payload.hall] = { ...msg.payload, serverTs: Date.now() };
+          }
+          broadcastSpaceSignal(msg);
+        }
+        res.writeHead(200, {
+          'Content-Type': 'application/json',
+          'Access-Control-Allow-Origin': '*'
+        });
+        res.end(JSON.stringify({ ok: true }));
+      } catch (err) {
+        res.writeHead(400, {
+          'Content-Type': 'application/json',
+          'Access-Control-Allow-Origin': '*'
+        });
+        res.end(JSON.stringify({ ok: false, error: err.message }));
+      }
+    });
+    return;
+  }
 
   // 0. VIEVS 2.0 AirCast Real-Time Signaling Endpoints
   if (pathname === '/api/cast/events') {

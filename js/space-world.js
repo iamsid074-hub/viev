@@ -3453,6 +3453,7 @@
       cfg.isDome = isDome;
 
       const sx = cfg.sxState;
+      sx.hallNum = cfg.id || (isDome ? 2 : 1);
       const hallGroup = new THREE.Group();
       hallGroup.position.set(cfg.originX, 0, cfg.originZ);
       hallGroup.rotation.y = cfg.rotY;
@@ -4570,6 +4571,7 @@
         sx.isPlaying = true;
         sxVideo.play().catch(() => { });
         lastSeatBarKey = '';
+        broadcastCinemaSyncState(sx, 'ad_end');
       };
 
       sxVideo.addEventListener('error', () => {
@@ -4599,6 +4601,7 @@
         sx.inIntermission = false;
         sx.intermissionDone = false;
         lastSeatBarKey = '';
+        broadcastCinemaSyncState(sx, 'ended');
       });
       const sxTex = new THREE.VideoTexture(sxVideo);
       sxTex.colorSpace = THREE.SRGBColorSpace;
@@ -6027,7 +6030,13 @@
 
   function updateSingleDoorState(ds) {
     if (!ds || !ds.doorGroup || !camera) return;
-    const dist = Math.hypot(camera.position.x - ds.doorX, camera.position.z - ds.doorZ);
+    let dist = Math.hypot(camera.position.x - ds.doorX, camera.position.z - ds.doorZ);
+    const rp = window.vievSpaceMultiplayer && typeof window.vievSpaceMultiplayer.getRemotePos === 'function'
+      ? window.vievSpaceMultiplayer.getRemotePos()
+      : null;
+    if (rp) {
+      dist = Math.min(dist, Math.hypot(rp.x - ds.doorX, rp.z - ds.doorZ));
+    }
     ds.targetProgress = dist < 7.5 ? 1 : 0;
     const diff = ds.targetProgress - ds.openProgress;
     if (Math.abs(diff) > 0.001) {
@@ -6377,6 +6386,100 @@
     lastSeatBarKey = '';
   }
 
+  let suppressCinemaBroadcast = false;
+
+  function buildCinemaStateSnapshot(sx, actionTag) {
+    if (!sx) return null;
+    return {
+      hall: sx.hallNum || (sx.isDomeScreen ? 2 : 1),
+      action: actionTag || 'sync',
+      isPlaying: Boolean(sx.isPlaying),
+      adIndex: typeof sx.adIndex === 'number' ? sx.adIndex : -1,
+      adsDone: Boolean(sx.adsDone),
+      inIntermission: Boolean(sx.inIntermission),
+      currentTime: sx.video && isFinite(sx.video.currentTime) ? sx.video.currentTime : 0,
+      src: sx.featureSrc || DEFAULT_CINEMA_VIDEO_SRC
+    };
+  }
+
+  function broadcastCinemaSyncState(sx, actionTag) {
+    if (suppressCinemaBroadcast || !sx) return;
+    const mp = window.vievSpaceMultiplayer;
+    if (mp && typeof mp.onLocalCinemaAction === 'function') {
+      mp.onLocalCinemaAction(sx.hallNum || (sx.isDomeScreen ? 2 : 1), buildCinemaStateSnapshot(sx, actionTag));
+    }
+  }
+
+  function applyRemoteCinemaSyncToHall(hallNum, remote) {
+    const sx = hallNum === 2 ? cinema2ScreenXState : cinemaScreenXState;
+    if (!sx || !sx.video || !remote) return;
+    sx._pendingRemoteSync = remote;
+
+    const insideHall = hallNum === 2
+      ? Boolean(camera && camera.position.x > 6.2)
+      : Boolean(camera && camera.position.z < -76.2 && camera.position.x <= 6.0);
+    if (!insideHall) return;
+
+    suppressCinemaBroadcast = true;
+    try {
+      const targetSrc = (remote.adIndex >= 0 && sx.adsList && sx.adsList[remote.adIndex])
+        ? sx.adsList[remote.adIndex]
+        : (remote.src || sx.featureSrc || DEFAULT_CINEMA_VIDEO_SRC);
+
+      sx.adIndex = typeof remote.adIndex === 'number' ? remote.adIndex : -1;
+      sx.adsDone = Boolean(remote.adsDone);
+      sx.inIntermission = Boolean(remote.inIntermission);
+      if (remote.src) sx.featureSrc = remote.src;
+
+      if (sx.activeSlotKey && sx.preShowDoneSlots) {
+        sx.preShowDoneSlots.add(sx.activeSlotKey);
+      }
+
+      const curAttrSrc = sx.video.getAttribute('src') || '';
+      if (targetSrc && curAttrSrc !== targetSrc && !sx.video.src.endsWith(targetSrc)) {
+        sx.video.src = targetSrc;
+        sx.video.load();
+      }
+
+      const targetTime = typeof remote.syncedTime === 'number'
+        ? remote.syncedTime
+        : (typeof remote.currentTime === 'number' ? remote.currentTime : 0);
+
+      if (remote.isPlaying && !remote.inIntermission) {
+        ensureCinemaAudioGraph(sx);
+        const seekNow = () => {
+          if (isFinite(targetTime) && targetTime >= 0) {
+            const diff = Math.abs((sx.video.currentTime || 0) - targetTime);
+            if (diff > 0.75) {
+              try { sx.video.currentTime = targetTime; } catch (_) { }
+            }
+          }
+          sx.video.play().catch(() => {
+            const retryPlay = () => {
+              if (sx.isPlaying && sx.video) sx.video.play().catch(() => { });
+            };
+            window.addEventListener('pointerdown', retryPlay, { once: true, passive: true });
+          });
+        };
+        sx.isPlaying = true;
+        if (sx.video.readyState >= 1) {
+          seekNow();
+        } else {
+          sx.video.addEventListener('loadedmetadata', seekNow, { once: true });
+        }
+      } else {
+        sx.isPlaying = false;
+        if (sx.video && !sx.video.paused) sx.video.pause();
+        if (isFinite(targetTime) && Math.abs((sx.video.currentTime || 0) - targetTime) > 0.65 && sx.video.readyState >= 1) {
+          try { sx.video.currentTime = targetTime; } catch (_) { }
+        }
+      }
+      lastSeatBarKey = '';
+    } finally {
+      suppressCinemaBroadcast = false;
+    }
+  }
+
   function toggleCinemaPlayback(sx) {
     sx = sx || cinemaScreenXState;
     if (!sx.video) return;
@@ -6386,11 +6489,13 @@
       sx.isPlaying = true;
       sx.video.play().catch(() => { });
       lastSeatBarKey = '';
+      broadcastCinemaSyncState(sx, 'resume');
       return;
     }
     if (sx.isPlaying) {
       sx.video.pause();
       sx.isPlaying = false;
+      broadcastCinemaSyncState(sx, 'pause');
     } else if (!sx.adsDone && sx.adIndex === -1 && sx.video.currentTime < 1.0 && !sx.video.ended && sx.adsList && sx.adsList.length > 0) {
       sx.featureSrc = sx.featureSrc || sx.video.getAttribute('src') || DEFAULT_CINEMA_VIDEO_SRC;
       sx.adIndex = 0;
@@ -6401,12 +6506,14 @@
         lastSeatBarKey = '';
       }).catch(() => { });
       sx.isPlaying = true;
+      broadcastCinemaSyncState(sx, 'play');
     } else {
       sx.video.play().then(() => {
         sx.isPlaying = true;
         lastSeatBarKey = '';
       }).catch(() => { });
       sx.isPlaying = true;
+      broadcastCinemaSyncState(sx, 'play');
     }
     lastSeatBarKey = '';
   }
@@ -6481,7 +6588,26 @@
     const alreadyPlayed = slotKey && sx.completedSlots && sx.completedSlots.has(slotKey);
     let showingPreIntro = false;
 
-    if (active && insideHall && sx.video && !alreadyPlayed) {
+    const mp = window.vievSpaceMultiplayer;
+    const hallNum = sx.hallNum || (sx.isDomeScreen ? 2 : 1);
+    const pendingRemote = sx._pendingRemoteSync || (mp && typeof mp.getRemoteCinemaState === 'function' ? mp.getRemoteCinemaState(hallNum) : null);
+
+    if (insideHall && !sx._wasInsideHall) {
+      sx._wasInsideHall = true;
+      if (pendingRemote) {
+        const liveRemote = {
+          ...pendingRemote,
+          syncedTime: typeof pendingRemote.syncedTime === 'number' && pendingRemote.receivedAtMs
+            ? (pendingRemote.isPlaying ? pendingRemote.syncedTime + Math.max(0, (performance.now() - pendingRemote.receivedAtMs) / 1000) : pendingRemote.syncedTime)
+            : (pendingRemote.currentTime || 0)
+        };
+        applyRemoteCinemaSyncToHall(hallNum, liveRemote);
+      }
+    } else if (!insideHall && sx._wasInsideHall) {
+      sx._wasInsideHall = false;
+    }
+
+    if (active && insideHall && sx.video && !alreadyPlayed && !(pendingRemote && (pendingRemote.isPlaying || pendingRemote.currentTime > 1))) {
       if (sx.activeSlotKey !== slotKey) {
         sx.activeSlotKey = slotKey;
         sx.preShowStartMs = performance.now();
@@ -6512,6 +6638,7 @@
           sx.isPlaying = true;
           sx.video.play().catch(() => { });
           lastSeatBarKey = '';
+          broadcastCinemaSyncState(sx, 'auto_start');
         }
       }
     } else if (!insideHall && sx.isPlaying && sx.video) {
@@ -7436,7 +7563,13 @@
 
   function updateLeftRoomDoors() {
     if (!leftRoomDoorState.frontLeaf || !leftRoomDoorState.backLeaf || !camera) return;
-    const dist = Math.hypot(camera.position.x - leftRoomDoorState.doorX, camera.position.z - leftRoomDoorState.doorZ);
+    let dist = Math.hypot(camera.position.x - leftRoomDoorState.doorX, camera.position.z - leftRoomDoorState.doorZ);
+    const rp = window.vievSpaceMultiplayer && typeof window.vievSpaceMultiplayer.getRemotePos === 'function'
+      ? window.vievSpaceMultiplayer.getRemotePos()
+      : null;
+    if (rp) {
+      dist = Math.min(dist, Math.hypot(rp.x - leftRoomDoorState.doorX, rp.z - leftRoomDoorState.doorZ));
+    }
     leftRoomDoorState.targetProgress = dist < 5.8 ? 1 : 0;
     const diff = leftRoomDoorState.targetProgress - leftRoomDoorState.openProgress;
     if (Math.abs(diff) > 0.001) {
@@ -7446,6 +7579,32 @@
       leftRoomDoorState.backLeaf.rotation.y = -angle;
     }
   }
+
+  window.__vievSpaceWorldBridge = {
+    getScene: () => scene,
+    getCamera: () => camera,
+    getPoseState: () => {
+      if (!camera) return { x: 0, y: cameraY, z: 3, yaw: 0, pitch: 0, seated: false, sofa: false, hall: 0, seatLabel: '', seatFloorY: 0, isVip: false };
+      const hall = seatedState.active && seatedState.seat
+        ? seatedState.seat.hall
+        : (camera.position.x > 6.2 ? 2 : (camera.position.z < -76.2 ? 1 : 0));
+      return {
+        x: camera.position.x,
+        y: camera.position.y,
+        z: camera.position.z,
+        yaw: currentYaw,
+        pitch: currentPitch,
+        seated: Boolean(seatedState.active && seatedState.seat),
+        sofa: Boolean(loungeSofaState && loungeSofaState.seated),
+        hall,
+        seatLabel: seatedState.seat ? seatedState.seat.label : '',
+        seatFloorY: seatedState.seat ? seatedState.seat.floorY : 0,
+        isVip: Boolean(seatedState.seat && seatedState.seat.isVip)
+      };
+    },
+    getCinemaState: (hallNum) => buildCinemaStateSnapshot(hallNum === 2 ? cinema2ScreenXState : cinemaScreenXState, 'sync'),
+    applyCinemaSync: applyRemoteCinemaSyncToHall
+  };
 
   /**
    * Render Loop
@@ -7459,6 +7618,9 @@
     camera.rotation.set(currentPitch, currentYaw, 0, 'YXZ');
 
     updatePlayerMovement();
+    if (window.vievSpaceMultiplayer && typeof window.vievSpaceMultiplayer.updateFrame === 'function') {
+      window.vievSpaceMultiplayer.updateFrame();
+    }
 
     updateShopLedButtonUI();
     updateAllShopLightingFades();
@@ -7527,6 +7689,9 @@
 
     if (renderer) {
       start();
+      if (window.vievSpaceMultiplayer && typeof window.vievSpaceMultiplayer.onOpenSpace === 'function') {
+        window.vievSpaceMultiplayer.onOpenSpace();
+      }
       setTimeout(onWindowResize, 50);
       return;
     }
@@ -7549,6 +7714,9 @@
       requestAnimationFrame(() => {
         if (!document.body.classList.contains('has-space-active')) return;
         initEngine();
+        if (window.vievSpaceMultiplayer && typeof window.vievSpaceMultiplayer.onOpenSpace === 'function') {
+          window.vievSpaceMultiplayer.onOpenSpace();
+        }
         if (loader) {
           loader.style.opacity = '0';
           setTimeout(() => { if (loader) loader.style.display = 'none'; }, 220);
@@ -7563,6 +7731,9 @@
    * Close Dedicated SPACE Overlay & Return to Settings
    */
   function closeSpace() {
+    if (window.vievSpaceMultiplayer && typeof window.vievSpaceMultiplayer.onCloseSpace === 'function') {
+      window.vievSpaceMultiplayer.onCloseSpace();
+    }
     [cinemaScreenXState, cinema2ScreenXState].forEach((sx) => {
       if (sx.video && sx.isPlaying) {
         sx.video.pause();
