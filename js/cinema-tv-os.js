@@ -26,7 +26,7 @@
       id: 'did_great_do_again',
       title: 'Did Great, Do Again',
       subtitle: 'A Booklet by Anshu · ScreenX 270°',
-      duration: '00:13',
+      duration: '01:00',
       customShowId: 'did_great_do_again',
       src: 'assets/audio/did_great_intro.mp3',
       fallbackSrc: 'video/WhatsApp%20Video%202026-12-15%20at%203.29.08%20AM.mp4',
