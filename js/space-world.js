@@ -168,6 +168,8 @@
       rightWing: null,
       idleMat: null,
       wingIdleMat: null,
+      bassLevel: 0,
+      bassPulse: 0,
       videoMainMat: null,
       videoLeftWingMat: null,
       videoRightWingMat: null,
@@ -7145,11 +7147,28 @@
     });
   }
 
+  // Bass reading shared by the lights, the step LED strips and the screen bounce light
+  function measureHallBass(sx, insideHall) {
+    const ae = sx && sx.audioEngine;
+    if (insideHall && sx && sx.isPlaying && ae && ae.analyser && ae.freqData) {
+      ae.analyser.getByteFrequencyData(ae.freqData);
+      const fd = ae.freqData;
+      let sum = 0;
+      for (let i = 0; i < 4 && i < fd.length; i++) sum += fd[i];
+      return sum / (4 * 255);
+    }
+    return 0;
+  }
+
   function updateSingleHallScreenX(sx, insideHall, active) {
     if (!sx || !sx.mainMesh || (!sx.isDomeScreen && (!sx.leftWing || !sx.rightWing))) return;
     if (insideHall) {
       updateCinemaSpatialAudioListener(sx);
     }
+
+    const bassLive = measureHallBass(sx, insideHall);
+    sx.bassLevel += (bassLive - sx.bassLevel) * 0.30;   // slow, reads as the whole room lifting
+    sx.bassPulse += (bassLive - sx.bassPulse) * 0.55;   // fast, reads as the kick of each beat
 
     const slotKey = active ? `${active.show.id}_${active.slot.label}` : null;
     const alreadyPlayed = slotKey && sx.completedSlots && sx.completedSlots.has(slotKey);
@@ -7339,13 +7358,19 @@
         sx.lights[i].light.intensity = sx.lights[i].base * mult2;
       }
       if (sx.ceilPanelMat) sx.ceilPanelMat.emissiveIntensity = 0.55 * mult1;
-      if (sx.coveMat) sx.coveMat.emissiveIntensity = 1.0 * mult2;
-      if (sx.wingIdleMat) sx.wingIdleMat.emissiveIntensity = 0.55 * mult2;
+      if (sx.coveMat) sx.coveMat.emissiveIntensity = 1.0 * mult2 * (1 + 0.14 * (sx.bassLevel || 0));
+      if (sx.wingIdleMat) sx.wingIdleMat.emissiveIntensity = 0.55 * mult2 * (1 + 0.10 * (sx.bassLevel || 0));
       if (sx.downlightMat) sx.downlightMat.emissiveIntensity = 1.8 * mult2;
       if (sx.projGlassMat) sx.projGlassMat.emissiveIntensity = 0.45 * mult2;
-      if (sx.stepLedMat) sx.stepLedMat.emissiveIntensity = 0.95 * (0.004 + 0.996 * mult3);
-      if (sx.seatArmLedMat) sx.seatArmLedMat.emissiveIntensity = 0.50 * (0.004 + 0.996 * mult3);
+      const leb = sx.bassLevel || 0;
+      const lpk = Math.max(0, sx.bassPulse || 0);
+      const ledKick = 1 + 0.6 * lpk + 0.25 * leb;
+      if (sx.stepLedMat) sx.stepLedMat.emissiveIntensity = 0.95 * (0.004 + 0.996 * mult3) * ledKick;
+      if (sx.seatArmLedMat) sx.seatArmLedMat.emissiveIntensity = 0.50 * (0.004 + 0.996 * mult3) * ledKick;
     }
+    const cov = sx.coveMat;
+    if (cov && cov.emissive) cov.emissive.setRGB(1.0, 0.67 - 0.12 * (sx.bassLevel || 0), 0.32 - 0.20 * (sx.bassLevel || 0));
+
     const bleedMult = insideHall ? Math.max(0, 1 - Math.min(1, sx.dimCur / 0.75)) : 1;
     for (let i = 0; i < sx.hallBleedLights.length; i++) {
       sx.hallBleedLights[i].light.intensity = sx.hallBleedLights[i].base * bleedMult;
@@ -7353,16 +7378,10 @@
 
     // Subtle screen bounce light for Cinema 2 dome without breaking theatre darkness
     if (sx.screenBounceLight) {
-      let bass = 0;
+      let bass = bassLive;
       const nowSec = performance.now() * 0.001;
-      if (insideHall && sx.isPlaying && sx.audioEngine && sx.audioEngine.analyser && sx.audioEngine.freqData) {
-        sx.audioEngine.analyser.getByteFrequencyData(sx.audioEngine.freqData);
-        const fd = sx.audioEngine.freqData;
-        let bSum = 0;
-        for (let bi = 0; bi < 4 && bi < fd.length; bi++) bSum += fd[bi];
-        bass = bSum / (4 * 255);
-      } else if (insideHall && sx.isPlaying) {
-        bass = 0.25 + 0.15 * Math.sin(nowSec * 3.0);
+      if (!insideHall || !sx.isPlaying) {
+        bass = 0;
       }
 
       if (insideHall && isCustomActive) {
