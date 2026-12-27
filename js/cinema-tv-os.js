@@ -33,28 +33,15 @@
       posterFallback: 'assets/did-great-thumb.jpg',
       basePoster: 'assets/viev-hero-banner.jpg?v=2',
       hasSeriesPage: true,
-      seriesTagline: 'VIEV + ORIGINAL BOOKLET  ·  SCREENX 270°  ·  DOLBY ATMOS',
-      seriesDesc: 'A personal story told in chapters — Prologue, voices & ScreenX panoramic cinema. More chapters arriving soon.',
       episodes: [
         {
           id: 'did_great_do_again_ch1',
-          epNum: 'CHAPTER 01',
           title: 'My Safy’s Hands',
           subtitle: 'Intro, Prologue & Version One · ScreenX 270°',
           duration: '03:00',
           thumb: 'assets/did-great-thumb.jpg',
           playable: true,
           addedAt: '27 Dec 2026 · 12:27 AM'
-        },
-        {
-          id: 'did_great_do_again_ch2',
-          epNum: 'CHAPTER 02',
-          title: 'Upcoming Chapter',
-          subtitle: 'Next Episode Coming Soon · Stay Tuned',
-          duration: 'Soon',
-          thumb: '',
-          playable: false,
-          addedAt: 'Coming Soon'
         }
       ],
       skipFrameExtract: true,
@@ -574,6 +561,7 @@
       activeShow: null,
       openSeriesId: null,
       seriesSlideT: 0,
+      seriesScrollY: 0,
       seriesFocus: 'play',
       seriesEpIdx: 0
     };
@@ -764,8 +752,12 @@
         return true;
       }
       if (keyCode === 'ArrowUp' || keyCode === 'KeyW') {
-        if (st.seriesFocus === 'ep_0' || st.seriesFocus === 'ep_1') {
-          st.seriesFocus = 'play';
+        if (st.seriesFocus === 'ep') {
+          if (st.seriesEpIdx > 0) {
+            st.seriesEpIdx--;
+          } else {
+            st.seriesFocus = 'play';
+          }
           playTvSound('move');
         } else if (st.seriesFocus === 'play') {
           st.seriesFocus = 'back';
@@ -778,29 +770,24 @@
           st.seriesFocus = 'play';
           playTvSound('move');
         } else if (st.seriesFocus === 'play' && eps.length > 0) {
-          st.seriesFocus = 'ep_0';
+          st.seriesFocus = 'ep';
           st.seriesEpIdx = 0;
+          playTvSound('move');
+        } else if (st.seriesFocus === 'ep' && st.seriesEpIdx < eps.length - 1) {
+          st.seriesEpIdx++;
           playTvSound('move');
         }
         return true;
       }
       if (keyCode === 'ArrowLeft' || keyCode === 'KeyA') {
-        if (st.seriesFocus === 'ep_1') {
-          st.seriesFocus = 'ep_0';
-          st.seriesEpIdx = 0;
-          playTvSound('move');
-        } else if (st.seriesFocus === 'play') {
+        if (st.seriesFocus === 'play') {
           st.seriesFocus = 'back';
           playTvSound('move');
         }
         return true;
       }
       if (keyCode === 'ArrowRight' || keyCode === 'KeyD') {
-        if (st.seriesFocus === 'ep_0' && eps.length > 1) {
-          st.seriesFocus = 'ep_1';
-          st.seriesEpIdx = 1;
-          playTvSound('move');
-        } else if (st.seriesFocus === 'back') {
+        if (st.seriesFocus === 'back') {
           st.seriesFocus = 'play';
           playTvSound('move');
         }
@@ -809,8 +796,10 @@
       if (keyCode === 'Enter' || keyCode === 'Space') {
         if (st.seriesFocus === 'back') {
           closeSeriesPage(st);
-        } else if (st.seriesFocus === 'ep_1') {
-          playTvSound('move');
+        } else if (st.seriesFocus === 'ep') {
+          const ep = eps[st.seriesEpIdx];
+          if (ep && ep.playable) triggerSelectedShow(st, openSeries);
+          else playTvSound('move');
         } else {
           triggerSelectedShow(st, openSeries);
         }
@@ -952,7 +941,7 @@
         }
         if (r.kind === 'series_ep') {
           st.seriesEpIdx = r.epIdx;
-          st.seriesFocus = `ep_${r.epIdx}`;
+          st.seriesFocus = 'ep';
           if (r.ep && r.ep.playable) {
             triggerSelectedShow(st, r.show);
           } else {
@@ -1753,23 +1742,23 @@
       // Top Car-Headlights Hero Showcase Backdrop
       const sHeroSrc = heroCleanCanvas || (heroBannerImg.complete && heroBannerImg.naturalWidth > 0 ? heroBannerImg : null);
       if (sHeroSrc) {
-        const sHeroH = 560;
+        const sHeroH = 540;
         const bw = sHeroSrc.width || sHeroSrc.naturalWidth || 2000;
         const bh = sHeroSrc.height || sHeroSrc.naturalHeight || 750;
         const drawH = Math.min(sHeroH, SCREEN_W * (bh / bw));
-        ctx.drawImage(sHeroSrc, 0, 0, bw, bh, 0, 26, SCREEN_W, drawH);
+        ctx.drawImage(sHeroSrc, 0, 0, bw, bh, 0, 34, SCREEN_W, drawH);
       }
 
       // Smooth Pitch-Black Gradient Fade under Hero Artwork
-      const sHeroFade = ctx.createLinearGradient(0, 320, 0, 590);
+      const sHeroFade = ctx.createLinearGradient(0, 310, 0, 560);
       sHeroFade.addColorStop(0.0, 'rgba(0, 0, 0, 0.0)');
-      sHeroFade.addColorStop(0.55, 'rgba(0, 0, 0, 0.72)');
+      sHeroFade.addColorStop(0.55, 'rgba(0, 0, 0, 0.75)');
       sHeroFade.addColorStop(1.0, 'rgba(0, 0, 0, 1.0)');
       ctx.fillStyle = sHeroFade;
-      ctx.fillRect(0, 320, SCREEN_W, 270);
+      ctx.fillRect(0, 310, SCREEN_W, 250);
 
-      // Back to Base Glass Pill
-      const backX = 86, backY = 112, backW = 196, backH = 46;
+      // Back to Base Glass Pill placed cleanly at top-left (where clock used to be)
+      const backX = 86, backY = 44, backW = 196, backH = 46;
       const isBackFoc = st.seriesFocus === 'back';
       ctx.save();
       if (isBackFoc) {
@@ -1790,19 +1779,8 @@
       ctx.restore();
       st.hitRegions.push({ kind: 'series_back', x: backX, y: backY, w: backW, h: backH });
 
-      // Series Eyebrow, Description & Primary Play CTA
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#fde68a';
-      ctx.font = '700 17px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
-      ctx.fillText(seriesShow.seriesTagline || 'VIEV + ORIGINAL BOOKLET  ·  SCREENX 270°', 86, 446);
-
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.80)';
-      ctx.font = '500 22px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
-      ctx.fillText(seriesShow.seriesDesc || 'Real chapters in 270° ScreenX cinema. More chapters arriving soon.', 86, 486);
-
-      // Play Chapter 1 Liquid Glass CTA
-      const playX = 86, playY = 524, playW = 286, playH = 58;
+      // Play Chapter 1 Liquid Glass CTA (spacious vertical gap above cards)
+      const playX = 140, playY = 492, playW = 286, playH = 58;
       const isPlayFoc = st.seriesFocus === 'play';
       ctx.save();
       if (isPlayFoc) {
@@ -1822,142 +1800,133 @@
       ctx.fillStyle = isPlayFoc ? '#160e05' : '#ffffff';
       ctx.font = '700 21px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
       ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
       ctx.fillText('▶   Play Chapter 1', playX + playW * 0.5, playY + playH * 0.5 + 1);
       ctx.restore();
       st.hitRegions.push({ kind: 'series_play', show: seriesShow, x: playX, y: playY, w: playW, h: playH });
 
-      // Status Pill next to Play button
-      const badgeX = playX + playW + 20, badgeY = playY, badgeW = 282, badgeH = playH;
-      ctx.save();
-      roundRectPath(ctx, badgeX, badgeY, badgeW, badgeH, 29);
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
-      ctx.lineWidth = 1.2;
-      ctx.stroke();
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
-      ctx.font = '600 18px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('1 Chapter Live · More Soon', badgeX + badgeW * 0.5, badgeY + badgeH * 0.5 + 1);
-      ctx.restore();
-
-      // Episodes & Chapters Section Header
-      ctx.textAlign = 'left';
-      ctx.fillStyle = '#f8fafc';
-      ctx.font = '700 28px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
-      ctx.fillText('Episodes & Chapters', 86, 628);
-
-      ctx.textAlign = 'right';
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.50)';
-      ctx.font = '600 19px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
-      ctx.fillText('Booklet Series · ScreenX 270°', SCREEN_W - 86, 628);
-
-      // Episode Cards Row
+      // Vertical Episode Cards Stack (spacious 98px gap below Play button, no extra headings)
       const eps = Array.isArray(seriesShow.episodes) ? seriesShow.episodes : [];
-      const epW = 540, epH = 266, epGap = 38, epY = 660;
+      const sLeftPad = 140;
+      const sListW = SCREEN_W - 280;
+      const sStartY = 648;
+      const sRowH = 228;
+      const sRowGap = 28;
+      const sMaxScroll = Math.max(0, eps.length * (sRowH + sRowGap) - sRowGap - 380);
+      const sTargetScroll = Math.min(sMaxScroll, Math.max(0, st.seriesEpIdx) * (sRowH + sRowGap));
+      st.seriesScrollY += (sTargetScroll - st.seriesScrollY) * 0.18;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(sLeftPad - 44, 624, sListW + 88, SCREEN_H - 644);
+      ctx.clip();
+
       eps.forEach((ep, idx) => {
-        const epX = 86 + idx * (epW + epGap);
-        const isEpFoc = st.seriesFocus === `ep_${idx}`;
-        const esc = isEpFoc ? 1.03 : 1.0;
-        const dw = epW * esc;
-        const dh = epH * esc;
-        const dx = epX - (dw - epW) / 2;
-        const dy = epY - (dh - epH) / 2;
+        const ry = sStartY + idx * (sRowH + sRowGap) - st.seriesScrollY;
+        if (ry + sRowH < 600 || ry > SCREEN_H + 40) return;
+        const isEpFoc = st.seriesFocus === 'ep' && st.seriesEpIdx === idx;
+        const sc = isEpFoc ? 1.018 : 1.0;
+        const rw = sListW * sc;
+        const rx = sLeftPad - (rw - sListW) / 2;
+        const rh = sRowH * sc;
 
         ctx.save();
         if (isEpFoc) {
-          ctx.shadowColor = ep.playable ? 'rgba(255, 210, 140, 0.52)' : 'rgba(255, 255, 255, 0.22)';
-          ctx.shadowBlur = 32;
-        } else {
-          ctx.shadowColor = 'rgba(0, 0, 0, 0.75)';
-          ctx.shadowBlur = 16;
-          ctx.shadowOffsetY = 6;
+          ctx.shadowColor = 'rgba(255, 210, 140, 0.55)';
+          ctx.shadowBlur = 34;
+          ctx.shadowOffsetY = 12;
         }
-        roundRectPath(ctx, dx, dy, dw, dh, 14);
-        ctx.fillStyle = '#070709';
+        roundRectPath(ctx, rx, ry, rw, rh, 16);
+        ctx.fillStyle = isEpFoc ? 'rgba(16, 16, 18, 0.96)' : 'rgba(255, 255, 255, 0.05)';
         ctx.fill();
+        ctx.strokeStyle = isEpFoc ? '#fde68a' : 'rgba(255, 255, 255, 0.10)';
+        ctx.lineWidth = isEpFoc ? 3 : 1.2;
+        ctx.stroke();
         ctx.restore();
 
+        // Large 1.85:1 Left Episode Thumbnail
+        const thumbH = rh - 32;
+        const thumbW = Math.round(thumbH * 1.85);
+        const tx = rx + 18;
+        const ty = ry + 16;
         ctx.save();
-        roundRectPath(ctx, dx, dy, dw, dh, 14);
+        roundRectPath(ctx, tx, ty, thumbW, thumbH, 10);
         ctx.clip();
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(tx, ty, thumbW, thumbH);
         const epImg = ep.thumb ? episodeThumbCache[ep.id] : null;
         if (epImg && epImg.complete && epImg.naturalWidth > 0) {
           const swO = epImg.naturalWidth, shO = epImg.naturalHeight;
-          const imgA = swO / shO, boxA = dw / dh;
+          const imgA = swO / shO, boxA = thumbW / thumbH;
           let sx = 0, sy = 0, sw = swO, sh = shO;
           if (imgA > boxA) { sw = shO * boxA; sx = (swO - sw) / 2; }
           else { sh = swO / boxA; sy = (shO - sh) / 2; }
           ctx.globalAlpha = isEpFoc ? 1.0 : 0.88;
-          ctx.drawImage(epImg, sx, sy, sw, sh, dx, dy, dw, dh);
+          ctx.drawImage(epImg, sx, sy, sw, sh, tx, ty, thumbW, thumbH);
           ctx.globalAlpha = 1.0;
-        } else {
-          const soonGrad = ctx.createLinearGradient(dx, dy, dx + dw, dy + dh);
-          soonGrad.addColorStop(0.0, 'rgba(24, 20, 16, 0.96)');
-          soonGrad.addColorStop(1.0, 'rgba(10, 10, 14, 0.98)');
-          ctx.fillStyle = soonGrad;
-          ctx.fillRect(dx, dy, dw, dh);
-          ctx.textAlign = 'center';
-          ctx.fillStyle = 'rgba(253, 230, 138, 0.82)';
-          ctx.font = '700 20px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
-          ctx.fillText(ep.epNum, dx + dw * 0.5, dy + dh * 0.42);
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.58)';
-          ctx.font = '600 26px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
-          ctx.fillText('Coming Soon', dx + dw * 0.5, dy + dh * 0.58);
         }
         ctx.restore();
 
-        ctx.save();
-        roundRectPath(ctx, dx, dy, dw, dh, 14);
-        ctx.strokeStyle = isEpFoc
-          ? (ep.playable ? '#fde68a' : 'rgba(255, 255, 255, 0.45)')
-          : 'rgba(255, 255, 255, 0.14)';
-        ctx.lineWidth = isEpFoc ? 3.2 : 1.4;
-        ctx.stroke();
-        ctx.restore();
-
-        // Below-Card Episode Labels
+        // Episode Title & Subtitle beside large thumbnail
+        const textX = tx + thumbW + 48;
         ctx.textAlign = 'left';
-        ctx.fillStyle = ep.playable ? '#ffffff' : 'rgba(255, 255, 255, 0.58)';
-        ctx.font = '700 23px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
-        ctx.fillText(`${ep.epNum}  ·  ${ep.title}`, dx + 2, dy + dh + 28);
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '700 34px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+        ctx.fillText(ep.title, textX, ry + rh * 0.37);
 
-        ctx.fillStyle = ep.playable ? '#fde68a' : 'rgba(255, 255, 255, 0.42)';
-        ctx.font = '600 17px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
-        ctx.fillText(`${ep.subtitle}  ·  ${ep.duration}`, dx + 2, dy + dh + 58);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+        ctx.font = '600 21px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+        ctx.fillText(`${ep.subtitle}  ·  ${ep.duration}`, textX, ry + rh * 0.65);
 
-        st.hitRegions.push({ kind: 'series_ep', epIdx: idx, ep, show: seriesShow, x: dx, y: dy, w: dw, h: dh + 68 });
+        // Right-aligned Release Date & Watch Prompt
+        ctx.textAlign = 'right';
+        ctx.fillStyle = isEpFoc ? '#fde68a' : 'rgba(255, 255, 255, 0.85)';
+        ctx.font = '700 22px "Courier New", monospace';
+        ctx.fillText(ep.addedAt || '', rx + rw - 38, ry + rh * 0.39);
+
+        ctx.fillStyle = isEpFoc ? '#fde68a' : 'rgba(255, 255, 255, 0.55)';
+        ctx.font = '700 18px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+        ctx.fillText('▶  Play Episode', rx + rw - 38, ry + rh * 0.65);
+
+        st.hitRegions.push({ kind: 'series_ep', epIdx: idx, ep, show: seriesShow, x: rx, y: ry, w: rw, h: rh });
       });
 
       ctx.restore();
+      ctx.restore();
     }
 
-    // Floating Top Header ("VIEV +" top-right + Date/Time top-left) cleanly readable over Hero Banner
-    const topScrim = ctx.createLinearGradient(0, 0, 0, 128);
-    topScrim.addColorStop(0.0, 'rgba(0, 0, 0, 0.72)');
-    topScrim.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
-    ctx.fillStyle = topScrim;
-    ctx.fillRect(0, 0, SCREEN_W, 128);
+    // Floating Top Header ("VIEV +" top-right + Date/Time top-left) hidden cleanly on Series Page
+    if (st.seriesSlideT < 0.98) {
+      ctx.save();
+      ctx.globalAlpha = (1 - st.seriesSlideT) * st.masterFade;
+      const topScrim = ctx.createLinearGradient(0, 0, 0, 128);
+      topScrim.addColorStop(0.0, 'rgba(0, 0, 0, 0.72)');
+      topScrim.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
+      ctx.fillStyle = topScrim;
+      ctx.fillRect(0, 0, SCREEN_W, 128);
 
-    ctx.textBaseline = 'middle';
-    ctx.textAlign = 'right';
-    ctx.fillStyle = '#ffffff';
-    ctx.font = `600 50px ${DISPLAY_FONT_FAMILY}`;
-    ctx.fillText('V I E V', SCREEN_W - 118, 66);
-    ctx.save();
-    ctx.shadowColor = `rgba(${r1}, ${g1}, ${b1}, 0.95)`;
-    ctx.shadowBlur = 18;
-    ctx.fillStyle = `rgb(${r1}, ${g1}, ${b1})`;
-    ctx.font = `600 54px ${DISPLAY_FONT_FAMILY}`;
-    ctx.fillText('+', SCREEN_W - 72, 65);
-    ctx.restore();
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `600 50px ${DISPLAY_FONT_FAMILY}`;
+      ctx.fillText('V I E V', SCREEN_W - 118, 66);
+      ctx.save();
+      ctx.shadowColor = `rgba(${r1}, ${g1}, ${b1}, 0.95)`;
+      ctx.shadowBlur = 18;
+      ctx.fillStyle = `rgb(${r1}, ${g1}, ${b1})`;
+      ctx.font = `600 54px ${DISPLAY_FONT_FAMILY}`;
+      ctx.fillText('+', SCREEN_W - 72, 65);
+      ctx.restore();
 
-    const nowDate = new Date();
-    const clockStr = formatWatchedDate(nowDate.getTime());
-    ctx.textAlign = 'left';
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.68)';
-    ctx.font = '600 22px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
-    ctx.fillText(clockStr, 86, 66);
+      const nowDate = new Date();
+      const clockStr = formatWatchedDate(nowDate.getTime());
+      ctx.textAlign = 'left';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.68)';
+      ctx.font = '600 22px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+      ctx.fillText(clockStr, 86, 66);
+      ctx.restore();
+    }
 
     // Subtle bottom fade vignette behind Home | Base capsule
     const botScrim = ctx.createLinearGradient(0, SCREEN_H - 145, 0, SCREEN_H);
@@ -2090,7 +2059,9 @@
       }
       ctx.restore();
     }
-    st.hitRegions.push({ kind: 'power', x: SCREEN_W - 260, y: 24, w: 210, h: 78 });
+    if (!st.openSeriesId) {
+      st.hitRegions.push({ kind: 'power', x: SCREEN_W - 260, y: 24, w: 210, h: 78 });
+    }
 
     // If a show is currently buffering before first decoded frame, draw sleek loading bar overlay
     if (st.mode === 'loading' && st.activeShow) {
