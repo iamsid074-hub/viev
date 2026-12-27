@@ -33,15 +33,15 @@
       posterFallback: 'assets/did-great-thumb.jpg',
       basePoster: 'assets/viev-hero-banner.jpg?v=2',
       hasSeriesPage: true,
+      seasons: [1],
       episodes: [
         {
           id: 'did_great_do_again_ch1',
+          epBadge: 'ep1',
           title: 'My Safy’s Hands',
-          subtitle: 'Intro, Prologue & Version One · ScreenX 270°',
-          duration: '03:00',
+          duration: '3min 2sec',
           thumb: 'assets/did-great-thumb.jpg',
-          playable: true,
-          addedAt: '27 Dec 2026 · 12:27 AM'
+          playable: true
         }
       ],
       skipFrameExtract: true,
@@ -562,8 +562,10 @@
       openSeriesId: null,
       seriesSlideT: 0,
       seriesScrollY: 0,
-      seriesFocus: 'play',
-      seriesEpIdx: 0
+      seriesFocus: 'ep',
+      seriesEpIdx: 0,
+      seriesSeason: 1,
+      seasonMenuOpen: false
     };
   }
 
@@ -703,14 +705,17 @@
   function openSeriesPage(st, showId) {
     if (!st) return;
     st.openSeriesId = showId || 'did_great_do_again';
-    st.seriesFocus = 'play';
+    st.seriesFocus = 'ep';
     st.seriesEpIdx = 0;
+    st.seriesSeason = 1;
+    st.seasonMenuOpen = false;
     playTvSound('select');
   }
 
   function closeSeriesPage(st) {
     if (!st || !st.openSeriesId) return;
     st.openSeriesId = null;
+    st.seasonMenuOpen = false;
     playTvSound('move');
   }
 
@@ -744,7 +749,12 @@
     if (openSeries) {
       const eps = Array.isArray(openSeries.episodes) ? openSeries.episodes : [];
       if (keyCode === 'Escape' || keyCode === 'Backspace') {
-        closeSeriesPage(st);
+        if (st.seasonMenuOpen) {
+          st.seasonMenuOpen = false;
+          playTvSound('move');
+        } else {
+          closeSeriesPage(st);
+        }
         return true;
       }
       if (keyCode === 'KeyP') {
@@ -756,20 +766,22 @@
           if (st.seriesEpIdx > 0) {
             st.seriesEpIdx--;
           } else {
-            st.seriesFocus = 'play';
+            st.seriesFocus = 'season';
           }
           playTvSound('move');
-        } else if (st.seriesFocus === 'play') {
+        } else if (st.seriesFocus === 'season') {
           st.seriesFocus = 'back';
+          st.seasonMenuOpen = false;
           playTvSound('move');
         }
         return true;
       }
       if (keyCode === 'ArrowDown' || keyCode === 'KeyS') {
         if (st.seriesFocus === 'back') {
-          st.seriesFocus = 'play';
+          st.seriesFocus = 'season';
           playTvSound('move');
-        } else if (st.seriesFocus === 'play' && eps.length > 0) {
+        } else if (st.seriesFocus === 'season' && eps.length > 0) {
+          st.seasonMenuOpen = false;
           st.seriesFocus = 'ep';
           st.seriesEpIdx = 0;
           playTvSound('move');
@@ -780,7 +792,8 @@
         return true;
       }
       if (keyCode === 'ArrowLeft' || keyCode === 'KeyA') {
-        if (st.seriesFocus === 'play') {
+        if (st.seriesFocus === 'season') {
+          st.seasonMenuOpen = false;
           st.seriesFocus = 'back';
           playTvSound('move');
         }
@@ -788,7 +801,7 @@
       }
       if (keyCode === 'ArrowRight' || keyCode === 'KeyD') {
         if (st.seriesFocus === 'back') {
-          st.seriesFocus = 'play';
+          st.seriesFocus = 'season';
           playTvSound('move');
         }
         return true;
@@ -796,12 +809,13 @@
       if (keyCode === 'Enter' || keyCode === 'Space') {
         if (st.seriesFocus === 'back') {
           closeSeriesPage(st);
-        } else if (st.seriesFocus === 'ep') {
-          const ep = eps[st.seriesEpIdx];
+        } else if (st.seriesFocus === 'season') {
+          st.seasonMenuOpen = !st.seasonMenuOpen;
+          playTvSound('select');
+        } else {
+          const ep = eps[st.seriesEpIdx] || eps[0];
           if (ep && ep.playable) triggerSelectedShow(st, openSeries);
           else playTvSound('move');
-        } else {
-          triggerSelectedShow(st, openSeries);
         }
         return true;
       }
@@ -934,12 +948,21 @@
           closeSeriesPage(st);
           return true;
         }
-        if (r.kind === 'series_play') {
-          st.seriesFocus = 'play';
-          triggerSelectedShow(st, r.show);
+        if (r.kind === 'series_season') {
+          st.seriesFocus = 'season';
+          st.seasonMenuOpen = !st.seasonMenuOpen;
+          playTvSound('select');
+          return true;
+        }
+        if (r.kind === 'series_season_opt') {
+          st.seriesSeason = r.season || 1;
+          st.seasonMenuOpen = false;
+          st.seriesFocus = 'ep';
+          playTvSound('select');
           return true;
         }
         if (r.kind === 'series_ep') {
+          st.seasonMenuOpen = false;
           st.seriesEpIdx = r.epIdx;
           st.seriesFocus = 'ep';
           if (r.ep && r.ep.playable) {
@@ -1779,33 +1802,61 @@
       ctx.restore();
       st.hitRegions.push({ kind: 'series_back', x: backX, y: backY, w: backW, h: backH });
 
-      // Play Chapter 1 Liquid Glass CTA (spacious vertical gap above cards)
-      const playX = 140, playY = 492, playW = 286, playH = 58;
-      const isPlayFoc = st.seriesFocus === 'play';
+      // Season Selector Option Pill (currently Season 1)
+      const seaX = 140, seaY = 492, seaW = 216, seaH = 54;
+      const isSeaFoc = st.seriesFocus === 'season' || st.seasonMenuOpen;
       ctx.save();
-      if (isPlayFoc) {
-        ctx.shadowColor = 'rgba(255, 200, 120, 0.60)';
-        ctx.shadowBlur = 32;
-        ctx.shadowOffsetY = 8;
+      if (isSeaFoc) {
+        ctx.shadowColor = 'rgba(255, 200, 120, 0.45)';
+        ctx.shadowBlur = 26;
+        ctx.shadowOffsetY = 6;
       }
-      roundRectPath(ctx, playX, playY, playW, playH, 29);
-      const ctaGrad = ctx.createLinearGradient(playX, playY, playX + playW, playY + playH);
-      ctaGrad.addColorStop(0.0, isPlayFoc ? 'rgba(255, 214, 140, 0.94)' : 'rgba(255, 255, 255, 0.16)');
-      ctaGrad.addColorStop(1.0, isPlayFoc ? 'rgba(245, 172, 92, 0.92)' : 'rgba(255, 255, 255, 0.08)');
-      ctx.fillStyle = ctaGrad;
+      roundRectPath(ctx, seaX, seaY, seaW, seaH, 27);
+      const seaGrad = ctx.createLinearGradient(seaX, seaY, seaX, seaY + seaH);
+      seaGrad.addColorStop(0.0, isSeaFoc ? 'rgba(255, 255, 255, 0.24)' : 'rgba(255, 255, 255, 0.14)');
+      seaGrad.addColorStop(1.0, isSeaFoc ? 'rgba(255, 255, 255, 0.11)' : 'rgba(255, 255, 255, 0.06)');
+      ctx.fillStyle = seaGrad;
       ctx.fill();
-      ctx.strokeStyle = isPlayFoc ? '#fff3d1' : 'rgba(255, 255, 255, 0.28)';
-      ctx.lineWidth = isPlayFoc ? 2.5 : 1.4;
+      ctx.strokeStyle = isSeaFoc ? '#fde68a' : 'rgba(255, 255, 255, 0.24)';
+      ctx.lineWidth = isSeaFoc ? 2.2 : 1.3;
       ctx.stroke();
-      ctx.fillStyle = isPlayFoc ? '#160e05' : '#ffffff';
-      ctx.font = '700 21px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `600 21px ${DISPLAY_FONT_FAMILY}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('▶   Play Chapter 1', playX + playW * 0.5, playY + playH * 0.5 + 1);
+      ctx.fillText(`Season ${st.seriesSeason || 1}   ▾`, seaX + seaW * 0.5, seaY + seaH * 0.5 + 1);
       ctx.restore();
-      st.hitRegions.push({ kind: 'series_play', show: seriesShow, x: playX, y: playY, w: playW, h: playH });
+      st.hitRegions.push({ kind: 'series_season', x: seaX, y: seaY, w: seaW, h: seaH });
 
-      // Vertical Episode Cards Stack (spacious 98px gap below Play button, no extra headings)
+      // Optional Season Dropdown Menu when toggled open
+      if (st.seasonMenuOpen) {
+        const seasonsList = Array.isArray(seriesShow.seasons) && seriesShow.seasons.length ? seriesShow.seasons : [1];
+        const optH = 48;
+        const menuY = seaY + seaH + 10;
+        const menuH = seasonsList.length * optH + 12;
+        ctx.save();
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.78)';
+        ctx.shadowBlur = 24;
+        roundRectPath(ctx, seaX, menuY, seaW, menuH, 18);
+        ctx.fillStyle = 'rgba(18, 18, 22, 0.96)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(253, 230, 138, 0.45)';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        seasonsList.forEach((sNum, sIdx) => {
+          const oy = menuY + 6 + sIdx * optH;
+          const active = (st.seriesSeason || 1) === sNum;
+          ctx.fillStyle = active ? '#fde68a' : '#ffffff';
+          ctx.font = `600 19px ${DISPLAY_FONT_FAMILY}`;
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(active ? `✓   Season ${sNum}` : `     Season ${sNum}`, seaX + 22, oy + optH * 0.5);
+          st.hitRegions.push({ kind: 'series_season_opt', season: sNum, x: seaX, y: oy, w: seaW, h: optH });
+        });
+        ctx.restore();
+      }
+
+      // Vertical Episode Cards Stack (spacious gap below Season option, clean minimal details)
       const eps = Array.isArray(seriesShow.episodes) ? seriesShow.episodes : [];
       const sLeftPad = 140;
       const sListW = SCREEN_W - 280;
@@ -1867,7 +1918,7 @@
         }
         ctx.restore();
 
-        // Episode Title & Subtitle beside large thumbnail
+        // Episode Title + Clean Duration Only (`3min 2sec`)
         const textX = tx + thumbW + 48;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
@@ -1875,19 +1926,15 @@
         ctx.font = '700 34px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
         ctx.fillText(ep.title, textX, ry + rh * 0.37);
 
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
-        ctx.font = '600 21px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
-        ctx.fillText(`${ep.subtitle}  ·  ${ep.duration}`, textX, ry + rh * 0.65);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.68)';
+        ctx.font = '600 22px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+        ctx.fillText(ep.duration || '', textX, ry + rh * 0.65);
 
-        // Right-aligned Release Date & Watch Prompt
+        // Large Medium-Bold "ep1" on Right Side
         ctx.textAlign = 'right';
-        ctx.fillStyle = isEpFoc ? '#fde68a' : 'rgba(255, 255, 255, 0.85)';
-        ctx.font = '700 22px "Courier New", monospace';
-        ctx.fillText(ep.addedAt || '', rx + rw - 38, ry + rh * 0.39);
-
-        ctx.fillStyle = isEpFoc ? '#fde68a' : 'rgba(255, 255, 255, 0.55)';
-        ctx.font = '700 18px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
-        ctx.fillText('▶  Play Episode', rx + rw - 38, ry + rh * 0.65);
+        ctx.fillStyle = isEpFoc ? '#fde68a' : 'rgba(255, 255, 255, 0.72)';
+        ctx.font = `600 58px ${DISPLAY_FONT_FAMILY}`;
+        ctx.fillText(ep.epBadge || `ep${idx + 1}`, rx + rw - 44, ry + rh * 0.50);
 
         st.hitRegions.push({ kind: 'series_ep', epIdx: idx, ep, show: seriesShow, x: rx, y: ry, w: rw, h: rh });
       });
