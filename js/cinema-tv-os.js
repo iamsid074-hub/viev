@@ -31,6 +31,32 @@
       src: 'assets/audio/did_great_intro.mp3',
       fallbackSrc: 'video/WhatsApp%20Video%202026-12-15%20at%203.29.08%20AM.mp4',
       posterFallback: 'assets/did-great-thumb.jpg',
+      basePoster: 'assets/viev-hero-banner.jpg?v=2',
+      hasSeriesPage: true,
+      seriesTagline: 'VIEV + ORIGINAL BOOKLET  ·  SCREENX 270°  ·  DOLBY ATMOS',
+      seriesDesc: 'A personal story told in chapters — Prologue, voices & ScreenX panoramic cinema. More chapters arriving soon.',
+      episodes: [
+        {
+          id: 'did_great_do_again_ch1',
+          epNum: 'CHAPTER 01',
+          title: 'My Safy’s Hands',
+          subtitle: 'Intro, Prologue & Version One · ScreenX 270°',
+          duration: '03:00',
+          thumb: 'assets/did-great-thumb.jpg',
+          playable: true,
+          addedAt: '27 Dec 2026 · 12:27 AM'
+        },
+        {
+          id: 'did_great_do_again_ch2',
+          epNum: 'CHAPTER 02',
+          title: 'Upcoming Chapter',
+          subtitle: 'Next Episode Coming Soon · Stay Tuned',
+          duration: 'Soon',
+          thumb: '',
+          playable: false,
+          addedAt: 'Coming Soon'
+        }
+      ],
       skipFrameExtract: true,
       addedAt: '27 Dec 2026 · 12:27 AM',
       addedAtMs: Date.parse('2026-12-27T00:27:00+05:30'),
@@ -176,6 +202,8 @@
   // -------------------------------------------------------------------------
   const realThumbCache = {}; // showId -> HTMLCanvasElement
   const fallbackPosterCache = {};
+  const basePosterCache = {};
+  const episodeThumbCache = {};
 
   function boostRgb(r, g, b) {
     const max = Math.max(r, g, b);
@@ -221,6 +249,24 @@
       im.onload = () => { fallbackPosterCache[show.id] = im; };
       im.src = show.posterFallback;
       fallbackPosterCache[show.id] = im;
+    }
+    if (show.basePoster) {
+      const bm = new Image();
+      bm.crossOrigin = 'anonymous';
+      bm.onload = () => { basePosterCache[show.id] = bm; };
+      bm.src = show.basePoster;
+      basePosterCache[show.id] = bm;
+    }
+    if (Array.isArray(show.episodes)) {
+      show.episodes.forEach((ep) => {
+        if (ep && ep.thumb) {
+          const em = new Image();
+          em.crossOrigin = 'anonymous';
+          em.onload = () => { episodeThumbCache[ep.id] = em; };
+          em.src = ep.thumb;
+          episodeThumbCache[ep.id] = em;
+        }
+      });
     }
 
     if (show.skipFrameExtract) {
@@ -525,7 +571,11 @@
       glowY: 810,
       cardScales: {},
       hitRegions: [],
-      activeShow: null
+      activeShow: null,
+      openSeriesId: null,
+      seriesSlideT: 0,
+      seriesFocus: 'play',
+      seriesEpIdx: 0
     };
   }
 
@@ -657,6 +707,25 @@
     playTvSound('select');
   }
 
+  function getOpenSeries(st) {
+    if (!st || !st.openSeriesId) return null;
+    return BASE_CATALOG.find(s => s.id === st.openSeriesId) || null;
+  }
+
+  function openSeriesPage(st, showId) {
+    if (!st) return;
+    st.openSeriesId = showId || 'did_great_do_again';
+    st.seriesFocus = 'play';
+    st.seriesEpIdx = 0;
+    playTvSound('select');
+  }
+
+  function closeSeriesPage(st) {
+    if (!st || !st.openSeriesId) return;
+    st.openSeriesId = null;
+    playTvSound('move');
+  }
+
   function handleNavKey(st, keyCode) {
     if (!st) return false;
 
@@ -681,6 +750,74 @@
     }
 
     if (st.mode !== 'os') return false;
+
+    // Navigation inside Special Series Page (e.g. Did Great, Do Again)
+    const openSeries = getOpenSeries(st);
+    if (openSeries) {
+      const eps = Array.isArray(openSeries.episodes) ? openSeries.episodes : [];
+      if (keyCode === 'Escape' || keyCode === 'Backspace') {
+        closeSeriesPage(st);
+        return true;
+      }
+      if (keyCode === 'KeyP') {
+        powerOff(st);
+        return true;
+      }
+      if (keyCode === 'ArrowUp' || keyCode === 'KeyW') {
+        if (st.seriesFocus === 'ep_0' || st.seriesFocus === 'ep_1') {
+          st.seriesFocus = 'play';
+          playTvSound('move');
+        } else if (st.seriesFocus === 'play') {
+          st.seriesFocus = 'back';
+          playTvSound('move');
+        }
+        return true;
+      }
+      if (keyCode === 'ArrowDown' || keyCode === 'KeyS') {
+        if (st.seriesFocus === 'back') {
+          st.seriesFocus = 'play';
+          playTvSound('move');
+        } else if (st.seriesFocus === 'play' && eps.length > 0) {
+          st.seriesFocus = 'ep_0';
+          st.seriesEpIdx = 0;
+          playTvSound('move');
+        }
+        return true;
+      }
+      if (keyCode === 'ArrowLeft' || keyCode === 'KeyA') {
+        if (st.seriesFocus === 'ep_1') {
+          st.seriesFocus = 'ep_0';
+          st.seriesEpIdx = 0;
+          playTvSound('move');
+        } else if (st.seriesFocus === 'play') {
+          st.seriesFocus = 'back';
+          playTvSound('move');
+        }
+        return true;
+      }
+      if (keyCode === 'ArrowRight' || keyCode === 'KeyD') {
+        if (st.seriesFocus === 'ep_0' && eps.length > 1) {
+          st.seriesFocus = 'ep_1';
+          st.seriesEpIdx = 1;
+          playTvSound('move');
+        } else if (st.seriesFocus === 'back') {
+          st.seriesFocus = 'play';
+          playTvSound('move');
+        }
+        return true;
+      }
+      if (keyCode === 'Enter' || keyCode === 'Space') {
+        if (st.seriesFocus === 'back') {
+          closeSeriesPage(st);
+        } else if (st.seriesFocus === 'ep_1') {
+          playTvSound('move');
+        } else {
+          triggerSelectedShow(st, openSeries);
+        }
+        return true;
+      }
+      return true;
+    }
 
     if (keyCode === 'ArrowLeft' || keyCode === 'KeyA') {
       if (st.activeTab === 'home') {
@@ -769,7 +906,12 @@
       if (st.homeRowFocus === 2) {
         switchTab(st, st.navFocusIdx === 0 ? 'home' : 'base');
       } else {
-        triggerSelectedShow(st, getFocusedShow(st));
+        const focused = getFocusedShow(st);
+        if (st.activeTab === 'base' && focused && focused.hasSeriesPage) {
+          openSeriesPage(st, focused.id);
+        } else {
+          triggerSelectedShow(st, focused);
+        }
       }
       return true;
     }
@@ -799,6 +941,25 @@
           powerOff(st);
           return true;
         }
+        if (r.kind === 'series_back') {
+          closeSeriesPage(st);
+          return true;
+        }
+        if (r.kind === 'series_play') {
+          st.seriesFocus = 'play';
+          triggerSelectedShow(st, r.show);
+          return true;
+        }
+        if (r.kind === 'series_ep') {
+          st.seriesEpIdx = r.epIdx;
+          st.seriesFocus = `ep_${r.epIdx}`;
+          if (r.ep && r.ep.playable) {
+            triggerSelectedShow(st, r.show);
+          } else {
+            playTvSound('move');
+          }
+          return true;
+        }
         if (r.kind === 'hero') {
           const heroShow = BASE_CATALOG.find(s => s.id === 'did_great_do_again') || BASE_CATALOG[0];
           triggerSelectedShow(st, heroShow);
@@ -814,11 +975,16 @@
             st.homeRowFocus = r.row;
             if (r.row === 0) st.recentIdx = r.idx;
             else st.trendIdx = r.idx;
+            triggerSelectedShow(st, r.show);
           } else {
             st.homeRowFocus = 0;
             st.baseIdx = r.idx;
+            if (r.show && r.show.hasSeriesPage) {
+              openSeriesPage(st, r.show.id);
+            } else {
+              triggerSelectedShow(st, r.show);
+            }
           }
-          triggerSelectedShow(st, r.show);
           return true;
         }
       }
@@ -826,7 +992,22 @@
     return false;
   }
 
-  function drawThumbArtwork(ctx, show, dx, dy, dw, dh, alphaVal) {
+  function drawThumbArtwork(ctx, show, dx, dy, dw, dh, alphaVal, variant) {
+    if (variant === 'base') {
+      const bImg = basePosterCache[show.id];
+      if (bImg && bImg.complete && bImg.naturalWidth > 0) {
+        const bwOrig = bImg.naturalWidth;
+        const bhOrig = bImg.naturalHeight;
+        const fitScale = Math.min(dw / bwOrig, dh / bhOrig);
+        const rw = bwOrig * fitScale;
+        const rh = bhOrig * fitScale;
+        ctx.save();
+        ctx.globalAlpha = alphaVal;
+        ctx.drawImage(bImg, 0, 0, bwOrig, bhOrig, dx + (dw - rw) * 0.5, dy + (dh - rh) * 0.5, rw, rh);
+        ctx.restore();
+        return true;
+      }
+    }
     const thumbCanvas = realThumbCache[show.id];
     const fallbackImg = fallbackPosterCache[show.id];
     const source = thumbCanvas || (fallbackImg && fallbackImg.complete && fallbackImg.naturalWidth > 0 ? fallbackImg : null);
@@ -1520,7 +1701,7 @@
         ctx.clip();
         ctx.fillStyle = '#000000';
         ctx.fillRect(tx, ty, thumbW, thumbH);
-        drawThumbArtwork(ctx, sh, tx, ty, thumbW, thumbH, isFoc ? 1.0 : 0.85);
+        drawThumbArtwork(ctx, sh, tx, ty, thumbW, thumbH, isFoc ? 1.0 : 0.85, 'base');
         ctx.restore();
 
         // Show Title + Subtitle with generous spacing from the left image
@@ -1550,6 +1731,204 @@
       });
 
       ctx.restore();
+      ctx.restore();
+    }
+
+    // -----------------------------------------------------------------------
+    // SPECIAL SERIES SHOWCASE PAGE (e.g. Did Great, Do Again — Chapters Hub)
+    // -----------------------------------------------------------------------
+    const seriesTarget = st.openSeriesId ? 1 : 0;
+    st.seriesSlideT += (seriesTarget - st.seriesSlideT) * 0.16;
+    const seriesShow = getOpenSeries(st) || BASE_CATALOG.find(s => s.id === 'did_great_do_again');
+    if (st.seriesSlideT > 0.02 && seriesShow) {
+      if (st.seriesSlideT > 0.35) {
+        st.hitRegions = [];
+      }
+      ctx.save();
+      ctx.globalAlpha = st.seriesSlideT * st.masterFade;
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+      ctx.translate((1 - st.seriesSlideT) * 140, 0);
+
+      // Top Car-Headlights Hero Showcase Backdrop
+      const sHeroSrc = heroCleanCanvas || (heroBannerImg.complete && heroBannerImg.naturalWidth > 0 ? heroBannerImg : null);
+      if (sHeroSrc) {
+        const sHeroH = 560;
+        const bw = sHeroSrc.width || sHeroSrc.naturalWidth || 2000;
+        const bh = sHeroSrc.height || sHeroSrc.naturalHeight || 750;
+        const drawH = Math.min(sHeroH, SCREEN_W * (bh / bw));
+        ctx.drawImage(sHeroSrc, 0, 0, bw, bh, 0, 26, SCREEN_W, drawH);
+      }
+
+      // Smooth Pitch-Black Gradient Fade under Hero Artwork
+      const sHeroFade = ctx.createLinearGradient(0, 320, 0, 590);
+      sHeroFade.addColorStop(0.0, 'rgba(0, 0, 0, 0.0)');
+      sHeroFade.addColorStop(0.55, 'rgba(0, 0, 0, 0.72)');
+      sHeroFade.addColorStop(1.0, 'rgba(0, 0, 0, 1.0)');
+      ctx.fillStyle = sHeroFade;
+      ctx.fillRect(0, 320, SCREEN_W, 270);
+
+      // Back to Base Glass Pill
+      const backX = 86, backY = 112, backW = 196, backH = 46;
+      const isBackFoc = st.seriesFocus === 'back';
+      ctx.save();
+      if (isBackFoc) {
+        ctx.shadowColor = 'rgba(255, 210, 140, 0.55)';
+        ctx.shadowBlur = 22;
+      }
+      roundRectPath(ctx, backX, backY, backW, backH, backH / 2);
+      ctx.fillStyle = isBackFoc ? 'rgba(255, 210, 140, 0.24)' : 'rgba(255, 255, 255, 0.10)';
+      ctx.fill();
+      ctx.strokeStyle = isBackFoc ? '#fde68a' : 'rgba(255, 255, 255, 0.24)';
+      ctx.lineWidth = isBackFoc ? 2.4 : 1.2;
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '600 19px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('←  Back to Base', backX + backW * 0.5, backY + backH * 0.5 + 1);
+      ctx.restore();
+      st.hitRegions.push({ kind: 'series_back', x: backX, y: backY, w: backW, h: backH });
+
+      // Series Eyebrow, Description & Primary Play CTA
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#fde68a';
+      ctx.font = '700 17px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+      ctx.fillText(seriesShow.seriesTagline || 'VIEV + ORIGINAL BOOKLET  ·  SCREENX 270°', 86, 446);
+
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.80)';
+      ctx.font = '500 22px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+      ctx.fillText(seriesShow.seriesDesc || 'Real chapters in 270° ScreenX cinema. More chapters arriving soon.', 86, 486);
+
+      // Play Chapter 1 Liquid Glass CTA
+      const playX = 86, playY = 524, playW = 286, playH = 58;
+      const isPlayFoc = st.seriesFocus === 'play';
+      ctx.save();
+      if (isPlayFoc) {
+        ctx.shadowColor = 'rgba(255, 200, 120, 0.60)';
+        ctx.shadowBlur = 32;
+        ctx.shadowOffsetY = 8;
+      }
+      roundRectPath(ctx, playX, playY, playW, playH, 29);
+      const ctaGrad = ctx.createLinearGradient(playX, playY, playX + playW, playY + playH);
+      ctaGrad.addColorStop(0.0, isPlayFoc ? 'rgba(255, 214, 140, 0.94)' : 'rgba(255, 255, 255, 0.16)');
+      ctaGrad.addColorStop(1.0, isPlayFoc ? 'rgba(245, 172, 92, 0.92)' : 'rgba(255, 255, 255, 0.08)');
+      ctx.fillStyle = ctaGrad;
+      ctx.fill();
+      ctx.strokeStyle = isPlayFoc ? '#fff3d1' : 'rgba(255, 255, 255, 0.28)';
+      ctx.lineWidth = isPlayFoc ? 2.5 : 1.4;
+      ctx.stroke();
+      ctx.fillStyle = isPlayFoc ? '#160e05' : '#ffffff';
+      ctx.font = '700 21px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('▶   Play Chapter 1', playX + playW * 0.5, playY + playH * 0.5 + 1);
+      ctx.restore();
+      st.hitRegions.push({ kind: 'series_play', show: seriesShow, x: playX, y: playY, w: playW, h: playH });
+
+      // Status Pill next to Play button
+      const badgeX = playX + playW + 20, badgeY = playY, badgeW = 282, badgeH = playH;
+      ctx.save();
+      roundRectPath(ctx, badgeX, badgeY, badgeW, badgeH, 29);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+      ctx.font = '600 18px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('1 Chapter Live · More Soon', badgeX + badgeW * 0.5, badgeY + badgeH * 0.5 + 1);
+      ctx.restore();
+
+      // Episodes & Chapters Section Header
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '700 28px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+      ctx.fillText('Episodes & Chapters', 86, 628);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.50)';
+      ctx.font = '600 19px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+      ctx.fillText('Booklet Series · ScreenX 270°', SCREEN_W - 86, 628);
+
+      // Episode Cards Row
+      const eps = Array.isArray(seriesShow.episodes) ? seriesShow.episodes : [];
+      const epW = 540, epH = 266, epGap = 38, epY = 660;
+      eps.forEach((ep, idx) => {
+        const epX = 86 + idx * (epW + epGap);
+        const isEpFoc = st.seriesFocus === `ep_${idx}`;
+        const esc = isEpFoc ? 1.03 : 1.0;
+        const dw = epW * esc;
+        const dh = epH * esc;
+        const dx = epX - (dw - epW) / 2;
+        const dy = epY - (dh - epH) / 2;
+
+        ctx.save();
+        if (isEpFoc) {
+          ctx.shadowColor = ep.playable ? 'rgba(255, 210, 140, 0.52)' : 'rgba(255, 255, 255, 0.22)';
+          ctx.shadowBlur = 32;
+        } else {
+          ctx.shadowColor = 'rgba(0, 0, 0, 0.75)';
+          ctx.shadowBlur = 16;
+          ctx.shadowOffsetY = 6;
+        }
+        roundRectPath(ctx, dx, dy, dw, dh, 14);
+        ctx.fillStyle = '#070709';
+        ctx.fill();
+        ctx.restore();
+
+        ctx.save();
+        roundRectPath(ctx, dx, dy, dw, dh, 14);
+        ctx.clip();
+        const epImg = ep.thumb ? episodeThumbCache[ep.id] : null;
+        if (epImg && epImg.complete && epImg.naturalWidth > 0) {
+          const swO = epImg.naturalWidth, shO = epImg.naturalHeight;
+          const imgA = swO / shO, boxA = dw / dh;
+          let sx = 0, sy = 0, sw = swO, sh = shO;
+          if (imgA > boxA) { sw = shO * boxA; sx = (swO - sw) / 2; }
+          else { sh = swO / boxA; sy = (shO - sh) / 2; }
+          ctx.globalAlpha = isEpFoc ? 1.0 : 0.88;
+          ctx.drawImage(epImg, sx, sy, sw, sh, dx, dy, dw, dh);
+          ctx.globalAlpha = 1.0;
+        } else {
+          const soonGrad = ctx.createLinearGradient(dx, dy, dx + dw, dy + dh);
+          soonGrad.addColorStop(0.0, 'rgba(24, 20, 16, 0.96)');
+          soonGrad.addColorStop(1.0, 'rgba(10, 10, 14, 0.98)');
+          ctx.fillStyle = soonGrad;
+          ctx.fillRect(dx, dy, dw, dh);
+          ctx.textAlign = 'center';
+          ctx.fillStyle = 'rgba(253, 230, 138, 0.82)';
+          ctx.font = '700 20px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+          ctx.fillText(ep.epNum, dx + dw * 0.5, dy + dh * 0.42);
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.58)';
+          ctx.font = '600 26px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+          ctx.fillText('Coming Soon', dx + dw * 0.5, dy + dh * 0.58);
+        }
+        ctx.restore();
+
+        ctx.save();
+        roundRectPath(ctx, dx, dy, dw, dh, 14);
+        ctx.strokeStyle = isEpFoc
+          ? (ep.playable ? '#fde68a' : 'rgba(255, 255, 255, 0.45)')
+          : 'rgba(255, 255, 255, 0.14)';
+        ctx.lineWidth = isEpFoc ? 3.2 : 1.4;
+        ctx.stroke();
+        ctx.restore();
+
+        // Below-Card Episode Labels
+        ctx.textAlign = 'left';
+        ctx.fillStyle = ep.playable ? '#ffffff' : 'rgba(255, 255, 255, 0.58)';
+        ctx.font = '700 23px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+        ctx.fillText(`${ep.epNum}  ·  ${ep.title}`, dx + 2, dy + dh + 28);
+
+        ctx.fillStyle = ep.playable ? '#fde68a' : 'rgba(255, 255, 255, 0.42)';
+        ctx.font = '600 17px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+        ctx.fillText(`${ep.subtitle}  ·  ${ep.duration}`, dx + 2, dy + dh + 58);
+
+        st.hitRegions.push({ kind: 'series_ep', epIdx: idx, ep, show: seriesShow, x: dx, y: dy, w: dw, h: dh + 68 });
+      });
+
       ctx.restore();
     }
 
@@ -1591,119 +1970,126 @@
     // -----------------------------------------------------------------------
     // Bottom Sliding Navigation Capsule — Apple Liquid Glass (Home | Base)
     // -----------------------------------------------------------------------
-    const navW = 316;
-    const navH = 66;
-    const navX = (SCREEN_W - navW) / 2;
-    const navY = SCREEN_H - 102;
-    const halfW = navW / 2;
+    if (st.seriesSlideT < 0.98) {
+      ctx.save();
+      ctx.globalAlpha = (1 - st.seriesSlideT) * st.masterFade;
+      const navW = 316;
+      const navH = 66;
+      const navX = (SCREEN_W - navW) / 2;
+      const navY = SCREEN_H - 102;
+      const halfW = navW / 2;
 
-    // 1. Ambient Elevation Shadow + Subtle Translucent Frosted Base
-    ctx.save();
-    ctx.shadowColor = st.homeRowFocus === 2 ? `rgba(${r1}, ${g1}, ${b1}, 0.34)` : 'rgba(0, 0, 0, 0.65)';
-    ctx.shadowBlur = st.homeRowFocus === 2 ? 28 : 22;
-    ctx.shadowOffsetY = 10;
-    roundRectPath(ctx, navX, navY, navW, navH, navH / 2);
-    const outerGlassGrad = ctx.createLinearGradient(navX, navY, navX, navY + navH);
-    outerGlassGrad.addColorStop(0.0, 'rgba(255, 255, 255, 0.14)');
-    outerGlassGrad.addColorStop(0.45, 'rgba(22, 24, 30, 0.52)');
-    outerGlassGrad.addColorStop(1.0, 'rgba(255, 255, 255, 0.08)');
-    ctx.fillStyle = outerGlassGrad;
-    ctx.fill();
-    ctx.restore();
+      // 1. Ambient Elevation Shadow + Subtle Translucent Frosted Base
+      ctx.save();
+      ctx.shadowColor = st.homeRowFocus === 2 ? `rgba(${r1}, ${g1}, ${b1}, 0.34)` : 'rgba(0, 0, 0, 0.65)';
+      ctx.shadowBlur = st.homeRowFocus === 2 ? 28 : 22;
+      ctx.shadowOffsetY = 10;
+      roundRectPath(ctx, navX, navY, navW, navH, navH / 2);
+      const outerGlassGrad = ctx.createLinearGradient(navX, navY, navX, navY + navH);
+      outerGlassGrad.addColorStop(0.0, 'rgba(255, 255, 255, 0.14)');
+      outerGlassGrad.addColorStop(0.45, 'rgba(22, 24, 30, 0.52)');
+      outerGlassGrad.addColorStop(1.0, 'rgba(255, 255, 255, 0.08)');
+      ctx.fillStyle = outerGlassGrad;
+      ctx.fill();
+      ctx.restore();
 
-    // 2. Curved Upper Specular Sheen inside Outer Glass Capsule
-    ctx.save();
-    roundRectPath(ctx, navX + 1, navY + 1, navW - 2, navH - 2, (navH - 2) / 2);
-    ctx.clip();
-    const outerDome = ctx.createLinearGradient(navX, navY, navX, navY + navH * 0.55);
-    outerDome.addColorStop(0.0, 'rgba(255, 255, 255, 0.16)');
-    outerDome.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
-    ctx.fillStyle = outerDome;
-    ctx.fillRect(navX, navY, navW, navH * 0.55);
-    ctx.restore();
+      // 2. Curved Upper Specular Sheen inside Outer Glass Capsule
+      ctx.save();
+      roundRectPath(ctx, navX + 1, navY + 1, navW - 2, navH - 2, (navH - 2) / 2);
+      ctx.clip();
+      const outerDome = ctx.createLinearGradient(navX, navY, navX, navY + navH * 0.55);
+      outerDome.addColorStop(0.0, 'rgba(255, 255, 255, 0.16)');
+      outerDome.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
+      ctx.fillStyle = outerDome;
+      ctx.fillRect(navX, navY, navW, navH * 0.55);
+      ctx.restore();
 
-    // 3. Outer Glass Caustic Edge Rim
-    ctx.save();
-    roundRectPath(ctx, navX, navY, navW, navH, navH / 2);
-    const outerRimGrad = ctx.createLinearGradient(navX, navY, navX + navW, navY + navH);
-    if (st.homeRowFocus === 2) {
-      outerRimGrad.addColorStop(0.0, 'rgba(255, 255, 255, 0.72)');
-      outerRimGrad.addColorStop(0.5, `rgba(${r1}, ${g1}, ${b1}, 0.85)`);
-      outerRimGrad.addColorStop(1.0, 'rgba(255, 255, 255, 0.55)');
-      ctx.lineWidth = 2.4;
-    } else {
-      outerRimGrad.addColorStop(0.0, 'rgba(255, 255, 255, 0.44)');
-      outerRimGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.10)');
-      outerRimGrad.addColorStop(1.0, 'rgba(255, 255, 255, 0.28)');
-      ctx.lineWidth = 1.5;
+      // 3. Outer Glass Caustic Edge Rim
+      ctx.save();
+      roundRectPath(ctx, navX, navY, navW, navH, navH / 2);
+      const outerRimGrad = ctx.createLinearGradient(navX, navY, navX + navW, navY + navH);
+      if (st.homeRowFocus === 2) {
+        outerRimGrad.addColorStop(0.0, 'rgba(255, 255, 255, 0.72)');
+        outerRimGrad.addColorStop(0.5, `rgba(${r1}, ${g1}, ${b1}, 0.85)`);
+        outerRimGrad.addColorStop(1.0, 'rgba(255, 255, 255, 0.55)');
+        ctx.lineWidth = 2.4;
+      } else {
+        outerRimGrad.addColorStop(0.0, 'rgba(255, 255, 255, 0.44)');
+        outerRimGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.10)');
+        outerRimGrad.addColorStop(1.0, 'rgba(255, 255, 255, 0.28)');
+        ctx.lineWidth = 1.5;
+      }
+      ctx.strokeStyle = outerRimGrad;
+      ctx.stroke();
+      ctx.restore();
+
+      // 4. Sliding Liquid Glass Lens Pill (translucent refracted droplet + top specular crescent)
+      const stretch = Math.sin(Math.max(0, Math.min(1, st.tabSlideT)) * Math.PI) * 18;
+      const basePillW = halfW - 6;
+      const pillW = basePillW + stretch;
+      const pillH = navH - 10;
+      const pillR = pillH / 2;
+      const slideX = navX + 5 + st.tabSlideT * (halfW - 4) - stretch * 0.5;
+      const pillY = navY + 5;
+
+      ctx.save();
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
+      ctx.shadowBlur = 12;
+      ctx.shadowOffsetY = 4;
+      roundRectPath(ctx, slideX, pillY, pillW, pillH, pillR);
+      const lensGrad = ctx.createLinearGradient(slideX, pillY, slideX, pillY + pillH);
+      lensGrad.addColorStop(0.0, 'rgba(255, 255, 255, 0.30)');
+      lensGrad.addColorStop(0.52, `rgba(${Math.round(215 + r1 * 0.15)}, ${Math.round(220 + g1 * 0.12)}, ${Math.round(230 + b1 * 0.10)}, 0.14)`);
+      lensGrad.addColorStop(1.0, 'rgba(255, 255, 255, 0.22)');
+      ctx.fillStyle = lensGrad;
+      ctx.fill();
+      ctx.restore();
+
+      // Glossy Liquid Top Arc Highlight inside the Sliding Glass Lens
+      ctx.save();
+      roundRectPath(ctx, slideX + 2, pillY + 2, pillW - 4, pillH - 4, pillR - 2);
+      ctx.clip();
+      const lensArc = ctx.createLinearGradient(slideX, pillY, slideX, pillY + pillH * 0.52);
+      lensArc.addColorStop(0.0, 'rgba(255, 255, 255, 0.42)');
+      lensArc.addColorStop(0.65, 'rgba(255, 255, 255, 0.06)');
+      lensArc.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
+      ctx.fillStyle = lensArc;
+      ctx.fillRect(slideX, pillY, pillW, pillH * 0.52);
+      ctx.restore();
+
+      // Crisp Crystal Bevel Rim around Sliding Lens
+      ctx.save();
+      roundRectPath(ctx, slideX, pillY, pillW, pillH, pillR);
+      const lensRim = ctx.createLinearGradient(slideX, pillY, slideX, pillY + pillH);
+      lensRim.addColorStop(0.0, 'rgba(255, 255, 255, 0.78)');
+      lensRim.addColorStop(0.5, 'rgba(255, 255, 255, 0.18)');
+      lensRim.addColorStop(1.0, 'rgba(255, 255, 255, 0.46)');
+      ctx.strokeStyle = lensRim;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.restore();
+
+      // Crisp Labels over Liquid Glass
+      ctx.save();
+      ctx.font = `600 23px ${DISPLAY_FONT_FAMILY}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+      ctx.shadowBlur = 6;
+      ctx.fillStyle = st.tabSlideT < 0.5 ? '#ffffff' : 'rgba(255, 255, 255, 0.56)';
+      ctx.fillText('Home', navX + halfW * 0.5, navY + navH / 2 + 1);
+
+      ctx.fillStyle = st.tabSlideT >= 0.5 ? '#ffffff' : 'rgba(255, 255, 255, 0.56)';
+      ctx.fillText('Base', navX + halfW * 1.5, navY + navH / 2 + 1);
+      ctx.restore();
+
+      if (!st.openSeriesId) {
+        st.hitRegions.push({ kind: 'tab', tab: 'home', x: navX, y: navY, w: halfW, h: navH });
+        st.hitRegions.push({ kind: 'tab', tab: 'base', x: navX + halfW, y: navY, w: halfW, h: navH });
+      }
+      ctx.restore();
     }
-    ctx.strokeStyle = outerRimGrad;
-    ctx.stroke();
-    ctx.restore();
-
-    // 4. Sliding Liquid Glass Lens Pill (translucent refracted droplet + top specular crescent)
-    const stretch = Math.sin(Math.max(0, Math.min(1, st.tabSlideT)) * Math.PI) * 18;
-    const basePillW = halfW - 6;
-    const pillW = basePillW + stretch;
-    const pillH = navH - 10;
-    const pillR = pillH / 2;
-    const slideX = navX + 5 + st.tabSlideT * (halfW - 4) - stretch * 0.5;
-    const pillY = navY + 5;
-
-    ctx.save();
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
-    ctx.shadowBlur = 12;
-    ctx.shadowOffsetY = 4;
-    roundRectPath(ctx, slideX, pillY, pillW, pillH, pillR);
-    const lensGrad = ctx.createLinearGradient(slideX, pillY, slideX, pillY + pillH);
-    lensGrad.addColorStop(0.0, 'rgba(255, 255, 255, 0.30)');
-    lensGrad.addColorStop(0.52, `rgba(${Math.round(215 + r1 * 0.15)}, ${Math.round(220 + g1 * 0.12)}, ${Math.round(230 + b1 * 0.10)}, 0.14)`);
-    lensGrad.addColorStop(1.0, 'rgba(255, 255, 255, 0.22)');
-    ctx.fillStyle = lensGrad;
-    ctx.fill();
-    ctx.restore();
-
-    // Glossy Liquid Top Arc Highlight inside the Sliding Glass Lens
-    ctx.save();
-    roundRectPath(ctx, slideX + 2, pillY + 2, pillW - 4, pillH - 4, pillR - 2);
-    ctx.clip();
-    const lensArc = ctx.createLinearGradient(slideX, pillY, slideX, pillY + pillH * 0.52);
-    lensArc.addColorStop(0.0, 'rgba(255, 255, 255, 0.42)');
-    lensArc.addColorStop(0.65, 'rgba(255, 255, 255, 0.06)');
-    lensArc.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
-    ctx.fillStyle = lensArc;
-    ctx.fillRect(slideX, pillY, pillW, pillH * 0.52);
-    ctx.restore();
-
-    // Crisp Crystal Bevel Rim around Sliding Lens
-    ctx.save();
-    roundRectPath(ctx, slideX, pillY, pillW, pillH, pillR);
-    const lensRim = ctx.createLinearGradient(slideX, pillY, slideX, pillY + pillH);
-    lensRim.addColorStop(0.0, 'rgba(255, 255, 255, 0.78)');
-    lensRim.addColorStop(0.5, 'rgba(255, 255, 255, 0.18)');
-    lensRim.addColorStop(1.0, 'rgba(255, 255, 255, 0.46)');
-    ctx.strokeStyle = lensRim;
-    ctx.lineWidth = 1.6;
-    ctx.stroke();
-    ctx.restore();
-
-    // Crisp Labels over Liquid Glass
-    ctx.save();
-    ctx.font = `600 23px ${DISPLAY_FONT_FAMILY}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
-    ctx.shadowBlur = 6;
-    ctx.fillStyle = st.tabSlideT < 0.5 ? '#ffffff' : 'rgba(255, 255, 255, 0.56)';
-    ctx.fillText('Home', navX + halfW * 0.5, navY + navH / 2 + 1);
-
-    ctx.fillStyle = st.tabSlideT >= 0.5 ? '#ffffff' : 'rgba(255, 255, 255, 0.56)';
-    ctx.fillText('Base', navX + halfW * 1.5, navY + navH / 2 + 1);
-    ctx.restore();
-
-    st.hitRegions.push({ kind: 'tab', tab: 'home', x: navX, y: navY, w: halfW, h: navH });
-    st.hitRegions.push({ kind: 'tab', tab: 'base', x: navX + halfW, y: navY, w: halfW, h: navH });
     st.hitRegions.push({ kind: 'power', x: SCREEN_W - 260, y: 24, w: 210, h: 78 });
 
     // If a show is currently buffering before first decoded frame, draw sleek loading bar overlay
