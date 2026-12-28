@@ -23,22 +23,6 @@
 
   const BASE_CATALOG = [
     {
-      id: 'avneet_show',
-      title: 'Avneet · The Proofs',
-      subtitle: 'VIEV + Special · ScreenX 270°',
-      duration: '02:14',
-      customShowId: 'avneet_show',
-      src: 'assets/audio/avneet_p1.mp3',
-      fallbackSrc: 'video/WhatsApp%20Video%202026-12-15%20at%203.29.08%20AM.mp4',
-      posterFallback: 'assets/avneet-thumb.jpg',
-      skipFrameExtract: true,
-      addedAt: '29 Dec 2026 · 12:15 AM',
-      addedAtMs: Date.parse('2026-12-29T00:15:00+05:30'),
-      defaultLastPlayedMs: Date.now() - 1000 * 60 * 1,
-      defaultPlays: 18,
-      glow: [[255, 118, 152], [255, 204, 138]] // Velvet Crimson-Rose & Champagne Gold
-    },
-    {
       id: 'did_great_do_again',
       title: 'Did Great, Do Again',
       subtitle: 'A Booklet by Anshu · ScreenX 270°',
@@ -652,13 +636,19 @@
     if (!st) return;
     st.mode = 'booting';
     st.bootStartMs = performance.now();
-    st.masterFade = 0.01;
+    st.masterFade = 1;
     st.targetFade = 1;
-    playTvSound('boot');
+    st.bootLight = null;
+    playVievPlusSound(st);
   }
 
   function powerOff(st) {
     if (!st || st.mode === 'off' || st.mode === 'closing') return;
+    if (st.mode === 'booting') {
+      stopVievPlusSound(st);
+      st.masterFade = 0.02; // skip the fade: the menu has not been shown yet
+    }
+    st.bootLight = null;
     st.mode = 'closing';
     st.targetFade = 0;
     playTvSound('close');
@@ -754,6 +744,10 @@
       if (keyCode === 'Space' || keyCode === 'Escape' || keyCode === 'Backspace') {
         powerOff(st);
         return true;
+      }
+      if (keyCode === 'Enter') { // skip the intro
+        stopVievPlusSound(st);
+        finishBoot(st);
       }
       return true;
     }
@@ -1145,6 +1139,322 @@
     return { x: dx, y: dy, w: dw, h: dh + 68 };
   }
 
+  // -------------------------------------------------------------------------
+  // VIEV + signature intro
+  // 0.0 spark -> 0.35 a "+" of light opens across the whole screen -> 1.95 it
+  // collapses and hits -> 2.35 the "+" slides right and pulls V I E V out from
+  // behind it -> 3.75 light sweep -> 4.75 fly through the "+" into the OS
+  // -------------------------------------------------------------------------
+  const BOOT_DUR = 5.7;
+  const BOOT_HIT = 1.95;
+  const BOOT_EXIT = 4.75;
+  const BOOT_PLUS_X = 353;
+  const BOOT_LETTERS = [
+    { ch: 'V', x: -352 },
+    { ch: 'I', x: -192 },
+    { ch: 'E', x: -47 },
+    { ch: 'V', x: 138 }
+  ];
+  const BOOT_DUST = Array.from({ length: 110 }, (_, i) => {
+    const r = (n) => {
+      const v = Math.sin((i + 1) * n) * 43758.5453;
+      return v - Math.floor(v);
+    };
+    return { a: r(12.9898) * Math.PI * 2, d: 260 + r(78.233) * 900, s: 1.2 + r(37.719) * 2.6, k: r(93.989), c: i % 3 };
+  });
+  const BOOT_RGB = ['129,140,248', '56,189,248', '217,180,254'];
+
+  const clamp01 = (x) => Math.max(0, Math.min(1, x));
+  const smooth01 = (x) => { const t = clamp01(x); return t * t * (3 - 2 * t); };
+  const outExpo = (x) => (x >= 1 ? 1 : 1 - Math.pow(2, -10 * clamp01(x)));
+  const inCubic = (x) => Math.pow(clamp01(x), 3);
+
+  function bootGlow(ctx, x, y, radius, rgb, alpha) {
+    if (alpha <= 0.003 || radius <= 1) return;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, radius);
+    g.addColorStop(0, `rgba(${rgb},${alpha.toFixed(3)})`);
+    g.addColorStop(0.35, `rgba(${rgb},${(alpha * 0.38).toFixed(3)})`);
+    g.addColorStop(0.7, `rgba(${rgb},${(alpha * 0.08).toFixed(3)})`);
+    g.addColorStop(1, `rgba(${rgb},0)`);
+    ctx.fillStyle = g;
+    ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+  }
+
+  function bootBeam(ctx, half, thick, rgb, alpha, vertical) {
+    if (alpha <= 0.003 || half <= 1) return;
+    ctx.save();
+    if (vertical) ctx.rotate(Math.PI / 2);
+    const g = ctx.createLinearGradient(-half, 0, half, 0);
+    g.addColorStop(0, `rgba(${rgb},0)`);
+    g.addColorStop(0.5, `rgba(${rgb},${alpha.toFixed(3)})`);
+    g.addColorStop(1, `rgba(${rgb},0)`);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(-half, 0);
+    ctx.lineTo(0, -thick / 2);
+    ctx.lineTo(half, 0);
+    ctx.lineTo(0, thick / 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function bootPlusPath(ctx, r, w) {
+    ctx.beginPath();
+    [[-w, -r], [w, -r], [w, -w], [r, -w], [r, w], [w, w], [w, r], [-w, r], [-w, w], [-r, w], [-r, -w], [-w, -w]]
+      .forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
+    ctx.closePath();
+  }
+
+  function bootLockup(ctx, plusX, plusRot, wordT, sweepX, alpha) {
+    // Letters travel out from behind the "+", which acts as the moving edge of the reveal
+    if (wordT > 0.001) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(-1200, -260);
+      ctx.lineTo(plusX - 62, -260);
+      ctx.lineTo(plusX - 62, 260);
+      ctx.lineTo(-1200, 260);
+      ctx.closePath();
+      ctx.clip();
+      ctx.font = `600 210px ${DISPLAY_FONT_FAMILY}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      BOOT_LETTERS.forEach((lt, i) => {
+        const e = outExpo((wordT - (3 - i) * 0.05) / 0.85);
+        const x = lt.x + (1 - e) * 640;
+        const g = ctx.createLinearGradient(0, -80, 0, 80);
+        g.addColorStop(0, '#ffffff');
+        g.addColorStop(0.52, '#dfe5ff');
+        g.addColorStop(1, '#8f9bd8');
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = g;
+        ctx.fillText(lt.ch, x, 6);
+        const lit = Math.max(0, 1 - Math.abs(sweepX - x) / 170);
+        if (lit > 0.01) {
+          ctx.globalAlpha = alpha * lit;
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(lt.ch, x, 6);
+        }
+      });
+      ctx.restore();
+    }
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(plusX, 0);
+    ctx.rotate(plusRot);
+    const pg = ctx.createLinearGradient(-72, -72, 72, 72);
+    pg.addColorStop(0, '#7dd3fc');
+    pg.addColorStop(0.5, '#ffffff');
+    pg.addColorStop(1, '#a78bfa');
+    ctx.fillStyle = pg;
+    bootPlusPath(ctx, 72, 11);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawVievPlusIntro(ctx, t, st) {
+    const open = outExpo((t - 0.35) / 1.0);
+    const collapse = inCubic((t - 1.25) / (BOOT_HIT - 1.25));
+    const since = t - BOOT_HIT;
+    const hit = since >= 0 ? Math.exp(-since * 3.2) : 0;
+    const wordT = clamp01((t - 2.35) / 1.25);
+    const slide = smooth01((t - 2.35) / 0.95);
+    const exit = clamp01((t - BOOT_EXIT) / (BOOT_DUR - BOOT_EXIT));
+    const fade = 1 - smooth01((exit - 0.45) / 0.55);
+    const plusX = BOOT_PLUS_X * slide;
+    const sweepX = -620 + ((t - 3.55) / 0.95) * 1300;
+
+    // Colour and strength of the light the screen throws into the real hall
+    const settled = smooth01((t - 2.2) / 0.8);
+    st.bootLight = {
+      i: (0.35 * open * (1 - collapse) * (t < BOOT_HIT ? 1 : 0) + 3.0 * hit + 0.55 * settled + 1.6 * Math.sin(exit * Math.PI)) * fade,
+      r: 0.55 + 0.45 * hit, g: 0.66 + 0.30 * hit, b: 1.0
+    };
+
+    ctx.save();
+    ctx.translate(SCREEN_W / 2, SCREEN_H / 2);
+    ctx.globalCompositeOperation = 'lighter';
+
+    // Slow aurora behind everything
+    const aur = (0.10 * open + 0.30 * settled) * fade;
+    bootGlow(ctx, -430 + Math.sin(t * 0.9) * 120, 60 + Math.cos(t * 0.7) * 50, 760, '79,70,229', aur);
+    bootGlow(ctx, 470 + Math.cos(t * 0.8) * 110, -40 + Math.sin(t * 1.1) * 50, 720, '14,140,210', aur * 0.9);
+    bootGlow(ctx, Math.sin(t * 0.6) * 160, 260, 620, '147,51,234', aur * 0.55);
+
+    // Dust is drawn in by the collapse, then thrown out by the hit
+    BOOT_DUST.forEach((p) => {
+      let dist;
+      let a;
+      let tail;
+      if (t < BOOT_HIT) {
+        dist = p.d * (1 - 0.97 * inCubic((t - 0.5 - p.k * 0.35) / (BOOT_HIT - 0.55 - p.k * 0.35)));
+        a = 0.75 * smooth01((t - 0.35 - p.k * 0.5) / 0.6);
+        tail = 6 + 120 * collapse;
+      } else {
+        dist = 30 + p.d * 1.05 * outExpo(since / 2.6) + since * 12;
+        a = 0.8 * Math.max(0, 1 - since / (1.2 + p.k * 1.9));
+        tail = 90 * hit;
+      }
+      a *= fade;
+      if (a <= 0.01) return;
+      const cx = Math.cos(p.a);
+      const cy = Math.sin(p.a);
+      ctx.fillStyle = `rgba(${BOOT_RGB[p.c]},${a.toFixed(3)})`;
+      const nx = -cy * p.s;
+      const ny = cx * p.s;
+      ctx.beginPath();
+      ctx.moveTo(cx * dist + nx, cy * dist + ny);
+      ctx.lineTo(cx * (dist + tail + p.s * 2), cy * (dist + tail + p.s * 2));
+      ctx.lineTo(cx * dist - nx, cy * dist - ny);
+      ctx.lineTo(cx * (dist - p.s * 2), cy * (dist - p.s * 2));
+      ctx.closePath();
+      ctx.fill();
+    });
+
+    // Screen-filling "+" of light
+    if (t < BOOT_HIT) {
+      const spark = smooth01(t / 0.3);
+      const len = 1 - 0.93 * collapse;
+      const pulse = 0.85 + 0.15 * Math.sin(t * 16);
+      bootBeam(ctx, 1150 * open * len, 60 + 70 * collapse, '79,110,248', 0.55 * open, false);
+      bootBeam(ctx, 700 * open * len, 60 + 70 * collapse, '79,110,248', 0.55 * open, true);
+      bootBeam(ctx, 1080 * open * len, 9 + 10 * collapse, '235,244,255', open, false);
+      bootBeam(ctx, 650 * open * len, 9 + 10 * collapse, '235,244,255', open, true);
+      bootGlow(ctx, 0, 0, 60 + 190 * open + 90 * collapse, '140,170,255', (0.35 + 0.5 * collapse) * spark * pulse);
+      bootGlow(ctx, 0, 0, 16 + 24 * open + 40 * collapse, '255,255,255', spark);
+    } else {
+      // Hit: flash, wide lens streak, two shockwaves
+      bootGlow(ctx, 0, 0, 1150, '150,170,255', 0.95 * hit);
+      bootGlow(ctx, 0, 0, 420, '255,255,255', 0.9 * hit * hit);
+      bootBeam(ctx, 1300 * (0.5 + 0.5 * outExpo(since / 0.4)), 26, '200,220,255', 0.95 * hit, false);
+      [0, 0.12].forEach((lag, i) => {
+        const q = clamp01((since - lag) / 1.15);
+        if (q <= 0 || q >= 1) return;
+        ctx.strokeStyle = `rgba(${i ? '125,211,252' : '196,181,253'},${((1 - q) * 0.6).toFixed(3)})`;
+        ctx.lineWidth = 2 + 16 * (1 - q) * (1 - q);
+        ctx.beginPath();
+        ctx.arc(0, 0, 60 + 980 * outExpo(q * 0.55), 0, Math.PI * 2);
+        ctx.stroke();
+      });
+    }
+
+    // The logo
+    if (since >= 0) {
+      const punch = 1 + 0.55 * Math.exp(-since * 7);
+      const drift = 1 + 0.035 * smooth01((t - 2.4) / 2.4);
+      const fly = Math.pow(26, inCubic(exit));
+      const plusRot = Math.PI * slide;
+      ctx.save();
+      // The camera flies at the "+", so it stays in frame while the letters rush past
+      ctx.translate(-BOOT_PLUS_X * smooth01(exit / 0.6), 0);
+      ctx.translate(plusX, 0);
+      ctx.scale(punch * drift * fly, punch * drift * fly);
+      ctx.translate(-plusX, 0);
+
+      const breathe = 0.42 + 0.08 * Math.sin(t * 4.2);
+      bootGlow(ctx, plusX, 0, 210, '99,140,255', (breathe + 0.5 * hit) * fade);
+
+      ctx.globalCompositeOperation = 'source-over';
+      if (exit <= 0) {
+        // Floor reflection
+        ctx.save();
+        ctx.translate(0, 196);
+        ctx.scale(1, -0.8);
+        bootLockup(ctx, plusX, plusRot, wordT, sweepX, 0.10 * settled);
+        ctx.restore();
+      }
+      bootLockup(ctx, plusX, plusRot, wordT, sweepX, fade);
+
+      // Glint at the heart of the "+" as the sweep arrives
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.translate(plusX, 0);
+      const glint = Math.max(0, 1 - Math.abs(sweepX - BOOT_PLUS_X) / 260) * (exit > 0 ? 0 : 1);
+      bootBeam(ctx, 430 * glint, 10, '220,236,255', glint, false);
+      bootBeam(ctx, 230 * glint, 8, '220,236,255', glint, true);
+      bootGlow(ctx, 0, 0, 46, '255,255,255', (0.35 + 0.55 * glint) * fade);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  function playVievPlusSound(st) {
+    const ctx = getSfxCtx();
+    if (!ctx) return;
+    const t = ctx.currentTime + 0.02;
+    const bus = ctx.createGain();
+    const comp = ctx.createDynamicsCompressor();
+    bus.gain.setValueAtTime(0.85, t);
+    bus.connect(comp);
+    comp.connect(ctx.destination);
+    st.bootBus = bus;
+
+    const tone = (type, f0, f1, at, attack, dur, vol) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(f0, t + at);
+      if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + at + dur);
+      g.gain.setValueAtTime(0.0001, t + at);
+      g.gain.exponentialRampToValueAtTime(vol, t + at + attack);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + at + dur);
+      o.connect(g);
+      g.connect(bus);
+      o.start(t + at);
+      o.stop(t + at + dur + 0.05);
+    };
+    const air = (at, dur, peak, f0, f1, vol) => {
+      const buf = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * dur), ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      const s = ctx.createBufferSource();
+      const f = ctx.createBiquadFilter();
+      const g = ctx.createGain();
+      s.buffer = buf;
+      f.type = 'bandpass';
+      f.Q.value = 0.8;
+      f.frequency.setValueAtTime(f0, t + at);
+      f.frequency.exponentialRampToValueAtTime(f1, t + at + dur);
+      g.gain.setValueAtTime(0.0001, t + at);
+      g.gain.exponentialRampToValueAtTime(vol, t + at + peak);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + at + dur);
+      s.connect(f);
+      f.connect(g);
+      g.connect(bus);
+      s.start(t + at);
+    };
+
+    tone('sine', 1318.5, 1318.5, 0, 0.02, 0.9, 0.05);               // spark
+    air(0.35, 1.62, 1.55, 180, 5200, 0.20);                          // riser
+    tone('sawtooth', 55, 110, 0.6, 1.25, 1.36, 0.045);
+    tone('sine', 92, 31, BOOT_HIT, 0.012, 1.9, 0.75);                // hit
+    tone('triangle', 60, 40, BOOT_HIT, 0.01, 0.6, 0.35);
+    air(BOOT_HIT, 0.9, 0.012, 2600, 240, 0.22);
+    [110, 164.81, 220, 277.18, 329.63].forEach((f, i) => {           // A major bloom under the word
+      tone(i < 2 ? 'triangle' : 'sine', f, f, 2.3 + i * 0.05, 0.55, 3.0, 0.085);
+      tone('sine', f * 1.004, f * 1.004, 2.3 + i * 0.05, 0.6, 3.0, 0.05);
+    });
+    [659.25, 880, 1108.73, 1318.5].forEach((f, i) => tone('sine', f, f, 2.45 + i * 0.14, 0.01, 0.9, 0.05));
+    tone('sine', 1760, 1760, 4.22, 0.01, 1.1, 0.045);                // glint on the "+"
+    air(BOOT_EXIT - 0.05, 0.95, 0.6, 300, 3200, 0.13);               // fly-through
+  }
+
+  function stopVievPlusSound(st) {
+    const ctx = sfxCtx;
+    if (!st.bootBus || !ctx) return;
+    st.bootBus.gain.cancelScheduledValues(ctx.currentTime);
+    st.bootBus.gain.setTargetAtTime(0, ctx.currentTime, 0.06);
+    st.bootBus = null;
+  }
+
+  function finishBoot(st) {
+    st.mode = 'os';
+    st.masterFade = 0.02; // the OS rises out of black
+    st.targetFade = 1;
+    st.bootLight = null;
+  }
+
   function drawNetflixStyleV(ctx, timelineT, isReverse) {
     // Sculpted Two-Ribbon V Emblem -> Physical V-Aperture Cinema Portal Split (NO stripes)
     const t = Math.max(0, Math.min(1, timelineT));
@@ -1360,178 +1670,12 @@
     ctx.save();
     ctx.globalAlpha = Math.max(0, Math.min(1, st.masterFade));
 
-    // Phase 1: Advanced Apple-Style "V I E V  +" Boot Animation
-    // - Medium-Bold distinct geometric font (Space Grotesk 600)
-    // - Left side: V-I-E-V staggered letter-by-letter Apple Keynote glide reveal + metallic sheen
-    // - Right side: Dual-line "+" (vertical from top, horizontal from bottom) colliding & blooming with glow
+    // Phase 1: VIEV + signature intro
     if (st.mode === 'booting') {
       const elapsed = (nowMs - st.bootStartMs) / 1000;
-      const totalDur = 2.75;
-      const easeOutQuart = (x) => 1 - Math.pow(1 - Math.max(0, Math.min(1, x)), 4);
-      const easeOutBack = (x) => {
-        const c1 = 1.45;
-        const c3 = c1 + 1;
-        const t = Math.max(0, Math.min(1, x));
-        return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
-      };
-      const bootOut = elapsed > 2.22 ? Math.max(0, 1 - (elapsed - 2.22) / 0.53) : 1;
-      const outEase = bootOut * bootOut * (3 - 2 * bootOut);
-
-      // Subtle breathing ambient center light bloom
-      const bgBloom = Math.min(1, elapsed / 0.85) * outEase;
-      const halo = ctx.createRadialGradient(SCREEN_W / 2 + 20, SCREEN_H / 2, 14, SCREEN_W / 2 + 20, SCREEN_H / 2, 540);
-      halo.addColorStop(0.0, `rgba(129, 140, 248, ${(0.22 * bgBloom).toFixed(3)})`);
-      halo.addColorStop(0.42, `rgba(56, 189, 248, ${(0.09 * bgBloom).toFixed(3)})`);
-      halo.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = halo;
-      ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
-
-      const exitScale = 1.0 + (1 - outEase) * 0.045;
-      ctx.save();
-      ctx.translate(SCREEN_W / 2, SCREEN_H / 2);
-      ctx.scale(exitScale, exitScale);
-      ctx.globalAlpha = outEase;
-
-      // 1. Left Side: Letter-by-letter Apple Keynote glide ("V", "I", "E", "V")
-      const letters = [
-        { ch: 'V', x: -206, delay: 0.08 },
-        { ch: 'I', x: -120, delay: 0.25 },
-        { ch: 'E', x: -38, delay: 0.42 },
-        { ch: 'V', x: 54, delay: 0.59 }
-      ];
-      ctx.font = `600 118px ${DISPLAY_FONT_FAMILY}`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-
-      letters.forEach((lt) => {
-        const ltT = Math.max(0, Math.min(1, (elapsed - lt.delay) / 0.48));
-        if (ltT <= 0.005) return;
-        const e = easeOutQuart(ltT);
-        const yOff = (1 - e) * 32;
-        const sc = 0.86 + 0.14 * e;
-        const glowPeak = Math.sin(ltT * Math.PI);
-
-        // Optional Apple metallic light sweep after all letters settle (1.15s..1.72s)
-        const sheenWindow = Math.max(0, 1 - Math.abs((elapsed - (1.12 + lt.delay * 0.55)) / 0.24));
-
-        ctx.save();
-        ctx.translate(lt.x, yOff);
-        ctx.scale(sc, sc);
-        ctx.globalAlpha = e * outEase;
-        ctx.shadowColor = sheenWindow > 0.05
-          ? `rgba(186, 230, 253, ${(0.75 * sheenWindow).toFixed(3)})`
-          : `rgba(165, 180, 252, ${(0.55 * glowPeak).toFixed(3)})`;
-        ctx.shadowBlur = 10 + 26 * Math.max(glowPeak, sheenWindow);
-        ctx.fillStyle = sheenWindow > 0.1 ? '#ffffff' : 'rgba(248, 250, 252, 0.96)';
-        ctx.fillText(lt.ch, 0, 0);
-        ctx.restore();
-      });
-
-      // 2. Right Side Beside VIEV: Dual-Line "+" (vertical from UP, horizontal from DOWN -> glowing lock-in)
-      const plusX = 186;
-      const plusY = -2;
-      const lineLen = 78;
-      const lineThick = 11;
-
-      const joinDelay = 0.72;
-      const joinDur = 0.56;
-      const joinT = Math.max(0, Math.min(1, (elapsed - joinDelay) / joinDur));
-      if (joinT > 0.005) {
-        const moveE = easeOutBack(joinT);
-        const vertY = plusY - (1 - moveE) * 230;  // drops smoothly from ABOVE
-        const horizY = plusY + (1 - moveE) * 230; // rises smoothly from BELOW
-
-        // Join flash & concentric ripple right when they meet (elapsed >= 1.26s)
-        const impactElapsed = elapsed - (joinDelay + joinDur);
-        const isLocked = impactElapsed >= -0.02;
-        const flashPulse = isLocked ? Math.exp(-Math.max(0, impactElapsed) * 3.8) : 0;
-        const steadyAura = isLocked ? (0.45 + 0.20 * Math.sin((elapsed - 1.28) * 4.5)) : 0.18;
-
-        // Expanding precision light ripple at intersection
-        if (impactElapsed > 0 && impactElapsed < 0.85) {
-          const rp = impactElapsed / 0.85;
-          const ringR = 12 + (1 - Math.pow(1 - rp, 3)) * 135;
-          const ringA = (1 - rp) * 0.65 * outEase;
-          ctx.save();
-          ctx.strokeStyle = `rgba(165, 180, 252, ${ringA.toFixed(3)})`;
-          ctx.lineWidth = 3.5 * (1 - rp * 0.7);
-          ctx.beginPath();
-          ctx.arc(plusX, plusY, ringR, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.restore();
-        }
-
-        // Trailing vertical light streak while dropping from above
-        if (joinT < 0.96) {
-          ctx.save();
-          const trG = ctx.createLinearGradient(plusX, vertY - 140, plusX, vertY);
-          trG.addColorStop(0, 'rgba(129, 140, 248, 0)');
-          trG.addColorStop(1, `rgba(199, 210, 254, ${(0.45 * (1 - joinT)).toFixed(3)})`);
-          ctx.fillStyle = trG;
-          ctx.fillRect(plusX - 3, vertY - 140, 6, 140);
-          ctx.restore();
-        }
-
-        // Trailing horizontal light streak while rising from below
-        if (joinT < 0.96) {
-          ctx.save();
-          const trG2 = ctx.createLinearGradient(plusX, horizY + 140, plusX, horizY);
-          trG2.addColorStop(0, 'rgba(56, 189, 248, 0)');
-          trG2.addColorStop(1, `rgba(186, 230, 253, ${(0.45 * (1 - joinT)).toFixed(3)})`);
-          ctx.fillStyle = trG2;
-          ctx.fillRect(plusX - lineLen * 0.45, horizY, lineLen * 0.9, 120);
-          ctx.restore();
-        }
-
-        // Radiant glow bloom behind the locked +
-        if (isLocked) {
-          const plusHalo = ctx.createRadialGradient(plusX, plusY, 2, plusX, plusY, 125 + flashPulse * 55);
-          plusHalo.addColorStop(0.0, `rgba(255, 255, 255, ${(0.55 * flashPulse + 0.16 * steadyAura).toFixed(3)})`);
-          plusHalo.addColorStop(0.35, `rgba(129, 140, 248, ${(0.52 * flashPulse + 0.30 * steadyAura).toFixed(3)})`);
-          plusHalo.addColorStop(0.70, `rgba(56, 189, 248, ${(0.22 * steadyAura).toFixed(3)})`);
-          plusHalo.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
-          ctx.fillStyle = plusHalo;
-          ctx.fillRect(plusX - 180, plusY - 180, 360, 360);
-        }
-
-        // Draw Vertical Bar (from UP) & Horizontal Bar (from DOWN)
-        ctx.save();
-        ctx.globalAlpha = Math.min(1, joinT * 2.2) * outEase;
-        ctx.shadowColor = isLocked ? 'rgba(165, 180, 252, 0.95)' : 'rgba(129, 140, 248, 0.75)';
-        ctx.shadowBlur = isLocked ? (22 + 34 * flashPulse) : 14;
-
-        const barGradV = ctx.createLinearGradient(plusX, vertY - lineLen / 2, plusX, vertY + lineLen / 2);
-        barGradV.addColorStop(0.0, '#c7d2fe');
-        barGradV.addColorStop(0.5, '#ffffff');
-        barGradV.addColorStop(1.0, '#818cf8');
-        roundRectPath(ctx, plusX - lineThick / 2, vertY - lineLen / 2, lineThick, lineLen, lineThick / 2);
-        ctx.fillStyle = barGradV;
-        ctx.fill();
-
-        const barGradH = ctx.createLinearGradient(plusX - lineLen / 2, horizY, plusX + lineLen / 2, horizY);
-        barGradH.addColorStop(0.0, '#7dd3fc');
-        barGradH.addColorStop(0.5, '#ffffff');
-        barGradH.addColorStop(1.0, '#a5b4fc');
-        roundRectPath(ctx, plusX - lineLen / 2, horizY - lineThick / 2, lineLen, lineThick, lineThick / 2);
-        ctx.fillStyle = barGradH;
-        ctx.fill();
-
-        // Crisp pure-white hot core sparkle right at the joined intersection
-        if (isLocked) {
-          ctx.fillStyle = `rgba(255, 255, 255, ${(0.45 + 0.55 * flashPulse).toFixed(3)})`;
-          ctx.beginPath();
-          ctx.arc(plusX, plusY, 6 + 4 * flashPulse, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.restore();
-      }
-
+      drawVievPlusIntro(ctx, Math.min(elapsed, BOOT_DUR), st);
       ctx.restore();
-
-      if (elapsed >= totalDur) {
-        st.mode = 'os';
-      }
-      ctx.restore();
+      if (elapsed >= BOOT_DUR) finishBoot(st);
       st.tex.needsUpdate = true;
       return;
     }
