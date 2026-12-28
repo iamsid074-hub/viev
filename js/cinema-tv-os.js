@@ -14,6 +14,7 @@
   const SCREEN_W = 1920;
   const SCREEN_H = 1080;
   const DISPLAY_FONT_FAMILY = '"Space Grotesk", "Outfit", -apple-system, BlinkMacSystemFont, sans-serif';
+  const REDUCED_MOTION = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   if (document.fonts && document.fonts.load) {
     try {
       document.fonts.load('600 116px "Space Grotesk"').catch(() => { });
@@ -1455,6 +1456,180 @@
     st.bootLight = null;
   }
 
+  // -------------------------------------------------------------------------
+  // VIEV + per-show intro
+  // 0.0  anamorphic streak snaps on -> 0.55 the "+" of light appears ->
+  // 1.45 it collapses, hits, and a red horizon is torn open -> 2.35 the torn
+  // slit becomes the V, the wordmark flies up and the whole screen expands
+  // into the show. Honours prefers-reduced-motion with a calm cross-fade.
+  // -------------------------------------------------------------------------
+  const SHOW_DUR = 3.0;
+  const SHOW_HIT = 1.45;
+  const SHOW_WORD = 2.35;
+
+  function showIntroReduced(st, p, out) {
+    const black = clamp01(1 - p * 2.6);
+    const glow = Math.sin(p * Math.PI);
+    ctx_glow(st.ctx, SCREEN_W / 2, SCREEN_H / 2, 620, '229,20,40', glow * 0.5 * (1 - out));
+    const logo = smooth01((p - 0.22) / 0.5) * (1 - smooth01((p - 0.78) / 0.22));
+    ctx_lockup_red(st.ctx, 0, 0, 1.5, logo);
+    if (black > 0.01) {
+      st.ctx.fillStyle = `rgba(0,0,0,${black.toFixed(3)})`;
+      st.ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+    }
+  }
+
+  function ctx_glow(c, x, y, r, rgb, a) {
+    if (a <= 0.004) return;
+    const g = c.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(${rgb},${a.toFixed(3)})`);
+    g.addColorStop(0.4, `rgba(${rgb},${(a * 0.32).toFixed(3)})`);
+    g.addColorStop(1, `rgba(${rgb},0)`);
+    c.fillStyle = g;
+    c.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+
+  function ctx_lockup_red(c, x, y, s, a) {
+    if (a <= 0.004) return;
+    c.save();
+    c.globalAlpha = a;
+    c.translate(x, y);
+    c.scale(s, s);
+    c.font = `600 118px ${DISPLAY_FONT_FAMILY}`;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    const word = 'VIEV';
+    let w = 0;
+    const offs = [];
+    for (let i = 0; i < word.length; i++) { offs.push(w); w += c.measureText(word[i]).width + 6; }
+    const total = w - 6 + 96;
+    let px = -total / 2 + w / 2;
+    const grad = c.createLinearGradient(0, -60, 0, 60);
+    grad.addColorStop(0, '#ffffff');
+    grad.addColorStop(0.5, '#ffd9d2');
+    grad.addColorStop(1, '#ff5a45');
+    for (let i = 0; i < word.length; i++) {
+      c.fillStyle = grad;
+      c.fillText(word[i], px + offs[i] - w / 2 + c.measureText(word[i]).width / 2, 0);
+    }
+    c.fillStyle = '#e50914';
+    c.fillRect(px + w / 2 + 26, -6, 74, 12);
+    c.fillRect(px + w / 2 + 57, -37, 12, 74);
+    c.restore();
+  }
+
+  function drawVievShowIntro(ctx, t, st, reduced) {
+    const open = outExpo(t / 0.7);
+    const collapse = inCubic((t - 0.45) / (SHOW_HIT - 0.45));
+    const since = t - SHOW_HIT;
+    const hit = since >= 0 ? Math.exp(-since * 4.0) : 0;
+    const torn = smooth01((t - SHOW_HIT) / 0.8);
+    const wordT = smooth01((t - SHOW_WORD) / 1.0);
+    const exit = smooth01((t - SHOW_WORD - 0.7) / (SHOW_DUR - SHOW_WORD - 0.7));
+    const fade = 1 - smooth01((t - 2.72) / 0.28);
+
+    if (reduced) {
+      showIntroReduced(st, clamp01(t / SHOW_DUR), 0);
+      st.showLight = { i: 0.35 + 2.2 * hit, r: 1.0, g: 0.22, b: 0.18 };
+      return;
+    }
+
+    // Red light thrown into the real hall, and a slow drift while the wordmark holds
+    st.showLight = {
+      i: (0.30 * open * (1 - collapse) + 3.2 * hit + (0.55 + 0.35 * Math.sin(t * 2.0)) * wordT * (1 - exit)) * fade,
+      r: 1.0, g: 0.20 + 0.3 * hit, b: 0.17
+    };
+
+    ctx.save();
+    ctx.translate(SCREEN_W / 2, SCREEN_H / 2);
+    ctx.scale(1 + 0.04 * Math.sin(t * 2.4), 1 + 0.04 * Math.sin(t * 2.4));
+    ctx.globalCompositeOperation = 'lighter';
+
+    ctx_glow(ctx, 0, 40, 700 + 600 * torn, '229,9,20', (0.10 + 0.34 * torn) * fade * (0.6 + 0.4 * open));
+    ctx_glow(ctx, 0, 0, 260 * open, '255,90,70', 0.35 * open * (1 - collapse) * fade);
+
+    // The tear in the screen
+    const slitW = 1500 * torn * (1 - 0.55 * wordT);
+    const slitH = 7 + 34 * torn + 42 * hit;
+    if (torn > 0.01) {
+      ctx.save();
+      if (wordT > 0.001) {
+        // Two halves hinge apart into the V as the wordmark rises
+        const hinge = wordT * 190;
+        [-1, 1].forEach((sd) => {
+          ctx.save();
+          ctx.translate(0, hinge);
+          ctx.rotate(sd * wordT * 0.40);
+          ctx.translate(0, -hinge);
+          const g = ctx.createLinearGradient(-slitW / 2, 0, slitW / 2, 0);
+          g.addColorStop(0, 'rgba(255,120,90,0)');
+          g.addColorStop(0.5, 'rgba(255,255,255,1)');
+          g.addColorStop(1, 'rgba(255,120,90,0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.moveTo(-slitW / 2, 0);
+          ctx.lineTo(0, 0);
+          ctx.lineTo(0, sd * slitH);
+          ctx.lineTo(-slitW / 2 + sd * 60, sd * slitH);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        });
+      } else {
+        const g = ctx.createLinearGradient(-slitW / 2, 0, slitW / 2, 0);
+        g.addColorStop(0, 'rgba(255,120,90,0)');
+        g.addColorStop(0.5, 'rgba(255,255,255,1)');
+        g.addColorStop(1, 'rgba(255,120,90,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(-slitW / 2, 0); ctx.lineTo(-slitW / 2, -slitH);
+        ctx.lineTo(slitW / 2, slitH); ctx.lineTo(slitW / 2, 0);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Anamorphic streak: a thin flare first, then a wide one on the hit
+    const streak = 1500 * (0.35 * open * (1 - collapse) + outExpo(since / 0.45) * (since > 0 ? 1 : 0));
+    const streakA = (0.5 * open * (1 - collapse) + 0.95 * hit) * fade;
+    if (streak > 1 && streakA > 0.004) {
+      const sg = ctx.createLinearGradient(-streak, 0, streak, 0);
+      sg.addColorStop(0, 'rgba(229,9,20,0)');
+      sg.addColorStop(0.42, `rgba(229,20,32,${(0.55 * streakA).toFixed(3)})`);
+      sg.addColorStop(0.5, `rgba(255,236,200,${streakA.toFixed(3)})`);
+      sg.addColorStop(0.58, `rgba(229,20,32,${(0.55 * streakA).toFixed(3)})`);
+      sg.addColorStop(1, 'rgba(229,9,20,0)');
+      ctx.fillStyle = sg;
+      ctx.fillRect(-streak / 2, -2 - 3 * hit, streak, 4 + 8 * hit);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.restore();
+
+    // Wordmark lockup
+    if (t > SHOW_WORD) {
+      ctx.save();
+      ctx.translate(SCREEN_W / 2, SCREEN_H / 2 + (1 - wordT) * 26);
+      ctx.scale(Math.pow(1.9, exit), Math.pow(1.9, exit));
+      ctx.globalAlpha = fade;
+      if (exit <= 0) {
+        ctx.save();
+        ctx.translate(0, 96);
+        ctx.scale(1, -0.7);
+        ctx_lockup_red(ctx, 0, 0, 1.5, 0.10 * wordT);
+        ctx.restore();
+      }
+      ctx_lockup_red(ctx, 0, 0, 1.5, 1);
+      ctx.restore();
+    }
+    if (fade <= 0.01 || t >= SHOW_DUR) {
+      ctx.save();
+      ctx.fillStyle = `rgba(0,0,0,${(1 - fade).toFixed(3)})`;
+      ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+      ctx.restore();
+    }
+  }
+
   function drawNetflixStyleV(ctx, timelineT, isReverse) {
     // Sculpted Two-Ribbon V Emblem -> Physical V-Aperture Cinema Portal Split (NO stripes)
     const t = Math.max(0, Math.min(1, timelineT));
@@ -1616,10 +1791,10 @@
     // Signature Physical 4D Opening "V" Animation (~2.65s) before show playback
     if (st.mode === 'v_intro') {
       const elapsed = (nowMs - st.vIntroStartMs) / 1000;
-      const dur = 2.65;
+      const dur = SHOW_DUR;
       const progress = Math.max(0, Math.min(1, elapsed / dur));
       st.vAnimT = progress;
-      drawNetflixStyleV(st.ctx, progress, false);
+      drawVievShowIntro(st.ctx, elapsed, st, REDUCED_MOTION);
       st.tex.needsUpdate = true;
       if (elapsed >= dur) {
         st.mode = 'loading';
@@ -1635,10 +1810,10 @@
     // Reverse Physical 4D Closing "V" Animation (~1.45s) back to VIEV + OS
     if (st.mode === 'v_outro') {
       const elapsed = (nowMs - st.vOutroStartMs) / 1000;
-      const dur = 1.45;
+      const dur = REDUCED_MOTION ? 0.7 : 1.3;
       const revTimeline = Math.max(0, Math.min(1, 1 - elapsed / dur));
       st.vAnimT = revTimeline;
-      drawNetflixStyleV(st.ctx, revTimeline, true);
+      drawVievShowIntro(st.ctx, revTimeline * SHOW_DUR * 0.8, st, REDUCED_MOTION);
       st.tex.needsUpdate = true;
       if (elapsed >= dur) {
         st.vAnimT = 0;
