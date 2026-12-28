@@ -23,6 +23,22 @@
 
   const BASE_CATALOG = [
     {
+      id: 'avneet_show',
+      title: 'Avneet · The Proofs',
+      subtitle: 'VIEV + Special · ScreenX 270°',
+      duration: '02:14',
+      customShowId: 'avneet_show',
+      src: 'assets/audio/avneet_p1.mp3',
+      fallbackSrc: 'video/WhatsApp%20Video%202026-12-15%20at%203.29.08%20AM.mp4',
+      posterFallback: 'assets/avneet-thumb.jpg',
+      skipFrameExtract: true,
+      addedAt: '29 Dec 2026 · 12:15 AM',
+      addedAtMs: Date.parse('2026-12-29T00:15:00+05:30'),
+      defaultLastPlayedMs: Date.now() - 1000 * 60 * 1,
+      defaultPlays: 18,
+      glow: [[255, 118, 152], [255, 204, 138]] // Velvet Crimson-Rose & Champagne Gold
+    },
+    {
       id: 'did_great_do_again',
       title: 'Did Great, Do Again',
       subtitle: 'A Booklet by Anshu · ScreenX 270°',
