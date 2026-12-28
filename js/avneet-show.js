@@ -829,6 +829,18 @@
       });
     });
 
+    function seekBgmToStart() {
+      try {
+        if (bgmAudio.readyState >= 1) {
+          bgmAudio.currentTime = BGM_START_SEC;
+        } else {
+          bgmAudio.addEventListener('loadedmetadata', () => {
+            try { bgmAudio.currentTime = BGM_START_SEC; } catch (_) { }
+          }, { once: true });
+        }
+      } catch (_) { }
+    }
+
     function finishShow() {
       if (state.endedFired) return;
       state.endedFired = true;
@@ -837,7 +849,7 @@
       state.inGap = false;
       state.bgmStarted = false;
       state.bgmVolCur = 0;
-      try { bgmAudio.pause(); bgmAudio.currentTime = BGM_START_SEC; bgmAudio.volume = 0; } catch (_) { }
+      try { bgmAudio.pause(); seekBgmToStart(); bgmAudio.volume = 0; } catch (_) { }
       audios.forEach((a) => {
         try { a.pause(); a.currentTime = 0; } catch (_) { }
       });
@@ -859,13 +871,13 @@
       state.lastTickMs = performance.now();
       try {
         bgmAudio.volume = 0;
-        bgmAudio.currentTime = BGM_START_SEC;
+        seekBgmToStart();
         const bp = bgmAudio.play();
         if (bp && typeof bp.then === 'function') {
           bp.then(() => {
             if (!state.bgmStarted) {
               bgmAudio.pause();
-              bgmAudio.currentTime = BGM_START_SEC;
+              seekBgmToStart();
             }
           }).catch(() => { });
         }
@@ -899,7 +911,7 @@
       state.bgmVolCur = 0.01;
       state.lastTickMs = performance.now();
       try {
-        bgmAudio.currentTime = BGM_START_SEC;
+        seekBgmToStart();
         bgmAudio.volume = 0.01;
         bgmAudio.play().catch(() => { });
       } catch (_) { }
