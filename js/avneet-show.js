@@ -1,10 +1,9 @@
 /* =========================================================================
-   AVNEET — VIEV CINEMA 1 SCREENX 270° KATHPUTLI STAGE SHOW ENGINE
-   - Traditional Rajasthani Kathputli Stage Design (NO puppet characters):
-     Velvet Scalloped Toran Curtains, Carved Cusped Jharokha Arch, Hanging
-     Golden Marionette Strings with Brass Ghungroos/Lanterns, Bandhani &
-     Mandala Filigree + Flickering Brass Diyas across Main & 270° Side Wings
-   - Native 1.85:1 (1920x1040) OLED Cinema Canvas + Space Grotesk 600 Typography
+   AVNEET — VIEV CINEMA 1 SCREENX 270° LAYERED KATHPUTLI STAGE ENGINE
+   - Layered Narrative Reveal (Curtains -> Toran -> Traced Jharokha Arch ->
+     Descending Kathputli Strings & Lanterns -> Spotlights -> Igniting Diyas)
+   - Zero puppet characters & zero circle chakra — clean royal velvet stage
+   - Background music hook (`avneet_bgm.mp3` @ 0:13s) auto-ducked behind voice
    ========================================================================= */
 (function () {
   'use strict';
@@ -14,6 +13,8 @@
   const WING_W = 1280;
   const WING_H = 512;
   const FONT_FAMILY = '"Space Grotesk", "Outfit", -apple-system, BlinkMacSystemFont, sans-serif';
+  const BGM_SRC = 'assets/audio/avneet_bgm.mp3';
+  const BGM_START_SEC = 13.0;
 
   if (document.fonts && document.fonts.load) {
     try {
@@ -288,125 +289,17 @@
     ctx.restore();
   }
 
-  // Multi-ring counter-rotating Rajasthani Bandhani / Lotus Mandala Chakra behind center stage
-  function drawKathputliMandala(ctx, cx, cy, rad, timeSec, goldRgb, roseRgb, alpha) {
-    if (alpha <= 0.005) return;
-    const breath = 1 + 0.032 * Math.sin(timeSec * 1.45);
-    const outerRot = timeSec * 0.095;
-    const innerRot = -timeSec * 0.145;
-
-    // Warm radiant aura behind the chakra
-    ctx.save();
-    const mAura = ctx.createRadialGradient(cx, cy, rad * 0.1, cx, cy, rad * 1.15);
-    mAura.addColorStop(0.0, `rgba(${goldRgb[0]}, ${goldRgb[1]}, ${goldRgb[2]}, ${(0.20 * alpha).toFixed(3)})`);
-    mAura.addColorStop(0.5, `rgba(${roseRgb[0]}, ${roseRgb[1]}, ${roseRgb[2]}, ${(0.16 * alpha).toFixed(3)})`);
-    mAura.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = mAura;
-    ctx.beginPath();
-    ctx.arc(cx, cy, rad * 1.15, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    // OUTER COUNTER-CLOCKWISE RING: Bandhani Pearls + Scalloped Lace + 24 Lotus Petals
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.scale(breath, breath);
-    ctx.rotate(outerRot);
-    ctx.globalAlpha = alpha;
-
-    // Scalloped outer lace border
-    const scallops = 36;
-    ctx.strokeStyle = `rgba(${goldRgb[0]}, ${goldRgb[1]}, ${goldRgb[2]}, 0.72)`;
-    ctx.lineWidth = 2.0;
-    ctx.beginPath();
-    for (let i = 0; i <= scallops; i++) {
-      const a0 = (i / scallops) * Math.PI * 2;
-      const a1 = ((i + 0.5) / scallops) * Math.PI * 2;
-      const a2 = ((i + 1) / scallops) * Math.PI * 2;
-      const x0 = Math.cos(a0) * rad * 0.90;
-      const y0 = Math.sin(a0) * rad * 0.90;
-      const xm = Math.cos(a1) * rad * 0.99;
-      const ym = Math.sin(a1) * rad * 0.99;
-      const x2 = Math.cos(a2) * rad * 0.90;
-      const y2 = Math.sin(a2) * rad * 0.90;
-      if (i === 0) ctx.moveTo(x0, y0);
-      ctx.quadraticCurveTo(xm, ym, x2, y2);
-    }
-    ctx.stroke();
-
-    // Shimmering Bandhani & Shisha mirror pearl rings
-    for (let ring = 0; ring < 3; ring++) {
-      const r = rad * (0.56 + ring * 0.16);
-      const dots = 20 + ring * 10;
-      for (let i = 0; i < dots; i++) {
-        const a = (i / dots) * Math.PI * 2;
-        const tw = 0.60 + 0.40 * Math.sin(timeSec * 2.5 + i * 0.7 + ring);
-        ctx.fillStyle = ring % 2 === 0
-          ? `rgba(${goldRgb[0]}, ${goldRgb[1]}, ${goldRgb[2]}, ${(0.72 * tw).toFixed(3)})`
-          : `rgba(${roseRgb[0]}, ${roseRgb[1]}, ${roseRgb[2]}, ${(0.68 * tw).toFixed(3)})`;
-        ctx.beginPath();
-        ctx.arc(Math.cos(a) * r, Math.sin(a) * r, 2.8 + (ring === 2 ? 1.2 : 0), 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-
-    // 24 Graceful Lotus Petals around outer chakra
-    const petals = 24;
-    ctx.strokeStyle = `rgba(${goldRgb[0]}, ${goldRgb[1]}, ${goldRgb[2]}, 0.62)`;
-    ctx.fillStyle = `rgba(${roseRgb[0]}, ${roseRgb[1]}, ${roseRgb[2]}, 0.10)`;
-    ctx.lineWidth = 1.9;
-    for (let i = 0; i < petals; i++) {
-      ctx.save();
-      ctx.rotate((i / petals) * Math.PI * 2);
-      ctx.beginPath();
-      ctx.moveTo(0, -rad * 0.36);
-      ctx.quadraticCurveTo(rad * 0.11, -rad * 0.62, 0, -rad * 0.84);
-      ctx.quadraticCurveTo(-rad * 0.11, -rad * 0.62, 0, -rad * 0.36);
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
-    }
-    ctx.restore();
-
-    // INNER COUNTER-ROTATING MANDALA: Sacred 12-Pointed Star & Filigree Blossom
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.scale(2 - breath, 2 - breath);
-    ctx.rotate(innerRot);
-    ctx.globalAlpha = alpha * 0.95;
-
-    ctx.strokeStyle = `rgba(${roseRgb[0]}, ${roseRgb[1]}, ${roseRgb[2]}, 0.68)`;
-    ctx.lineWidth = 2.0;
-    ctx.beginPath();
-    ctx.arc(0, 0, rad * 0.44, 0, Math.PI * 2);
-    ctx.stroke();
-
-    const innerPetals = 12;
-    for (let i = 0; i < innerPetals; i++) {
-      ctx.save();
-      ctx.rotate((i / innerPetals) * Math.PI * 2);
-      ctx.fillStyle = `rgba(${goldRgb[0]}, ${goldRgb[1]}, ${goldRgb[2]}, 0.14)`;
-      ctx.strokeStyle = `rgba(${goldRgb[0]}, ${goldRgb[1]}, ${goldRgb[2]}, 0.66)`;
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(0, -rad * 0.14);
-      ctx.quadraticCurveTo(rad * 0.09, -rad * 0.30, 0, -rad * 0.42);
-      ctx.quadraticCurveTo(-rad * 0.09, -rad * 0.30, 0, -rad * 0.14);
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
-    }
-    ctx.restore();
-  }
-
   // Draw Hanging Kathputli Marionette Strings + Brass Ghungroos + Diamond Latkans (NO characters)
-  function drawHangingMotif(ctx, anchorX, topY, len, swayAngle, kind, phase, timeSec, goldRgb, roseRgb, glowAlpha) {
+  function drawHangingMotif(ctx, anchorX, topY, len, dropFrac, swayAngle, kind, phase, timeSec, goldRgb, roseRgb, glowAlpha) {
+    if (dropFrac <= 0.01) return;
+    const curLen = len * dropFrac;
     ctx.save();
+    ctx.globalAlpha = Math.min(1, dropFrac * 1.25);
     ctx.translate(anchorX, topY);
     ctx.rotate(swayAngle);
 
     // Fine golden silk suture thread
-    const strG = ctx.createLinearGradient(0, 0, 0, len);
+    const strG = ctx.createLinearGradient(0, 0, 0, curLen);
     strG.addColorStop(0.0, `rgba(${goldRgb[0]}, ${goldRgb[1]}, ${goldRgb[2]}, 0.15)`);
     strG.addColorStop(0.6, `rgba(${goldRgb[0]}, ${goldRgb[1]}, ${goldRgb[2]}, 0.68)`);
     strG.addColorStop(1.0, `rgba(255, 240, 195, 0.88)`);
@@ -414,19 +307,19 @@
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.moveTo(0, 0);
-    ctx.lineTo(0, len);
+    ctx.lineTo(0, curLen);
     ctx.stroke();
 
     // Small golden beads beaded along the thread
     for (let k = 0.28; k < 0.86; k += 0.28) {
       ctx.fillStyle = `rgb(${goldRgb[0]}, ${goldRgb[1]}, ${goldRgb[2]})`;
       ctx.beginPath();
-      ctx.arc(0, len * k, 2.8, 0, Math.PI * 2);
+      ctx.arc(0, curLen * k, 2.8, 0, Math.PI * 2);
       ctx.fill();
     }
 
     // Terminal ornament at bottom of string (Rajasthani lantern / brass bell / paisley diamond)
-    ctx.translate(0, len);
+    ctx.translate(0, curLen);
     if (kind === 'lantern') {
       // Glowing miniature Rajasthani brass & crimson hanging lantern
       const pulse = 0.78 + 0.22 * Math.sin(timeSec * 3.1 + phase);
@@ -539,12 +432,17 @@
     ctx.restore();
   }
 
-  // Draw Rich Pleated Rajasthani Velvet Stage Curtains + Scalloped Toran Valance + Cusped Jharokha Arch
-  function drawKathputliTheatreFrame(ctx, w, h, openT, timeSec, goldRgb, roseRgb, glowGain) {
-    // 1. Left & Right Swept Velvet Side Curtains (part smoothly open in first ~1.8s)
+  // Draw Layered Rajasthani Velvet Curtains + Toran Valance + Traced Jharokha Arch + Igniting Brass Diyas
+  function drawKathputliTheatreFrame(ctx, w, h, layers, timeSec, goldRgb, roseRgb, glowGain) {
+    const openT = layers.curtainOpen;
+    const toranT = layers.toranAlpha;
+    const archT = layers.archTrace;
+    const diyaLevels = layers.diyaLevels;
+
+    // LAYER 0: Swept Velvet Side Curtains (gentle opening & organic breeze sway)
     const curtainBaseW = w * 0.135;
-    const pullFrac = 0.25 + 0.75 * openT; // keeps rich framed pleats on edges when fully open
-    const curW = curtainBaseW * (1.25 - 0.35 * pullFrac);
+    const pullFrac = 0.12 + 0.88 * openT;
+    const curW = curtainBaseW * (1.28 - 0.38 * pullFrac);
 
     [-1, 1].forEach((side) => {
       ctx.save();
@@ -587,8 +485,8 @@
       }
       ctx.restore();
 
-      // Gold Zari / Gotta-patti embroidered border trim along the inner curtain sweep
-      ctx.strokeStyle = `rgba(${goldRgb[0]}, ${goldRgb[1]}, ${goldRgb[2]}, 0.85)`;
+      // Gold Zari border trim along the inner curtain sweep
+      ctx.strokeStyle = `rgba(${goldRgb[0]}, ${goldRgb[1]}, ${goldRgb[2]}, ${(0.85 * Math.min(1, openT * 1.4)).toFixed(3)})`;
       ctx.lineWidth = 4.2;
       ctx.beginPath();
       ctx.moveTo(innerTopX, 0);
@@ -596,7 +494,7 @@
       ctx.quadraticCurveTo(innerBotX + (isLeft ? -14 : 14), waistY + (h - waistY) * 0.45, innerBotX, h);
       ctx.stroke();
 
-      // Gold Silk Tieback Sash (`Dori`) holding curtain waist
+      // Gold Silk Tieback Sash (`Dori`)
       ctx.strokeStyle = '#fde68a';
       ctx.lineWidth = 7;
       ctx.beginPath();
@@ -607,125 +505,131 @@
       ctx.restore();
     });
 
-    // 2. Top Ornate Rajasthani Wooden Crossbar (`Taki`) & Scalloped Velvet Pelmet (`Toran / Jhalar`)
+    // LAYER 1: Top Ornate Wooden Crossbar (`Taki`) & Scalloped Velvet Pelmet (`Toran / Jhalar`)
     const barH = 34;
-    const barG = ctx.createLinearGradient(0, 0, 0, barH);
-    barG.addColorStop(0.0, '#1c0b05');
-    barG.addColorStop(0.5, '#461e0d');
-    barG.addColorStop(1.0, '#160703');
-    ctx.fillStyle = barG;
-    ctx.fillRect(0, 0, w, barH);
-
-    // Carved gold lattice rail line
-    ctx.strokeStyle = `rgba(${goldRgb[0]}, ${goldRgb[1]}, ${goldRgb[2]}, 0.72)`;
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.moveTo(0, barH - 2);
-    ctx.lineTo(w, barH - 2);
-    ctx.stroke();
-
-    // Scalloped Jhalar Swags across top edge
-    const swagCount = 12;
-    const swagW = w / swagCount;
-    for (let s = 0; s < swagCount; s++) {
-      const sx = s * swagW;
-      const midX = sx + swagW * 0.5;
-      const dropY = barH + 54;
-
+    if (toranT > 0.01) {
       ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(sx, barH);
-      ctx.lineTo(sx + swagW, barH);
-      ctx.quadraticCurveTo(midX, dropY + 26, sx, barH);
-      const swG = ctx.createLinearGradient(0, barH, 0, dropY + 12);
-      swG.addColorStop(0.0, '#5a0920');
-      swG.addColorStop(0.75, '#861334');
-      swG.addColorStop(1.0, '#3e0514');
-      ctx.fillStyle = swG;
-      ctx.fill();
+      ctx.globalAlpha = toranT;
+      ctx.translate(0, (1 - toranT) * -44);
 
-      // Gold Zari trim + tiny hanging fringe dots on each swag
-      ctx.strokeStyle = `rgba(${goldRgb[0]}, ${goldRgb[1]}, ${goldRgb[2]}, 0.85)`;
-      ctx.lineWidth = 2.8;
+      const barG = ctx.createLinearGradient(0, 0, 0, barH);
+      barG.addColorStop(0.0, '#1c0b05');
+      barG.addColorStop(0.5, '#461e0d');
+      barG.addColorStop(1.0, '#160703');
+      ctx.fillStyle = barG;
+      ctx.fillRect(0, 0, w, barH);
+
+      ctx.strokeStyle = `rgba(${goldRgb[0]}, ${goldRgb[1]}, ${goldRgb[2]}, 0.72)`;
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.moveTo(sx, barH);
-      ctx.quadraticCurveTo(midX, dropY + 26, sx + swagW, barH);
+      ctx.moveTo(0, barH - 2);
+      ctx.lineTo(w, barH - 2);
       ctx.stroke();
 
-      // Tiny hanging gold bell drops between swags (gently bobbing)
-      if (s > 0 && s < swagCount) {
-        const bob = Math.sin(timeSec * 2.1 + s * 0.9) * 2.5;
-        const juncY = barH + 10 + bob;
-        ctx.fillStyle = '#fde68a';
+      const swagCount = 12;
+      const swagW = w / swagCount;
+      for (let s = 0; s < swagCount; s++) {
+        const sx = s * swagW;
+        const midX = sx + swagW * 0.5;
+        const dropY = barH + 54;
+
+        ctx.save();
         ctx.beginPath();
-        ctx.arc(sx, juncY, 4.5, 0, Math.PI * 2);
+        ctx.moveTo(sx, barH);
+        ctx.lineTo(sx + swagW, barH);
+        ctx.quadraticCurveTo(midX, dropY + 26, sx, barH);
+        const swG = ctx.createLinearGradient(0, barH, 0, dropY + 12);
+        swG.addColorStop(0.0, '#5a0920');
+        swG.addColorStop(0.75, '#861334');
+        swG.addColorStop(1.0, '#3e0514');
+        ctx.fillStyle = swG;
         ctx.fill();
+
+        ctx.strokeStyle = `rgba(${goldRgb[0]}, ${goldRgb[1]}, ${goldRgb[2]}, 0.85)`;
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.moveTo(sx, barH);
+        ctx.quadraticCurveTo(midX, dropY + 26, sx + swagW, barH);
+        ctx.stroke();
+
+        if (s > 0 && s < swagCount) {
+          const bob = Math.sin(timeSec * 2.1 + s * 0.9) * 2.5;
+          ctx.fillStyle = '#fde68a';
+          ctx.beginPath();
+          ctx.arc(sx, barH + 10 + bob, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
       }
       ctx.restore();
     }
 
-    // 3. Rajasthani Cusped Jharokha Arch Framing the Main Stage Window + Shisha Mirror Pearls
-    const archLeft = w * 0.145;
-    const archRight = w * 0.855;
-    const archSpan = archRight - archLeft;
-    const archSpringY = h * 0.30;
-    const archPeakY = barH + 64;
-    const lobes = 9;
+    // LAYER 2: Rajasthani Cusped Jharokha Arch smoothly fading & glowing in from 13.6s
+    if (archT > 0.01) {
+      const archLeft = w * 0.145;
+      const archRight = w * 0.855;
+      const archSpan = archRight - archLeft;
+      const archSpringY = h * 0.30;
+      const archPeakY = barH + 64;
+      const lobes = 9;
 
-    ctx.save();
-    ctx.strokeStyle = `rgba(${goldRgb[0]}, ${goldRgb[1]}, ${goldRgb[2]}, ${(0.56 + 0.28 * glowGain).toFixed(3)})`;
-    ctx.lineWidth = 3.4;
-    ctx.shadowColor = `rgba(${goldRgb[0]}, ${goldRgb[1]}, ${goldRgb[2]}, 0.52)`;
-    ctx.shadowBlur = 16;
-    ctx.beginPath();
-    ctx.moveTo(archLeft, h - 22);
-    ctx.lineTo(archLeft, archSpringY);
-    for (let l = 0; l < lobes; l++) {
-      const t0 = l / lobes;
-      const t1 = (l + 1) / lobes;
-      const tm = (t0 + t1) * 0.5;
-      const x1 = archLeft + archSpan * t1;
-      const y1 = archSpringY - Math.sin(t1 * Math.PI) * (archSpringY - archPeakY);
-      const xm = archLeft + archSpan * tm;
-      const ym = archSpringY - Math.sin(tm * Math.PI) * (archSpringY - archPeakY) - 22;
-      ctx.quadraticCurveTo(xm, ym, x1, y1);
-    }
-    ctx.lineTo(archRight, h - 22);
-    ctx.stroke();
-
-    // Inner delicate double hairline cusped border
-    ctx.lineWidth = 1.4;
-    ctx.strokeStyle = `rgba(${roseRgb[0]}, ${roseRgb[1]}, ${roseRgb[2]}, 0.45)`;
-    ctx.beginPath();
-    ctx.moveTo(archLeft + 14, h - 22);
-    ctx.lineTo(archLeft + 14, archSpringY + 4);
-    for (let l = 0; l < lobes; l++) {
-      const t0 = l / lobes;
-      const t1 = (l + 1) / lobes;
-      const tm = (t0 + t1) * 0.5;
-      const x1 = (archLeft + 14) + (archSpan - 28) * t1;
-      const y1 = (archSpringY + 4) - Math.sin(t1 * Math.PI) * (archSpringY - archPeakY - 12);
-      const xm = (archLeft + 14) + (archSpan - 28) * tm;
-      const ym = (archSpringY + 4) - Math.sin(tm * Math.PI) * (archSpringY - archPeakY - 12) - 18;
-      ctx.quadraticCurveTo(xm, ym, x1, y1);
-    }
-    ctx.lineTo(archRight - 14, h - 22);
-    ctx.stroke();
-
-    // Traveling golden light sparks + twinkling mirror pearls along Jharokha arch cusp tips
-    for (let l = 0; l <= lobes; l++) {
-      const tl = l / lobes;
-      const lx = archLeft + archSpan * tl;
-      const ly = archSpringY - Math.sin(tl * Math.PI) * (archSpringY - archPeakY);
-      const sparkle = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(timeSec * 3.2 - l * 0.85));
-      ctx.fillStyle = `rgba(255, 240, 195, ${(0.88 * sparkle * glowGain).toFixed(3)})`;
+      ctx.save();
+      ctx.globalAlpha = archT;
+      ctx.strokeStyle = `rgba(${goldRgb[0]}, ${goldRgb[1]}, ${goldRgb[2]}, ${(0.56 + 0.28 * glowGain).toFixed(3)})`;
+      ctx.lineWidth = 3.4;
+      ctx.shadowColor = `rgba(${goldRgb[0]}, ${goldRgb[1]}, ${goldRgb[2]}, 0.52)`;
+      ctx.shadowBlur = 16;
       ctx.beginPath();
-      ctx.arc(lx, ly, 2.8 + 1.8 * sparkle, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
+      ctx.moveTo(archLeft, h - 22);
+      ctx.lineTo(archLeft, archSpringY);
+      for (let l = 0; l < lobes; l++) {
+        const t0 = l / lobes;
+        const t1 = (l + 1) / lobes;
+        const tm = (t0 + t1) * 0.5;
+        const x1 = archLeft + archSpan * t1;
+        const y1 = archSpringY - Math.sin(t1 * Math.PI) * (archSpringY - archPeakY);
+        const xm = archLeft + archSpan * tm;
+        const ym = archSpringY - Math.sin(tm * Math.PI) * (archSpringY - archPeakY) - 22;
+        ctx.quadraticCurveTo(xm, ym, x1, y1);
+      }
+      ctx.lineTo(archRight, h - 22);
+      ctx.stroke();
 
-    // 4. Stage Floor Wooden Plank Sill + Warm Flickering Brass Footlight Diyas
+      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = `rgba(${roseRgb[0]}, ${roseRgb[1]}, ${roseRgb[2]}, 0.45)`;
+      ctx.beginPath();
+      ctx.moveTo(archLeft + 14, h - 22);
+      ctx.lineTo(archLeft + 14, archSpringY + 4);
+      for (let l = 0; l < lobes; l++) {
+        const t0 = l / lobes;
+        const t1 = (l + 1) / lobes;
+        const tm = (t0 + t1) * 0.5;
+        const x1 = (archLeft + 14) + (archSpan - 28) * t1;
+        const y1 = (archSpringY + 4) - Math.sin(t1 * Math.PI) * (archSpringY - archPeakY - 12);
+        const xm = (archLeft + 14) + (archSpan - 28) * tm;
+        const ym = (archSpringY + 4) - Math.sin(tm * Math.PI) * (archSpringY - archPeakY - 12) - 18;
+        ctx.quadraticCurveTo(xm, ym, x1, y1);
+      }
+      ctx.lineTo(archRight - 14, h - 22);
+      ctx.stroke();
+
+      // Twinkling mirror pearls along arch cusps (Layer 5 extra sparkle)
+      if (layers.archSparkle > 0.01) {
+        for (let l = 0; l <= lobes; l++) {
+          const tl = l / lobes;
+          const lx = archLeft + archSpan * tl;
+          const ly = archSpringY - Math.sin(tl * Math.PI) * (archSpringY - archPeakY);
+          const sparkle = (0.45 + 0.55 * (0.5 + 0.5 * Math.sin(timeSec * 3.2 - l * 0.85))) * layers.archSparkle;
+          ctx.fillStyle = `rgba(255, 240, 195, ${(0.88 * sparkle * glowGain).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(lx, ly, 2.8 + 1.8 * sparkle, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
+    // LAYER 4: Stage Floor Sill + Brass Footlight Diyas igniting progressively
     const floorH = 38;
     const flG = ctx.createLinearGradient(0, h - floorH, 0, h);
     flG.addColorStop(0.0, '#2a1208');
@@ -734,29 +638,31 @@
     ctx.fillStyle = flG;
     ctx.fillRect(0, h - floorH, w, floorH);
 
-    ctx.strokeStyle = `rgba(${goldRgb[0]}, ${goldRgb[1]}, ${goldRgb[2]}, 0.65)`;
+    ctx.strokeStyle = `rgba(${goldRgb[0]}, ${goldRgb[1]}, ${goldRgb[2]}, ${(0.25 + 0.45 * archT).toFixed(3)})`;
     ctx.lineWidth = 2.2;
     ctx.beginPath();
     ctx.moveTo(0, h - floorH);
     ctx.lineTo(w, h - floorH);
     ctx.stroke();
 
-    // Glowing Brass Diyas seated symmetrically along the Kathputli stage edge
     const diyaXs = [w * 0.21, w * 0.34, w * 0.50, w * 0.66, w * 0.79];
     diyaXs.forEach((dx, di) => {
+      const dl = diyaLevels[di] || 0;
+      if (dl <= 0.01) return;
       const flick = 0.80 + 0.20 * Math.sin(timeSec * 5.2 + di * 1.9);
       const dy = h - floorH - 2;
 
-      const dAura = ctx.createRadialGradient(dx, dy - 16, 2, dx, dy - 16, 72);
-      dAura.addColorStop(0.0, `rgba(255, 224, 140, ${(0.48 * flick * glowGain).toFixed(3)})`);
-      dAura.addColorStop(0.55, `rgba(245, 118, 42, ${(0.18 * flick * glowGain).toFixed(3)})`);
+      ctx.save();
+      ctx.globalAlpha = dl;
+      const dAura = ctx.createRadialGradient(dx, dy - 16, 2, dx, dy - 16, 76);
+      dAura.addColorStop(0.0, `rgba(255, 224, 140, ${(0.52 * flick * glowGain).toFixed(3)})`);
+      dAura.addColorStop(0.55, `rgba(245, 118, 42, ${(0.20 * flick * glowGain).toFixed(3)})`);
       dAura.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = dAura;
       ctx.beginPath();
-      ctx.arc(dx, dy - 16, 72, 0, Math.PI * 2);
+      ctx.arc(dx, dy - 16, 76, 0, Math.PI * 2);
       ctx.fill();
 
-      // Brass bowl
       ctx.fillStyle = '#d49b3b';
       ctx.beginPath();
       ctx.ellipse(dx, dy, 18, 6, 0, 0, Math.PI);
@@ -765,13 +671,13 @@
       ctx.lineWidth = 1.2;
       ctx.stroke();
 
-      // Dancing warm diya flame teardrop
       ctx.fillStyle = '#fff3c4';
       ctx.beginPath();
       ctx.moveTo(dx, dy - 22 - 4 * flick);
       ctx.quadraticCurveTo(dx + 7, dy - 8, dx, dy - 3);
       ctx.quadraticCurveTo(dx - 7, dy - 8, dx, dy - 22 - 4 * flick);
       ctx.fill();
+      ctx.restore();
     });
   }
 
@@ -842,6 +748,12 @@
       return a;
     });
 
+    const bgmAudio = new Audio();
+    bgmAudio.preload = 'auto';
+    bgmAudio.src = BGM_SRC;
+    bgmAudio.loop = true;
+    bgmAudio.volume = 0;
+
     const state = {
       hallNum,
       onEndedCallback,
@@ -852,6 +764,9 @@
       wingCtx,
       wingTex,
       audios,
+      bgmAudio,
+      bgmStarted: false,
+      bgmVolCur: 0,
       sceneIdx: 0,
       inGap: false,
       gapElapsed: 0,
@@ -920,6 +835,9 @@
       state.active = false;
       state.paused = false;
       state.inGap = false;
+      state.bgmStarted = false;
+      state.bgmVolCur = 0;
+      try { bgmAudio.pause(); bgmAudio.currentTime = BGM_START_SEC; bgmAudio.volume = 0; } catch (_) { }
       audios.forEach((a) => {
         try { a.pause(); a.currentTime = 0; } catch (_) { }
       });
@@ -936,7 +854,22 @@
       state.globalClock = 0;
       state.sceneIdx = 0;
       state.elapsedFallback = 0;
+      state.bgmStarted = false;
+      state.bgmVolCur = 0;
       state.lastTickMs = performance.now();
+      try {
+        bgmAudio.volume = 0;
+        bgmAudio.currentTime = BGM_START_SEC;
+        const bp = bgmAudio.play();
+        if (bp && typeof bp.then === 'function') {
+          bp.then(() => {
+            if (!state.bgmStarted) {
+              bgmAudio.pause();
+              bgmAudio.currentTime = BGM_START_SEC;
+            }
+          }).catch(() => { });
+        }
+      } catch (_) { }
       audios.forEach((a) => {
         try {
           a.currentTime = 0;
@@ -962,7 +895,14 @@
       state.endedFired = false;
       state.sceneIdx = 0;
       state.elapsedFallback = 0;
+      state.bgmStarted = true;
+      state.bgmVolCur = 0.01;
       state.lastTickMs = performance.now();
+      try {
+        bgmAudio.currentTime = BGM_START_SEC;
+        bgmAudio.volume = 0.01;
+        bgmAudio.play().catch(() => { });
+      } catch (_) { }
       audios.forEach((a, idx) => {
         try {
           if (idx === 0) {
@@ -982,6 +922,13 @@
       if (!state.active) return false;
       state.paused = !state.paused;
       state.lastTickMs = performance.now();
+      if (state.bgmStarted) {
+        if (state.paused) {
+          try { bgmAudio.pause(); } catch (_) { }
+        } else {
+          try { bgmAudio.play().catch(() => { }); } catch (_) { }
+        }
+      }
       if (!state.inGap) {
         const curAud = audios[state.sceneIdx];
         if (curAud) {
@@ -999,6 +946,9 @@
       state.active = false;
       state.paused = false;
       state.inGap = false;
+      state.bgmStarted = false;
+      state.bgmVolCur = 0;
+      try { bgmAudio.pause(); bgmAudio.currentTime = BGM_START_SEC; bgmAudio.volume = 0; } catch (_) { }
       audios.forEach((a) => {
         try { a.pause(); a.currentTime = 0; } catch (_) { }
       });
@@ -1018,6 +968,14 @@
       const dt = Math.min(0.08, Math.max(0, (nowMs - state.lastTickMs) / 1000));
       state.lastTickMs = nowMs;
       if (!state.paused) state.globalClock += dt;
+
+      // Auto-duck background music smoothly behind voiceover (never overshadows voice)
+      if (state.bgmStarted && !state.paused) {
+        const isLastFade = (state.sceneIdx === SCENES.length - 1 && state.inGap);
+        const targetBgmVol = isLastFade ? 0.0 : (state.inGap ? 0.19 : 0.11);
+        state.bgmVolCur += (targetBgmVol - state.bgmVolCur) * Math.min(1, dt * 3.0);
+        try { bgmAudio.volume = Math.max(0, Math.min(1, state.bgmVolCur)); } catch (_) { }
+      }
 
       if (state.inGap) {
         if (!state.paused) state.gapElapsed += dt;
@@ -1045,6 +1003,27 @@
       const clamp01 = (v) => Math.max(0, Math.min(1, v));
       const lerp = (a, b, k) => a + (b - a) * clamp01(k);
 
+      // Narrative Layer Progress (elements enter gracefully one-by-one as the story unfolds)
+      const storyT = state.sceneIdx === 0 ? (state.inGap ? 91.2 : t) : (95.0 + t);
+      const layers = {
+        curtainOpen: clamp01(storyT / 2.4),
+        toranAlpha: clamp01((storyT - 6.8) / 2.6),
+        archTrace: clamp01((storyT - 13.6) / 3.2),
+        mirrorDrop: clamp01((storyT - 18.5) / 3.2),
+        bellDrop: clamp01((storyT - 23.0) / 3.5),
+        lanternDrop: clamp01((storyT - 28.5) / 4.0),
+        spotAlpha: clamp01((storyT - 33.5) / 4.2),
+        diyaLevels: [
+          clamp01((storyT - 49.5) / 2.2),
+          clamp01((storyT - 45.8) / 2.2),
+          clamp01((storyT - 42.3) / 2.2),
+          clamp01((storyT - 45.8) / 2.2),
+          clamp01((storyT - 49.5) / 2.2)
+        ],
+        emberAlpha: clamp01((storyT - 53.5) / 4.5),
+        archSparkle: clamp01((storyT - 60.8) / 5.0)
+      };
+
       // Palette transitions across Kathputli Rajasthani Stage
       const goldRgb = [245, 198, 108];
       let roseRgb = [225, 62, 104];
@@ -1058,12 +1037,12 @@
         const gapFade = state.inGap ? clamp01(1 - state.gapElapsed / 1.5) : 1;
         roseRgb = [235, Math.round(lerp(68, 128, deviGlow)), Math.round(lerp(110, 120, loveApex))];
         skyHoriz = [
-          Math.round(lerp(72, 114, Math.max(deviGlow, loveApex)) * gapFade),
-          Math.round(lerp(18, 44, deviGlow + loveApex * 0.4) * gapFade),
-          Math.round(lerp(36, 46, deviGlow) * gapFade)
+          Math.round(lerp(56, 114, Math.max(deviGlow, loveApex)) * gapFade),
+          Math.round(lerp(14, 44, deviGlow + loveApex * 0.4) * gapFade),
+          Math.round(lerp(28, 46, deviGlow) * gapFade)
         ];
         boostGold = t >= 49.0;
-        glowGain = (0.78 + Math.max(deviGlow, loveApex) * 0.36) * Math.max(0.28, gapFade);
+        glowGain = (0.72 + Math.max(deviGlow, loveApex) * 0.42) * Math.max(0.28, gapFade);
       } else {
         const sherniApex = clamp01((t - 11.0) / 5.0);
         const outroFade = state.inGap ? clamp01(1 - state.gapElapsed / (scene.pauseAfterSec || 1.6)) : 1;
@@ -1080,10 +1059,10 @@
       state.bounceColor[0] = lerp(state.bounceColor[0], 0.96, 0.08);
       state.bounceColor[1] = lerp(state.bounceColor[1], boostGold ? 0.64 : 0.44, 0.08);
       state.bounceColor[2] = lerp(state.bounceColor[2], boostGold ? 0.36 : 0.48, 0.08);
-      state.bounceIntensity = lerp(state.bounceIntensity, 0.22 + glowGain * 0.16, 0.08);
+      state.bounceIntensity = lerp(state.bounceIntensity, 0.20 + glowGain * 0.16, 0.08);
 
       // ---------------------------------------------------------------------
-      // Dedicated ScreenX 270° Wings: Continuing Kathputli Velvet Arches & Lanterns
+      // Dedicated ScreenX 270° Wings: Layered Arches & Swaying Side Lanterns
       // ---------------------------------------------------------------------
       if (wingCtx && wingTex) {
         wingCtx.fillStyle = '#040204';
@@ -1102,57 +1081,61 @@
           // Deep Rajasthani velvet sidewall gradient
           const wBg = wingCtx.createLinearGradient(0, 0, 0, WING_H);
           wBg.addColorStop(0.0, '#100308');
-          wBg.addColorStop(0.45, `rgb(${Math.round(skyHoriz[0] * 0.55)}, ${Math.round(skyHoriz[1] * 0.55)}, ${Math.round(skyHoriz[2] * 0.55)})`);
+          wBg.addColorStop(0.45, `rgb(${Math.round(skyHoriz[0] * 0.48)}, ${Math.round(skyHoriz[1] * 0.48)}, ${Math.round(skyHoriz[2] * 0.48)})`);
           wBg.addColorStop(0.76, `rgb(${skyHoriz[0]}, ${skyHoriz[1]}, ${skyHoriz[2]})`);
           wBg.addColorStop(0.84, '#18060c');
           wBg.addColorStop(1.0, '#040204');
           wingCtx.fillStyle = wBg;
           wingCtx.fillRect(wz.x0, 0, wz.w, WING_H);
 
-          // Scalloped Kathputli pelmet & vertical embroidered curtain columns along sidewalls
+          // Sidewall curtains (Layer 1+), cusped arches (Layer 2+), lanterns/bells (Layer 3+)
           const cols = 4;
           const colW = wz.w / cols;
           for (let c = 0; c < cols; c++) {
             const cx0 = wz.x0 + c * colW;
-            // Sidewall velvet drape border + gold gotta-patti stripe
             wingCtx.fillStyle = c % 2 === 0 ? 'rgba(68, 8, 24, 0.55)' : 'rgba(42, 5, 16, 0.45)';
             wingCtx.fillRect(cx0, 0, colW, WING_H * 0.85);
-            wingCtx.strokeStyle = `rgba(${goldRgb[0]}, ${goldRgb[1]}, ${goldRgb[2]}, ${(0.35 * glowGain).toFixed(3)})`;
-            wingCtx.lineWidth = 2;
-            wingCtx.beginPath();
-            wingCtx.moveTo(cx0, 0);
-            wingCtx.lineTo(cx0, WING_H * 0.86);
-            wingCtx.stroke();
 
-            // Repeating sidewall cusped arch top
-            wingCtx.beginPath();
-            wingCtx.moveTo(cx0 + 6, 78);
-            wingCtx.quadraticCurveTo(cx0 + colW * 0.5, 14, cx0 + colW - 6, 78);
-            wingCtx.stroke();
+            if (layers.archTrace > 0.01) {
+              wingCtx.save();
+              wingCtx.globalAlpha = layers.archTrace;
+              wingCtx.strokeStyle = `rgba(${goldRgb[0]}, ${goldRgb[1]}, ${goldRgb[2]}, ${(0.36 * glowGain).toFixed(3)})`;
+              wingCtx.lineWidth = 2;
+              wingCtx.beginPath();
+              wingCtx.moveTo(cx0, 0);
+              wingCtx.lineTo(cx0, WING_H * 0.86);
+              wingCtx.moveTo(cx0 + 6, 78);
+              wingCtx.quadraticCurveTo(cx0 + colW * 0.5, 14, cx0 + colW - 6, 78);
+              wingCtx.stroke();
+              wingCtx.restore();
+            }
 
-            // Swaying hanging brass lantern & thread inside every alternating arch
-            const lAnchor = cx0 + colW * 0.5;
-            const lSway = Math.sin(totalClock * 1.45 + c * 1.3) * 0.085;
-            drawHangingMotif(wingCtx, lAnchor, 18, 62 + (c % 2) * 28, lSway, c % 2 === 0 ? 'lantern' : 'bell', c, totalClock, goldRgb, roseRgb, glowGain);
+            const wDrop = c % 2 === 0 ? layers.lanternDrop : layers.bellDrop;
+            if (wDrop > 0.01) {
+              const lAnchor = cx0 + colW * 0.5;
+              const lSway = Math.sin(totalClock * 1.45 + c * 1.3) * 0.085;
+              drawHangingMotif(wingCtx, lAnchor, 18, 62 + (c % 2) * 28, wDrop, lSway, c % 2 === 0 ? 'lantern' : 'bell', c, totalClock, goldRgb, roseRgb, glowGain);
+            }
           }
 
-          // Floating warm golden embers moving slowly backward past the audience
-          wingEmbers.forEach((em) => {
-            const p = (em.u + totalClock * em.speed) % 1;
-            const ex = wz.dir < 0 ? (wz.frontX - p * wz.w) : (wz.frontX + p * wz.w);
-            const ey = em.yFrac * WING_H - Math.sin(totalClock * 0.9 + em.phase) * 12;
-            const fadeEdge = Math.sin(p * Math.PI);
-            const a = em.alpha * fadeEdge * glowGain;
-            if (a <= 0.008) return;
-            const eg = wingCtx.createRadialGradient(ex, ey, 0, ex, ey, em.r);
-            eg.addColorStop(0.0, `rgba(255, 224, 165, ${a.toFixed(3)})`);
-            eg.addColorStop(0.45, `rgba(${roseRgb[0]}, ${roseRgb[1]}, ${roseRgb[2]}, ${(a * 0.55).toFixed(3)})`);
-            eg.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
-            wingCtx.fillStyle = eg;
-            wingCtx.beginPath();
-            wingCtx.arc(ex, ey, em.r, 0, Math.PI * 2);
-            wingCtx.fill();
-          });
+          if (layers.emberAlpha > 0.01) {
+            wingEmbers.forEach((em) => {
+              const p = (em.u + totalClock * em.speed) % 1;
+              const ex = wz.dir < 0 ? (wz.frontX - p * wz.w) : (wz.frontX + p * wz.w);
+              const ey = em.yFrac * WING_H - Math.sin(totalClock * 0.9 + em.phase) * 12;
+              const fadeEdge = Math.sin(p * Math.PI);
+              const a = em.alpha * fadeEdge * glowGain * layers.emberAlpha;
+              if (a <= 0.008) return;
+              const eg = wingCtx.createRadialGradient(ex, ey, 0, ex, ey, em.r);
+              eg.addColorStop(0.0, `rgba(255, 224, 165, ${a.toFixed(3)})`);
+              eg.addColorStop(0.45, `rgba(${roseRgb[0]}, ${roseRgb[1]}, ${roseRgb[2]}, ${(a * 0.55).toFixed(3)})`);
+              eg.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+              wingCtx.fillStyle = eg;
+              wingCtx.beginPath();
+              wingCtx.arc(ex, ey, em.r, 0, Math.PI * 2);
+              wingCtx.fill();
+            });
+          }
 
           wingCtx.restore();
         });
@@ -1160,69 +1143,71 @@
       }
 
       // ---------------------------------------------------------------------
-      // Main 1920x1040 Kathputli Royal Stage + Synced Typography
+      // Main 1920x1040 Layered Kathputli Stage + Synced Typography (NO Circle)
       // ---------------------------------------------------------------------
       ctx.fillStyle = '#050205';
       ctx.fillRect(0, 0, SHOW_W, SHOW_H);
 
-      // Warm stage backdrop glow behind Jharokha arch
-      const stgGlow = ctx.createRadialGradient(SHOW_W * 0.5, SHOW_H * 0.52, 40, SHOW_W * 0.5, SHOW_H * 0.52, 780);
-      stgGlow.addColorStop(0.0, `rgba(${skyHoriz[0]}, ${skyHoriz[1]}, ${skyHoriz[2]}, ${(0.52 * glowGain).toFixed(3)})`);
-      stgGlow.addColorStop(0.58, 'rgba(38, 8, 19, 0.42)');
+      // Subtle atmospheric stage backdrop (zero circular chakra)
+      const stgGlow = ctx.createRadialGradient(SHOW_W * 0.5, SHOW_H * 0.54, 40, SHOW_W * 0.5, SHOW_H * 0.54, 780);
+      stgGlow.addColorStop(0.0, `rgba(${skyHoriz[0]}, ${skyHoriz[1]}, ${skyHoriz[2]}, ${(0.42 * glowGain).toFixed(3)})`);
+      stgGlow.addColorStop(0.58, 'rgba(34, 7, 17, 0.36)');
       stgGlow.addColorStop(1.0, 'rgba(4, 2, 4, 0.96)');
       ctx.fillStyle = stgGlow;
       ctx.fillRect(0, 0, SHOW_W, SHOW_H);
 
-      // Sweeping Dual Theatrical Stage Spotlights from Upper Left & Right Corners
-      [-1, 1].forEach((side) => {
-        const sweep = Math.sin(totalClock * 0.55 + (side < 0 ? 0 : 1.8)) * 220;
-        const srcX = side < 0 ? SHOW_W * 0.16 : SHOW_W * 0.84;
-        const dstX = SHOW_W * 0.50 + sweep + side * 90;
-        ctx.save();
-        const beamG = ctx.createLinearGradient(srcX, 34, dstX, SHOW_H * 0.96);
-        beamG.addColorStop(0.0, `rgba(255, 224, 162, ${(0.14 * glowGain).toFixed(3)})`);
-        beamG.addColorStop(0.55, `rgba(${roseRgb[0]}, ${roseRgb[1]}, ${roseRgb[2]}, ${(0.06 * glowGain).toFixed(3)})`);
-        beamG.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
-        ctx.fillStyle = beamG;
-        ctx.beginPath();
-        ctx.moveTo(srcX - 24, 34);
-        ctx.lineTo(srcX + 24, 34);
-        ctx.lineTo(dstX + 240, SHOW_H);
-        ctx.lineTo(dstX - 240, SHOW_H);
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
-      });
+      // LAYER 3B: Soft Sweeping Stage Spotlights (fade in from 33.5s)
+      if (layers.spotAlpha > 0.01) {
+        [-1, 1].forEach((side) => {
+          const sweep = Math.sin(totalClock * 0.55 + (side < 0 ? 0 : 1.8)) * 220;
+          const srcX = side < 0 ? SHOW_W * 0.16 : SHOW_W * 0.84;
+          const dstX = SHOW_W * 0.50 + sweep + side * 90;
+          ctx.save();
+          ctx.globalAlpha = layers.spotAlpha;
+          const beamG = ctx.createLinearGradient(srcX, 34, dstX, SHOW_H * 0.96);
+          beamG.addColorStop(0.0, `rgba(255, 224, 162, ${(0.14 * glowGain).toFixed(3)})`);
+          beamG.addColorStop(0.55, `rgba(${roseRgb[0]}, ${roseRgb[1]}, ${roseRgb[2]}, ${(0.06 * glowGain).toFixed(3)})`);
+          beamG.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = beamG;
+          ctx.beginPath();
+          ctx.moveTo(srcX - 24, 34);
+          ctx.lineTo(srcX + 24, 34);
+          ctx.lineTo(dstX + 240, SHOW_H);
+          ctx.lineTo(dstX - 240, SHOW_H);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        });
+      }
 
-      // Multi-ring Counter-Rotating Kathputli Bandhani Chakra behind center stage
-      drawKathputliMandala(ctx, SHOW_W * 0.5, SHOW_H * 0.51, 415, totalClock, goldRgb, roseRgb, 0.42 * glowGain);
+      // LAYER 4B: Rising Warm Golden Diya Sparks (bloom gently from 53.5s onward)
+      if (layers.emberAlpha > 0.01) {
+        stars.forEach((s) => {
+          const sy = (s.y - totalClock * s.drift + SHOW_H * 10) % SHOW_H;
+          const sx = s.x + Math.sin(totalClock * 0.85 + s.phase) * s.swayAmp;
+          const tw = (0.45 + 0.55 * Math.sin(totalClock * s.speed + s.phase)) * glowGain * layers.emberAlpha;
+          if (tw <= 0.01) return;
+          const eg = ctx.createRadialGradient(sx, sy, 0, sx, sy, s.r * 2.2);
+          eg.addColorStop(0.0, `rgba(255, 236, 186, ${(tw * 0.48).toFixed(3)})`);
+          eg.addColorStop(0.45, `rgba(${roseRgb[0]}, ${roseRgb[1]}, ${roseRgb[2]}, ${(tw * 0.22).toFixed(3)})`);
+          eg.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = eg;
+          ctx.beginPath();
+          ctx.arc(sx, sy, s.r * 2.2, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
 
-      // Warm Rising Bokeh Orbs & Golden Diya Sparks inside the stage window
-      stars.forEach((s) => {
-        const sy = (s.y - totalClock * s.drift + SHOW_H * 10) % SHOW_H;
-        const sx = s.x + Math.sin(totalClock * 0.85 + s.phase) * s.swayAmp;
-        const tw = (0.45 + 0.55 * Math.sin(totalClock * s.speed + s.phase)) * glowGain;
-        const eg = ctx.createRadialGradient(sx, sy, 0, sx, sy, s.r * 2.2);
-        eg.addColorStop(0.0, `rgba(255, 236, 186, ${(tw * 0.52).toFixed(3)})`);
-        eg.addColorStop(0.45, `rgba(${roseRgb[0]}, ${roseRgb[1]}, ${roseRgb[2]}, ${(tw * 0.24).toFixed(3)})`);
-        eg.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
-        ctx.fillStyle = eg;
-        ctx.beginPath();
-        ctx.arc(sx, sy, s.r * 2.2, 0, Math.PI * 2);
-        ctx.fill();
-      });
-
-      // Curtain open animation during first 1.8s of show
-      const openT = state.sceneIdx === 0 ? clamp01(totalClock / 1.85) : 1.0;
-
-      // Kathputli Marionette Strings + Ornate Hanging Bells/Lanterns with smooth pendulum sway
+      // LAYER 3A: Kathputli Hanging Strings descending sequentially (mirrors -> bells -> lanterns)
       hangingMotifs.forEach((m) => {
+        const dropFrac = m.kind === 'mirror' ? layers.mirrorDrop
+          : (m.kind === 'bell' ? layers.bellDrop : layers.lanternDrop);
         const sway = Math.sin(totalClock * 1.38 + m.phase) * 0.068;
-        drawHangingMotif(ctx, SHOW_W * m.xFrac, 34, m.len, sway, m.kind, m.phase, totalClock, goldRgb, roseRgb, glowGain);
+        drawHangingMotif(ctx, SHOW_W * m.xFrac, 34, m.len, dropFrac, sway, m.kind, m.phase, totalClock, goldRgb, roseRgb, glowGain);
       });
 
-      // Velvety Rajasthani Stage Curtains, Scalloped Toran, Cusped Arch, & Flickering Brass Diyas
-      drawKathputliTheatreFrame(ctx, SHOW_W, SHOW_H, openT, totalClock, goldRgb, roseRgb, glowGain);
+      // Layered Curtains, Toran, Jharokha Arch & Progressive Diyas
+      drawKathputliTheatreFrame(ctx, SHOW_W, SHOW_H, layers, totalClock, goldRgb, roseRgb, glowGain);
 
       // Quiet dramatic breathing intermission between Part 1 & Part 2
       if (state.inGap) {
