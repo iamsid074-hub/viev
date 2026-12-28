@@ -897,7 +897,7 @@
           }
         } catch (_) { }
       });
-      renderFrame();
+      state.renderFrame();
     };
 
     state.togglePause = () => {
