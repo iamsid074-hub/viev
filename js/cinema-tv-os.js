@@ -1630,153 +1630,116 @@
     }
   }
 
-  function drawNetflixStyleV(ctx, timelineT, isReverse) {
-    // Sculpted Two-Ribbon V Emblem -> Physical V-Aperture Cinema Portal Split (NO stripes)
-    const t = Math.max(0, Math.min(1, timelineT));
-    const easeOut = (x) => 1 - Math.pow(1 - Math.max(0, Math.min(1, x)), 3);
-    const easeIn = (x) => Math.pow(Math.max(0, Math.min(1, x)), 2.15);
+  function drawVievShowIntro(ctx, t, st, reduced) {
+    const open = outExpo(t / 0.7);
+    const collapse = inCubic((t - 0.45) / (SHOW_HIT - 0.45));
+    const since = t - SHOW_HIT;
+    const hit = since >= 0 ? Math.exp(-since * 4.0) : 0;
+    const torn = smooth01((t - SHOW_HIT) / 0.8);
+    const wordT = smooth01((t - SHOW_WORD) / 1.0);
+    const exit = smooth01((t - SHOW_WORD - 0.7) / (SHOW_DUR - SHOW_WORD - 0.7));
+    const fade = 1 - smooth01((t - 2.72) / 0.28);
+
+    if (reduced) {
+      showIntroReduced(st, clamp01(t / SHOW_DUR), 0);
+      st.showLight = { i: 0.35 + 2.2 * hit, r: 1.0, g: 0.22, b: 0.18 };
+      return;
+    }
+
+    // Red light thrown into the real hall, and a slow drift while the wordmark holds
+    st.showLight = {
+      i: (0.30 * open * (1 - collapse) + 3.2 * hit + (0.55 + 0.35 * Math.sin(t * 2.0)) * wordT * (1 - exit)) * fade,
+      r: 1.0, g: 0.20 + 0.3 * hit, b: 0.17
+    };
 
     ctx.save();
-    ctx.fillStyle = '#000000';
-    ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+    ctx.translate(SCREEN_W / 2, SCREEN_H / 2);
+    ctx.scale(1 + 0.04 * Math.sin(t * 2.4), 1 + 0.04 * Math.sin(t * 2.4));
+    ctx.globalCompositeOperation = 'lighter';
 
-    const leftDraw = easeOut(t / 0.24);
-    const rightDraw = easeOut((t - 0.12) / 0.25);
-    const glowPhase = Math.sin(Math.min(1, Math.max(0, (t - 0.26) / 0.34)) * Math.PI);
-    const splitPhase = Math.max(0, Math.min(1, (t - 0.54) / 0.46));
-    const splitEase = easeIn(splitPhase);
+    ctx_glow(ctx, 0, 40, 700 + 600 * torn, '229,9,20', (0.10 + 0.34 * torn) * fade * (0.6 + 0.4 * open));
+    ctx_glow(ctx, 0, 0, 260 * open, '255,90,70', 0.35 * open * (1 - collapse) * fade);
 
-    let edgeAlpha = 1;
-    if (!isReverse && t > 0.86) {
-      edgeAlpha = Math.max(0, 1 - (t - 0.86) / 0.14);
-    } else if (isReverse && t < 0.10) {
-      edgeAlpha = Math.max(0, t / 0.10);
-    }
-
-    // Center crimson-gold aura + expanding V-portal horizon depth (no vertical lines)
-    const haloAlpha = (0.14 + 0.30 * glowPhase) * (1 - splitPhase * 0.45) * edgeAlpha;
-    if (haloAlpha > 0.005) {
-      const bgGlow = ctx.createRadialGradient(SCREEN_W / 2, SCREEN_H / 2 + 12, 20, SCREEN_W / 2, SCREEN_H / 2 + 12, 520 + splitEase * 440);
-      bgGlow.addColorStop(0.0, `rgba(255, 210, 140, ${(haloAlpha * 0.42).toFixed(3)})`);
-      bgGlow.addColorStop(0.28, `rgba(229, 9, 20, ${haloAlpha.toFixed(3)})`);
-      bgGlow.addColorStop(0.65, `rgba(120, 4, 14, ${(haloAlpha * 0.38).toFixed(3)})`);
-      bgGlow.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = bgGlow;
-      ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
-    }
-
-    // Subtle horizontal anamorphic cinema lens flare across apex during launch impulse
-    if (t > 0.36 && t < 0.82) {
-      const flareT = Math.sin(((t - 0.36) / 0.46) * Math.PI);
-      const flareW = 480 + flareT * 1160;
-      const fx = SCREEN_W / 2 - flareW / 2;
-      const fy = SCREEN_H / 2 + 140 - splitEase * 120;
-      const fGrad = ctx.createLinearGradient(fx, fy, fx + flareW, fy);
-      fGrad.addColorStop(0.0, 'rgba(0,0,0,0)');
-      fGrad.addColorStop(0.35, `rgba(229, 20, 32, ${(0.24 * flareT * edgeAlpha).toFixed(3)})`);
-      fGrad.addColorStop(0.50, `rgba(255, 232, 185, ${(0.62 * flareT * edgeAlpha).toFixed(3)})`);
-      fGrad.addColorStop(0.65, `rgba(229, 20, 32, ${(0.24 * flareT * edgeAlpha).toFixed(3)})`);
-      fGrad.addColorStop(1.0, 'rgba(0,0,0,0)');
-      ctx.fillStyle = fGrad;
-      ctx.fillRect(fx, fy - 4, flareW, 8);
-    }
-
-    const baseScale = 0.96 + easeOut(Math.min(1, t / 0.54)) * 0.12 + splitEase * 0.95;
-    const armSplitX = splitEase * 940;
-    const ribbonOpacity = Math.max(0, (1 - Math.pow(splitPhase, 1.55)) * edgeAlpha);
-
-    const apexY = 205;
-    const topY = -205;
-    const leftOuterTopX = -168;
-    const leftInnerTopX = -96;
-    const apexOuterL = -36;
-    const apexOuterR = 36;
-    const rightInnerTopX = 96;
-    const rightOuterTopX = 168;
-
-    // 1. Left Crimson Arm (\) - opens smoothly leftward like a physical V-aperture blast wing
-    if (leftDraw > 0.01 && ribbonOpacity > 0.01) {
+    // The tear in the screen
+    const slitW = 1500 * torn * (1 - 0.55 * wordT);
+    const slitH = 7 + 34 * torn + 42 * hit;
+    if (torn > 0.01) {
       ctx.save();
-      ctx.translate(SCREEN_W / 2 - armSplitX, SCREEN_H / 2);
-      ctx.scale(baseScale, baseScale);
-      ctx.globalAlpha = ribbonOpacity;
-      const curBotY = topY + (apexY - topY) * leftDraw;
-      const curApexOuter = leftOuterTopX + (apexOuterL - leftOuterTopX) * leftDraw;
-      const curApexInner = leftInnerTopX + (apexOuterR - leftInnerTopX) * leftDraw;
-
-      const gradL = ctx.createLinearGradient(leftOuterTopX, topY, apexOuterR, apexY);
-      gradL.addColorStop(0.0, '#c80711');
-      gradL.addColorStop(0.55, '#9d050c');
-      gradL.addColorStop(1.0, '#6a0307');
-
-      ctx.beginPath();
-      ctx.moveTo(leftOuterTopX, topY);
-      ctx.lineTo(leftInnerTopX, topY);
-      ctx.lineTo(curApexInner, curBotY);
-      ctx.lineTo(curApexOuter, curBotY);
-      ctx.closePath();
-      ctx.fillStyle = gradL;
-      ctx.fill();
+      if (wordT > 0.001) {
+        // Two halves hinge apart into the V as the wordmark rises
+        const hinge = wordT * 190;
+        [-1, 1].forEach((sd) => {
+          ctx.save();
+          ctx.translate(0, hinge);
+          ctx.rotate(sd * wordT * 0.40);
+          ctx.translate(0, -hinge);
+          const g = ctx.createLinearGradient(-slitW / 2, 0, slitW / 2, 0);
+          g.addColorStop(0, 'rgba(255,120,90,0)');
+          g.addColorStop(0.5, 'rgba(255,255,255,1)');
+          g.addColorStop(1, 'rgba(255,120,90,0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.moveTo(-slitW / 2, 0);
+          ctx.lineTo(0, 0);
+          ctx.lineTo(0, sd * slitH);
+          ctx.lineTo(-slitW / 2 + sd * 60, sd * slitH);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        });
+      } else {
+        const g = ctx.createLinearGradient(-slitW / 2, 0, slitW / 2, 0);
+        g.addColorStop(0, 'rgba(255,120,90,0)');
+        g.addColorStop(0.5, 'rgba(255,255,255,1)');
+        g.addColorStop(1, 'rgba(255,120,90,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(-slitW / 2, 0); ctx.lineTo(-slitW / 2, -slitH);
+        ctx.lineTo(slitW / 2, slitH); ctx.lineTo(slitW / 2, 0);
+        ctx.closePath();
+        ctx.fill();
+      }
       ctx.restore();
     }
 
-    // 2. Folded 3D Crease Shadow near V-apex before aperture splits open
-    if (rightDraw > 0.02 && splitPhase < 0.25 && ribbonOpacity > 0.01) {
-      ctx.save();
-      ctx.translate(SCREEN_W / 2, SCREEN_H / 2);
-      ctx.scale(baseScale, baseScale);
-      ctx.globalAlpha = Math.min(1, rightDraw * 1.4) * ribbonOpacity * (1 - splitPhase * 4) * 0.72;
-      ctx.beginPath();
-      ctx.moveTo(apexOuterL, apexY);
-      ctx.lineTo(apexOuterR, apexY);
-      ctx.lineTo(-2, 115);
-      ctx.lineTo(-54, 138);
-      ctx.closePath();
-      const shadowG = ctx.createLinearGradient(-15, 195, -45, 110);
-      shadowG.addColorStop(0, 'rgba(0,0,0,0.88)');
-      shadowG.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = shadowG;
-      ctx.fill();
-      ctx.restore();
+    // Anamorphic streak: a thin flare first, then a wide one on the hit
+    const streak = 1500 * (0.35 * open * (1 - collapse) + outExpo(since / 0.45) * (since > 0 ? 1 : 0));
+    const streakA = (0.5 * open * (1 - collapse) + 0.95 * hit) * fade;
+    if (streak > 1 && streakA > 0.004) {
+      const sg = ctx.createLinearGradient(-streak, 0, streak, 0);
+      sg.addColorStop(0, 'rgba(229,9,20,0)');
+      sg.addColorStop(0.42, `rgba(229,20,32,${(0.55 * streakA).toFixed(3)})`);
+      sg.addColorStop(0.5, `rgba(255,236,200,${streakA.toFixed(3)})`);
+      sg.addColorStop(0.58, `rgba(229,20,32,${(0.55 * streakA).toFixed(3)})`);
+      sg.addColorStop(1, 'rgba(229,9,20,0)');
+      ctx.fillStyle = sg;
+      ctx.fillRect(-streak / 2, -2 - 3 * hit, streak, 4 + 8 * hit);
     }
-
-    // 3. Right Luminous Vermilion Arm (/) - opens smoothly rightward like twin V-wing
-    if (rightDraw > 0.01 && ribbonOpacity > 0.01) {
-      ctx.save();
-      ctx.translate(SCREEN_W / 2 + armSplitX, SCREEN_H / 2);
-      ctx.scale(baseScale, baseScale);
-      ctx.globalAlpha = ribbonOpacity;
-      const curTopY = apexY - (apexY - topY) * rightDraw;
-      const curTopInnerX = apexOuterL + (rightInnerTopX - apexOuterL) * rightDraw;
-      const curTopOuterX = apexOuterR + (rightOuterTopX - apexOuterR) * rightDraw;
-
-      ctx.shadowColor = 'rgba(229, 9, 20, 0.55)';
-      ctx.shadowBlur = 26 + 24 * glowPhase;
-
-      const gradR = ctx.createLinearGradient(apexOuterL, apexY, rightOuterTopX, topY);
-      gradR.addColorStop(0.0, '#b50710');
-      gradR.addColorStop(0.45, '#e50914');
-      gradR.addColorStop(1.0, '#ff2634');
-
-      ctx.beginPath();
-      ctx.moveTo(apexOuterL, apexY);
-      ctx.lineTo(apexOuterR, apexY);
-      ctx.lineTo(curTopOuterX, curTopY);
-      ctx.lineTo(curTopInnerX, curTopY);
-      ctx.closePath();
-      ctx.fillStyle = gradR;
-      ctx.fill();
-
-      ctx.strokeStyle = 'rgba(255, 224, 190, 0.36)';
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.moveTo(apexOuterR, apexY);
-      ctx.lineTo(curTopOuterX, curTopY);
-      ctx.stroke();
-      ctx.restore();
-    }
-
+    ctx.globalCompositeOperation = 'source-over';
     ctx.restore();
+
+    // Wordmark lockup
+    if (t > SHOW_WORD) {
+      ctx.save();
+      ctx.translate(SCREEN_W / 2, SCREEN_H / 2 + (1 - wordT) * 26);
+      ctx.scale(Math.pow(1.9, exit), Math.pow(1.9, exit));
+      ctx.globalAlpha = fade;
+      if (exit <= 0) {
+        ctx.save();
+        ctx.translate(0, 96);
+        ctx.scale(1, -0.7);
+        ctx_lockup_red(ctx, 0, 0, 1.5, 0.10 * wordT);
+        ctx.restore();
+      }
+      ctx_lockup_red(ctx, 0, 0, 1.5, 1);
+      ctx.restore();
+    }
+    if (fade <= 0.01 || t >= SHOW_DUR) {
+      ctx.save();
+      ctx.fillStyle = `rgba(0,0,0,${(1 - fade).toFixed(3)})`;
+      ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+      ctx.restore();
+    }
   }
 
   function renderFrame(st) {

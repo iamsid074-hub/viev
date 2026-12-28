@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const url = require('url');
 
-const PORT = Number(process.env.PORT) || 3000;
+const PORT = 3000;
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -593,6 +593,34 @@ const server = http.createServer((req, res) => {
     }
 
     const range = req.headers.range;
+    if (!range && (cleanUrl === '/' || cleanUrl === '/index.html')) {
+      fs.readFile(filePath, 'utf8', (readErr, html) => {
+        if (readErr) {
+          res.writeHead(500, { 'Content-Type': 'text/plain' });
+          res.end(`Server Error: ${readErr.code}`);
+          return;
+        }
+        const bustedHtml = html.replace(/src="(js\/[^"?]+\.js)(?:\?v=[^"]*)?"/g, (m, relPath) => {
+          try {
+            const st = fs.statSync(path.join(__dirname, relPath));
+            return `src="${relPath}?v=${Math.floor(st.mtimeMs)}"`;
+          } catch (_) {
+            return m;
+          }
+        });
+        const buf = Buffer.from(bustedHtml, 'utf8');
+        res.writeHead(200, {
+          'Content-Length': buf.length,
+          'Content-Type': contentType,
+          'Access-Control-Allow-Origin': '*',
+          'Cache-Control': 'no-cache, no-store, must-revalidate',
+          'Pragma': 'no-cache'
+        });
+        res.end(buf);
+      });
+      return;
+    }
+
     if (range && stats.size > 0) {
       const parts = range.replace(/bytes=/, "").split("-");
       const start = Math.max(0, parseInt(parts[0], 10) || 0);
