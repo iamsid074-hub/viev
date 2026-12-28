@@ -167,9 +167,6 @@
       leftWing: null,
       rightWing: null,
       idleMat: null,
-      wingIdleMat: null,
-      bassLevel: 0,
-      bassPulse: 0,
       videoMainMat: null,
       videoLeftWingMat: null,
       videoRightWingMat: null,
@@ -2895,31 +2892,6 @@
     ticketSignMesh.position.set(-halfW + 0.22, lrDoorH + 0.55, lrDoorZ);
     scene.add(ticketSignMesh);
 
-    // Colour textures: older Three.js uses .encoding, newer uses .colorSpace
-    const markColorTexture = (tex) => {
-      if (THREE.SRGBColorSpace !== undefined) tex.colorSpace = THREE.SRGBColorSpace;
-      else tex.encoding = THREE.sRGBEncoding;
-      tex.anisotropy = isMobileDevice ? 2 : 8;
-    };
-
-    // Lay floor textures out in metres so the pattern never stretches across wide steps
-    const applyMetreUVs = (mesh, tile) => {
-      const p = mesh.geometry.attributes.position;
-      const n = mesh.geometry.attributes.normal;
-      const uv = mesh.geometry.attributes.uv;
-      const o = mesh.position;
-      const flat = mesh.rotation.x !== 0;
-      for (let i = 0; i < p.count; i++) {
-        const x = p.getX(i) + o.x;
-        const y = p.getY(i) + (flat ? -o.z : o.y);
-        const z = p.getZ(i) + (flat ? o.y : o.z);
-        if (Math.abs(n.getY(i)) > 0.5) uv.setXY(i, x / tile, -z / tile);
-        else if (Math.abs(n.getX(i)) > 0.5) uv.setXY(i, z / tile, y / tile);
-        else uv.setXY(i, x / tile, y / tile);
-      }
-      uv.needsUpdate = true;
-    };
-
     // 5.1. SHARED CINEMA AUDITORIUM BUILDER (Creates Identical Cinema 1 & Extended-Scale Cinema 2)
     const hallW = 24.0;
     const hallMinX = -20.8;
@@ -2938,10 +2910,9 @@
     cpCtx.fillStyle = '#4e0a14';
     cpCtx.fillRect(0, 0, 256, 256);
 
-    for (let y = -256; y < 256; y += 32) {
-      const gold = y % 128 === 0;
-      cpCtx.strokeStyle = gold ? 'rgba(176, 136, 78, 0.42)' : 'rgba(112, 24, 38, 0.60)';
-      cpCtx.lineWidth = gold ? 3 : 2;
+    cpCtx.strokeStyle = 'rgba(98, 18, 30, 0.55)';
+    cpCtx.lineWidth = 2;
+    for (let y = -128; y < 384; y += 32) {
       cpCtx.beginPath();
       cpCtx.moveTo(0, y);
       cpCtx.lineTo(256, y + 256);
@@ -2949,14 +2920,6 @@
       cpCtx.beginPath();
       cpCtx.moveTo(256, y);
       cpCtx.lineTo(0, y + 256);
-      cpCtx.stroke();
-      cpCtx.beginPath();
-      cpCtx.moveTo(0, y + 256);
-      cpCtx.lineTo(256, y + 512);
-      cpCtx.stroke();
-      cpCtx.beginPath();
-      cpCtx.moveTo(256, y + 256);
-      cpCtx.lineTo(0, y + 512);
       cpCtx.stroke();
     }
     for (let i = 0; i < 1800; i++) {
@@ -2967,8 +2930,8 @@
     const redCarpetTex = new THREE.CanvasTexture(carpetCanvas);
     redCarpetTex.wrapS = THREE.RepeatWrapping;
     redCarpetTex.wrapT = THREE.RepeatWrapping;
-    redCarpetTex.repeat.set(1, 1);
-    markColorTexture(redCarpetTex);
+    redCarpetTex.repeat.set(14, 14);
+    redCarpetTex.colorSpace = THREE.SRGBColorSpace;
 
     const hallFloorMat = new THREE.MeshStandardMaterial({
       map: redCarpetTex,
@@ -2992,7 +2955,7 @@
     wallAccTex.wrapS = THREE.RepeatWrapping;
     wallAccTex.wrapT = THREE.RepeatWrapping;
     wallAccTex.repeat.set(24, 6);
-    markColorTexture(wallAccTex);
+    wallAccTex.colorSpace = THREE.SRGBColorSpace;
 
     const hallWallMat = new THREE.MeshStandardMaterial({
       map: wallAccTex,
@@ -3007,23 +2970,23 @@
     cottonCanvas.width = 128;
     cottonCanvas.height = 128;
     const ctCtx = cottonCanvas.getContext('2d');
-    ctCtx.fillStyle = '#1a1a1e';
+    ctCtx.fillStyle = '#09090b';
     ctCtx.fillRect(0, 0, 128, 128);
     for (let i = 0; i < 2400; i++) {
-      const v = 20 + Math.floor(Math.random() * 14);
+      const v = 6 + Math.floor(Math.random() * 8);
       ctCtx.fillStyle = `rgb(${v},${v},${v + 2})`;
       ctCtx.fillRect(Math.random() * 128, Math.random() * 128, 2, 2);
     }
     const cottonBlackTex = new THREE.CanvasTexture(cottonCanvas);
     cottonBlackTex.wrapS = THREE.RepeatWrapping;
     cottonBlackTex.wrapT = THREE.RepeatWrapping;
-    cottonBlackTex.repeat.set(1, 1);
-    markColorTexture(cottonBlackTex);
+    cottonBlackTex.repeat.set(14, 14);
+    cottonBlackTex.colorSpace = THREE.SRGBColorSpace;
     const cottonBlackFloorMat = new THREE.MeshStandardMaterial({
       map: cottonBlackTex,
       color: 0xffffff,
-      roughness: 0.9,
-      metalness: 0.0
+      roughness: 0.62,
+      metalness: 0.14
     });
 
     // Shared Ceiling Suede & Star Textures
@@ -3042,7 +3005,7 @@
     ceilSuedeTex.wrapS = THREE.RepeatWrapping;
     ceilSuedeTex.wrapT = THREE.RepeatWrapping;
     ceilSuedeTex.repeat.set(6, 6);
-    markColorTexture(ceilSuedeTex);
+    ceilSuedeTex.colorSpace = THREE.SRGBColorSpace;
 
     const starCanvas = document.createElement('canvas');
     starCanvas.width = 512;
@@ -3060,13 +3023,13 @@
       stCtx.fill();
     }
     const ceilStarTex = new THREE.CanvasTexture(starCanvas);
-    markColorTexture(ceilStarTex);
+    ceilStarTex.colorSpace = THREE.SRGBColorSpace;
 
     const ceilSoffitMat = new THREE.MeshStandardMaterial({
       map: ceilSuedeTex,
-      color: 0xffffff,
-      roughness: 0.85,
-      metalness: 0.02
+      color: 0x26211d,
+      roughness: 0.58,
+      metalness: 0.12
     });
     const ceilShadowMat = new THREE.MeshStandardMaterial({
       color: 0x070606,
@@ -3099,7 +3062,7 @@
     exCtx.fillStyle = '#e8fff0';
     exCtx.fillText('EXIT', 128, 50);
     const exitTex = new THREE.CanvasTexture(exitCanvas);
-    markColorTexture(exitTex);
+    exitTex.colorSpace = THREE.SRGBColorSpace;
     const exitSignMat = new THREE.MeshStandardMaterial({ map: exitTex, emissiveMap: exitTex, emissive: new THREE.Color(0x4dff88), emissiveIntensity: 1.4 });
 
     const cinemaSconceBodyGeo = new THREE.CylinderGeometry(0.085, 0.085, 0.52, 16);
@@ -3111,23 +3074,22 @@
     cinemaHalls.length = 0;
 
     const leatherCanvas = document.createElement('canvas');
-    leatherCanvas.width = 256;
-    leatherCanvas.height = 256;
+    leatherCanvas.width = 128;
+    leatherCanvas.height = 128;
     const lCtx = leatherCanvas.getContext('2d');
-    lCtx.fillStyle = '#40302a';
-    lCtx.fillRect(0, 0, 256, 256);
-    // Fine pebble grain (also drives the bump map)
-    for (let i = 0; i < 9000; i++) {
-      lCtx.fillStyle = Math.random() > 0.5 ? 'rgba(255,225,200,0.07)' : 'rgba(0,0,0,0.20)';
-      lCtx.beginPath();
-      lCtx.arc(Math.random() * 256, Math.random() * 256, 0.6 + Math.random() * 1.1, 0, Math.PI * 2);
-      lCtx.fill();
+    lCtx.fillStyle = '#242428';
+    lCtx.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 1200; i++) {
+      const d = Math.random() > 0.5 ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.22)';
+      lCtx.fillStyle = d;
+      lCtx.fillRect(Math.random() * 128, Math.random() * 128, 2, 2);
     }
+    lCtx.strokeStyle = 'rgba(180, 155, 105, 0.22)';
+    lCtx.setLineDash([4, 3]);
+    lCtx.lineWidth = 1.5;
+    lCtx.strokeRect(6, 6, 116, 116);
     const leatherTex = new THREE.CanvasTexture(leatherCanvas);
-    leatherTex.wrapS = THREE.RepeatWrapping;
-    leatherTex.wrapT = THREE.RepeatWrapping;
-    leatherTex.repeat.set(3, 3);
-    markColorTexture(leatherTex);
+    leatherTex.colorSpace = THREE.SRGBColorSpace;
 
     const seatHeadMatCache = {};
     function getSeatHeadMat(label) {
@@ -3136,7 +3098,7 @@
       c.width = 128;
       c.height = 64;
       const ctx = c.getContext('2d');
-      ctx.fillStyle = '#40302a';
+      ctx.fillStyle = '#242428';
       ctx.fillRect(0, 0, 128, 64);
       ctx.strokeStyle = 'rgba(180, 155, 105, 0.22)';
       ctx.setLineDash([3, 3]);
@@ -3149,7 +3111,7 @@
       ctx.fillStyle = '#d4b262';
       ctx.fillText(label, 64, 33);
       const tex = new THREE.CanvasTexture(c);
-      markColorTexture(tex);
+      tex.colorSpace = THREE.SRGBColorSpace;
       const mat = new THREE.MeshStandardMaterial({
         map: tex,
         roughness: 0.78,
@@ -3161,79 +3123,21 @@
 
     const seatLeatherMat = new THREE.MeshStandardMaterial({
       map: leatherTex,
-      bumpMap: isMobileDevice ? null : leatherTex,
-      bumpScale: 0.004,
       color: 0xffffff,
-      roughness: 0.55,
+      roughness: 0.78,
       metalness: 0.03
     });
     const seatObsidianMat = new THREE.MeshStandardMaterial({
-      color: 0x090706,
-      roughness: 0.42,
-      metalness: 0.15
+      color: 0x131111,
+      roughness: 0.24,
+      metalness: 0.36
     });
-
-    // Blend normals across soft edges, keep hard corners: cushions read as padded, not faceted
-    function softenNormals(geo) {
-      const pos = geo.attributes.position;
-      const norm = geo.attributes.normal;
-      const groups = new Map();
-      const src = Float32Array.from(norm.array);
-      for (let i = 0; i < pos.count; i++) {
-        const key = `${Math.round(pos.getX(i) * 1e4)},${Math.round(pos.getY(i) * 1e4)},${Math.round(pos.getZ(i) * 1e4)}`;
-        if (!groups.has(key)) groups.set(key, []);
-        groups.get(key).push(i);
-      }
-      groups.forEach((ids) => {
-        ids.forEach((i) => {
-          let x = 0, y = 0, z = 0;
-          ids.forEach((k) => {
-            const dot = src[i * 3] * src[k * 3] + src[i * 3 + 1] * src[k * 3 + 1] + src[i * 3 + 2] * src[k * 3 + 2];
-            if (dot > 0.6) { x += src[k * 3]; y += src[k * 3 + 1]; z += src[k * 3 + 2]; }
-          });
-          const len = Math.hypot(x, y, z) || 1;
-          norm.setXYZ(i, x / len, y / len, z / len);
-        });
-      });
-      return geo;
-    }
-
-    // Rounded panel for the seat backs (this is what you see from the row behind)
-    function makeRoundedPanelGeo(w, h, d) {
-      const bev = 0.022;
-      const hw = w / 2 - bev;
-      const hh = h / 2 - bev;
-      const r = 0.075;
-      const p = new THREE.Shape();
-      p.moveTo(-hw + r, -hh);
-      p.lineTo(hw - r, -hh);
-      p.quadraticCurveTo(hw, -hh, hw, -hh + r);
-      p.lineTo(hw, hh - r);
-      p.quadraticCurveTo(hw, hh, hw - r, hh);
-      p.lineTo(-hw + r, hh);
-      p.quadraticCurveTo(-hw, hh, -hw, hh - r);
-      p.lineTo(-hw, -hh + r);
-      p.quadraticCurveTo(-hw, -hh, -hw + r, -hh);
-      const geo = new THREE.ExtrudeGeometry(p, {
-        depth: d - bev * 2,
-        bevelEnabled: true,
-        bevelSegments: 2,
-        curveSegments: 4,
-        steps: 1,
-        bevelSize: bev,
-        bevelThickness: bev
-      });
-      geo.translate(0, 0, -(d - bev * 2) / 2);
-      geo.computeVertexNormals();
-      return softenNormals(geo);
-    }
 
     function makeSculptedProfile(shape, width, bevelSize, bevelThick) {
       const geo = new THREE.ExtrudeGeometry(shape, {
         depth: width,
         bevelEnabled: true,
-        bevelSegments: 2,
-        curveSegments: 5,
+        bevelSegments: 1,
         steps: 1,
         bevelSize: bevelSize,
         bevelThickness: bevelThick
@@ -3241,7 +3145,7 @@
       geo.rotateY(-Math.PI / 2);
       geo.translate(width / 2, 0, 0);
       geo.computeVertexNormals();
-      return softenNormals(geo);
+      return geo;
     }
 
     const makeCushionGeo = (w) => {
@@ -3375,7 +3279,7 @@
     const seatGeo = createMergedSeatBundle({
       base: new THREE.BoxGeometry(0.92, 0.07, 0.72),
       cushion: makeCushionGeo(0.56),
-      backShell: makeRoundedPanelGeo(0.64, 0.90, 0.09),
+      backShell: new THREE.BoxGeometry(0.62, 0.90, 0.08),
       backSeg: makeBolsterGeo(0.56, 0.23, 0.14),
       headrest: makeHeadrestGeo(0.54, 0.24, 0.16),
       headLogo: new THREE.PlaneGeometry(0.44, 0.20),
@@ -3392,7 +3296,7 @@
     const vipGeo = createMergedSeatBundle({
       base: new THREE.BoxGeometry(1.14, 0.07, 0.80),
       cushion: makeCushionGeo(0.74),
-      backShell: makeRoundedPanelGeo(0.82, 0.96, 0.10),
+      backShell: new THREE.BoxGeometry(0.80, 0.96, 0.09),
       backSeg: makeBolsterGeo(0.74, 0.25, 0.16),
       headrest: makeHeadrestGeo(0.70, 0.26, 0.18),
       headLogo: new THREE.PlaneGeometry(0.54, 0.22),
@@ -3456,71 +3360,6 @@
 
     const stairRightX = hallMaxX; // 3.2m right wall of stair corridor
 
-    const seatShadowCanvas = document.createElement('canvas');
-    seatShadowCanvas.width = 64;
-    seatShadowCanvas.height = 64;
-    const ssCtx = seatShadowCanvas.getContext('2d');
-    const ssGrad = ssCtx.createRadialGradient(32, 32, 10, 32, 32, 32);
-    ssGrad.addColorStop(0, 'rgba(0,0,0,0.85)');
-    ssGrad.addColorStop(0.6, 'rgba(0,0,0,0.45)');
-    ssGrad.addColorStop(1, 'rgba(0,0,0,0)');
-    ssCtx.fillStyle = ssGrad;
-    ssCtx.fillRect(0, 0, 64, 64);
-    const seatShadowMat = new THREE.MeshBasicMaterial({
-      map: new THREE.CanvasTexture(seatShadowCanvas),
-      transparent: true,
-      depthWrite: false,
-      fog: false
-    });
-    const seatShadowGeo = new THREE.PlaneGeometry(1, 1);
-    seatShadowGeo.rotateX(-Math.PI / 2);
-
-    // Side-wall look while the ScreenX wings are off: fabric panels, brass strips, warm wash from above
-    const makeWingCanvas = (draw) => {
-      const c = document.createElement('canvas');
-      c.width = 512;
-      c.height = 512;
-      draw(c.getContext('2d'));
-      const t = new THREE.CanvasTexture(c);
-      t.wrapS = THREE.RepeatWrapping;
-      t.repeat.set(6 / 0.28, 1); // each wing uses 0.28 of the video width = 6 pairs of panels
-      markColorTexture(t);
-      return t;
-    };
-    const wingPanelTex = makeWingCanvas((c) => {
-      ['#2c282a', '#373133'].forEach((col, i) => {
-        c.fillStyle = col;
-        c.fillRect(i * 256, 0, 256, 512);
-        for (let x = 0; x < 256; x += 16) {
-          c.fillStyle = 'rgba(0,0,0,0.22)';
-          c.fillRect(i * 256 + x, 0, 5, 512);
-        }
-        c.fillStyle = '#0b0a0a';
-        c.fillRect(i * 256, 0, 12, 512);
-        c.fillStyle = '#9a7a45';
-        c.fillRect(i * 256 + 4, 0, 4, 512);
-      });
-      c.fillStyle = '#0b0a0a';
-      c.fillRect(0, 168, 512, 4);
-      c.fillRect(0, 340, 512, 4);
-    });
-    const wingGlowTex = makeWingCanvas((c) => {
-      c.fillStyle = '#000000';
-      c.fillRect(0, 0, 512, 512);
-      [128, 384].forEach((x) => {
-        c.save();
-        c.translate(x, 0);
-        c.scale(0.42, 1);
-        const g = c.createRadialGradient(0, 0, 0, 0, 0, 300);
-        g.addColorStop(0, 'rgba(255,200,130,0.85)');
-        g.addColorStop(0.45, 'rgba(200,130,70,0.35)');
-        g.addColorStop(1, 'rgba(0,0,0,0)');
-        c.fillStyle = g;
-        c.fillRect(-304, 0, 608, 300);
-        c.restore();
-      });
-    });
-
     function buildCinemaHall(cfg) {
       const hallL = cfg.hallL || 29.0;
       const hallH = cfg.hallH || 19.5;
@@ -3550,7 +3389,7 @@
       // Rich Dolby-obsidian acoustic walls in Cinema 1 so walls disappear cleanly during playback
       const localWallMat = new THREE.MeshStandardMaterial({
         map: wallAccTex,
-        color: 0xffffff,
+        color: isDome ? 0x3b3d46 : 0x1e2027,
         roughness: 0.93,
         metalness: 0.03,
         side: THREE.DoubleSide
@@ -3558,8 +3397,8 @@
 
       // Per-hall dimmable materials
       const stepLedMat = new THREE.MeshStandardMaterial({
-        color: 0x33240f,
-        emissive: new THREE.Color(0xe59a40),
+        color: 0xffd269,
+        emissive: new THREE.Color(0xe5a825),
         emissiveIntensity: 0.95,
         roughness: 0.25
       });
@@ -3573,14 +3412,14 @@
         metalness: 0.04
       });
       const ceilCoveLedMat = new THREE.MeshStandardMaterial({
-        color: 0x2a1c0a,
-        emissive: new THREE.Color(0xffab52),
-        emissiveIntensity: 1.0,
+        color: 0xffe4a8,
+        emissive: new THREE.Color(0xffab36),
+        emissiveIntensity: 1.55,
         roughness: 0.2
       });
       const downlightDiscMat = new THREE.MeshStandardMaterial({
-        color: 0x33240f,
-        emissive: new THREE.Color(0xffcf90),
+        color: 0xfff0cc,
+        emissive: new THREE.Color(0xffcf78),
         emissiveIntensity: 1.8,
         roughness: 0.15
       });
@@ -3933,15 +3772,12 @@
       );
       sx.seatArmLedMat = seatArmLedMat;
 
-      const seatShadowSpots = [];
       function addSeatInHall(lx, floorY, lz, label, isVip) {
         const g = new THREE.Group();
         g.position.set(lx, floorY, lz);
         g.rotation.y = Math.PI; // Face -Z local (toward Cinema Screen)
         buildVievSeat(g, isVip ? vipGeo : seatGeo, isVip, label, seatArmLedMat);
         hallGroup.add(g);
-
-        seatShadowSpots.push({ x: lx, y: floorY + 0.014, z: lz, size: isVip ? 1.5 : 1.24 });
 
         const wPos = hallLocalToWorld(cfg, lx, lz);
         const padX = isVip ? 0.58 : 0.47;
@@ -4267,23 +4103,6 @@
         vipSeatXs.forEach((vx, vi) => addSeatInHall(vx, vipFloorY, -0.95, `V${vi + 1}`, true));
       }
 
-      // Soft contact shadow under every seat
-      const seatShadows = new THREE.InstancedMesh(seatShadowGeo, seatShadowMat, seatShadowSpots.length);
-      const shadowMatrix = new THREE.Matrix4();
-      seatShadowSpots.forEach((sp, i) => {
-        shadowMatrix.makeScale(sp.size, 1, sp.size);
-        shadowMatrix.setPosition(sp.x, sp.y, sp.z);
-        seatShadows.setMatrixAt(i, shadowMatrix);
-      });
-      seatShadows.instanceMatrix.needsUpdate = true;
-      seatShadows.frustumCulled = false;
-      hallGroup.add(seatShadows);
-
-      hallGroup.children.forEach((m) => {
-        if (m.material === hallFloorMat) applyMetreUVs(m, 1.2);
-        else if (m.material === cottonBlackFloorMat) applyMetreUVs(m, 1.6);
-      });
-
       // Recessed Glass Projection Booth Window
       const projY = isDome ? 24.4 : 11.8;
       const projFrame = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.35, 0.12), seatObsidianMat);
@@ -4327,19 +4146,6 @@
       const screenMat = new THREE.MeshBasicMaterial({
         color: 0x020203,
         fog: false,
-        side: THREE.DoubleSide
-      });
-      // Cinema 1, projector off: real screens are pale fabric that catches the room light
-      const idleScreenMat = new THREE.MeshStandardMaterial({
-        color: 0x242427, roughness: 1, metalness: 0, fog: false, side: THREE.DoubleSide
-      });
-      const wingIdleMat = new THREE.MeshStandardMaterial({
-        map: wingPanelTex,
-        emissiveMap: wingGlowTex,
-        emissive: new THREE.Color(0xffffff),
-        emissiveIntensity: 0.55,
-        roughness: 0.95,
-        metalness: 0,
         side: THREE.DoubleSide
       });
       let screenSurface = null;
@@ -4585,7 +4391,7 @@
 
         screenSurface = new THREE.Mesh(
           new THREE.PlaneGeometry(displayW, displayH),
-          idleScreenMat
+          screenMat
         );
         screenSurface.position.set(hCenterX, displayY, -hallL + 0.15);
         hallGroup.add(screenSurface);
@@ -4631,7 +4437,7 @@
         leftWingBezel.position.set(hMinX + 0.21, 0, wingZStart);
         hallGroup.add(leftWingBezel);
 
-        leftScreenWing = new THREE.Mesh(leftWingScreenGeo, wingIdleMat);
+        leftScreenWing = new THREE.Mesh(leftWingScreenGeo, screenMat);
         leftScreenWing.position.set(hMinX + 0.25, 0, wingZStart);
         hallGroup.add(leftScreenWing);
 
@@ -4639,7 +4445,7 @@
         rightWingBezel.position.set(hMaxX - 0.21, 0, wingZStart);
         hallGroup.add(rightWingBezel);
 
-        rightScreenWing = new THREE.Mesh(rightWingScreenGeo, wingIdleMat);
+        rightScreenWing = new THREE.Mesh(rightWingScreenGeo, screenMat);
         rightScreenWing.position.set(hMaxX - 0.25, 0, wingZStart);
         hallGroup.add(rightScreenWing);
 
@@ -4934,7 +4740,7 @@
       });
       const sxTex = new THREE.VideoTexture(sxVideo);
       if (THREE.sRGBEncoding !== undefined) sxTex.encoding = THREE.sRGBEncoding;
-      if (THREE.SRGBColorSpace) markColorTexture(sxTex);
+      if (THREE.SRGBColorSpace) sxTex.colorSpace = THREE.SRGBColorSpace;
       sxTex.generateMipmaps = false;
       sxTex.minFilter = THREE.LinearFilter;
       sxTex.magFilter = THREE.LinearFilter;
@@ -4970,8 +4776,7 @@
       sx.mainMesh = screenSurface;
       sx.leftWing = leftScreenWing;
       sx.rightWing = rightScreenWing;
-      sx.idleMat = isDome ? domeIdleMat : idleScreenMat;
-      sx.wingIdleMat = isDome ? null : wingIdleMat;
+      sx.idleMat = isDome ? domeIdleMat : screenMat;
       sx.videoMainMat = new THREE.MeshBasicMaterial({ map: sxTex, color: 0xffffff, fog: false, side: THREE.DoubleSide });
       sx.videoLeftWingMat = isDome ? null : new THREE.MeshBasicMaterial({
         map: sxTex, color: 0x626875, alphaMap: featherTex, transparent: true, opacity: 0, fog: false, side: THREE.DoubleSide
@@ -4986,7 +4791,7 @@
       preCanv.height = 512;
       const preCtx = preCanv.getContext('2d');
       const preTex = new THREE.CanvasTexture(preCanv);
-      markColorTexture(preTex);
+      preTex.colorSpace = THREE.SRGBColorSpace;
       sx.preShowCtx = preCtx;
       sx.preShowTex = preTex;
       sx.preShowMat = new THREE.MeshBasicMaterial({ map: preTex, fog: false, side: THREE.DoubleSide });
@@ -7147,28 +6952,11 @@
     });
   }
 
-  // Bass reading shared by the lights, the step LED strips and the screen bounce light
-  function measureHallBass(sx, insideHall) {
-    const ae = sx && sx.audioEngine;
-    if (insideHall && sx && sx.isPlaying && ae && ae.analyser && ae.freqData) {
-      ae.analyser.getByteFrequencyData(ae.freqData);
-      const fd = ae.freqData;
-      let sum = 0;
-      for (let i = 0; i < 4 && i < fd.length; i++) sum += fd[i];
-      return sum / (4 * 255);
-    }
-    return 0;
-  }
-
   function updateSingleHallScreenX(sx, insideHall, active) {
     if (!sx || !sx.mainMesh || (!sx.isDomeScreen && (!sx.leftWing || !sx.rightWing))) return;
     if (insideHall) {
       updateCinemaSpatialAudioListener(sx);
     }
-
-    const bassLive = measureHallBass(sx, insideHall);
-    sx.bassLevel += (bassLive - sx.bassLevel) * 0.30;   // slow, reads as the whole room lifting
-    sx.bassPulse += (bassLive - sx.bassPulse) * 0.55;   // fast, reads as the kick of each beat
 
     const slotKey = active ? `${active.show.id}_${active.slot.label}` : null;
     const alreadyPlayed = slotKey && sx.completedSlots && sx.completedSlots.has(slotKey);
@@ -7319,16 +7107,16 @@
     if (!sx.isDomeScreen && sx.leftWing && sx.rightWing) {
       const wantCustomWings = isCustomActive && sx.screenXEnabled && sx.customShow.leftWingMat && sx.customShow.rightWingMat;
       const wantWingVideo = !tvOsActive && !isCustomActive && sx.isPlaying && videoReadyToShow && sx.screenXEnabled && sx.videoLeftWingMat && sx.videoRightWingMat;
-      const targetWingMatL = wantCustomWings ? sx.customShow.leftWingMat : (wantWingVideo ? sx.videoLeftWingMat : sx.wingIdleMat);
-      const targetWingMatR = wantCustomWings ? sx.customShow.rightWingMat : (wantWingVideo ? sx.videoRightWingMat : sx.wingIdleMat);
+      const targetWingMatL = wantCustomWings ? sx.customShow.leftWingMat : (wantWingVideo ? sx.videoLeftWingMat : sx.idleMat);
+      const targetWingMatR = wantCustomWings ? sx.customShow.rightWingMat : (wantWingVideo ? sx.videoRightWingMat : sx.idleMat);
       if (sx.leftWing.material !== targetWingMatL) {
         sx.leftWing.material = targetWingMatL;
         sx.rightWing.material = targetWingMatR;
       }
 
       if (sx.customShow && sx.customShow.leftWingMat && sx.customShow.rightWingMat) {
-        const cOp = wantCustomWings ? 0.65 : 0.0;
-        sx.customShow.leftWingMat.opacity += (cOp - sx.customShow.leftWingMat.opacity) * 0.05;
+        const cOp = wantCustomWings ? 0.92 : 0.0;
+        sx.customShow.leftWingMat.opacity += (cOp - sx.customShow.leftWingMat.opacity) * 0.04;
         sx.customShow.rightWingMat.opacity = sx.customShow.leftWingMat.opacity;
       }
 
@@ -7358,19 +7146,12 @@
         sx.lights[i].light.intensity = sx.lights[i].base * mult2;
       }
       if (sx.ceilPanelMat) sx.ceilPanelMat.emissiveIntensity = 0.55 * mult1;
-      if (sx.coveMat) sx.coveMat.emissiveIntensity = 1.0 * mult2 * (1 + 0.14 * (sx.bassLevel || 0));
-      if (sx.wingIdleMat) sx.wingIdleMat.emissiveIntensity = 0.55 * mult2 * (1 + 0.10 * (sx.bassLevel || 0));
+      if (sx.coveMat) sx.coveMat.emissiveIntensity = 1.55 * mult2;
       if (sx.downlightMat) sx.downlightMat.emissiveIntensity = 1.8 * mult2;
       if (sx.projGlassMat) sx.projGlassMat.emissiveIntensity = 0.45 * mult2;
-      const leb = sx.bassLevel || 0;
-      const lpk = Math.max(0, sx.bassPulse || 0);
-      const ledKick = 1 + 0.6 * lpk + 0.25 * leb;
-      if (sx.stepLedMat) sx.stepLedMat.emissiveIntensity = 0.95 * (0.004 + 0.996 * mult3) * ledKick;
-      if (sx.seatArmLedMat) sx.seatArmLedMat.emissiveIntensity = 0.50 * (0.004 + 0.996 * mult3) * ledKick;
+      if (sx.stepLedMat) sx.stepLedMat.emissiveIntensity = 0.95 * (0.004 + 0.996 * mult3);
+      if (sx.seatArmLedMat) sx.seatArmLedMat.emissiveIntensity = 0.50 * (0.004 + 0.996 * mult3);
     }
-    const cov = sx.coveMat;
-    if (cov && cov.emissive) cov.emissive.setRGB(1.0, 0.67 - 0.12 * (sx.bassLevel || 0), 0.32 - 0.20 * (sx.bassLevel || 0));
-
     const bleedMult = insideHall ? Math.max(0, 1 - Math.min(1, sx.dimCur / 0.75)) : 1;
     for (let i = 0; i < sx.hallBleedLights.length; i++) {
       sx.hallBleedLights[i].light.intensity = sx.hallBleedLights[i].base * bleedMult;
@@ -7378,18 +7159,25 @@
 
     // Subtle screen bounce light for Cinema 2 dome without breaking theatre darkness
     if (sx.screenBounceLight) {
-      let bass = bassLive;
+      let bass = 0;
       const nowSec = performance.now() * 0.001;
-      if (!insideHall || !sx.isPlaying) {
-        bass = 0;
+      if (insideHall && sx.isPlaying && sx.audioEngine && sx.audioEngine.analyser && sx.audioEngine.freqData) {
+        sx.audioEngine.analyser.getByteFrequencyData(sx.audioEngine.freqData);
+        const fd = sx.audioEngine.freqData;
+        let bSum = 0;
+        for (let bi = 0; bi < 4 && bi < fd.length; bi++) bSum += fd[bi];
+        bass = bSum / (4 * 255);
+      } else if (insideHall && sx.isPlaying) {
+        bass = 0.25 + 0.15 * Math.sin(nowSec * 3.0);
       }
 
       if (insideHall && isCustomActive) {
+        const bc = sx.customShow.bounceColor || [1.0, 0.78, 0.48];
         sx._targetBounceColor = sx._targetBounceColor || new THREE.Color();
-        sx._targetBounceColor.setRGB(1.0, 0.78, 0.48);
-        sx.screenBounceLight.color.lerp(sx._targetBounceColor, 0.08);
-        const cInt = 0.24 + 0.08 * Math.sin(nowSec * 1.4);
-        sx.screenBounceLight.intensity += (cInt - sx.screenBounceLight.intensity) * 0.08;
+        sx._targetBounceColor.setRGB(bc[0], bc[1], bc[2]);
+        sx.screenBounceLight.color.lerp(sx._targetBounceColor, 0.06);
+        const cInt = sx.customShow.bounceIntensity || 0.24;
+        sx.screenBounceLight.intensity += (cInt - sx.screenBounceLight.intensity) * 0.06;
       } else if (insideHall && sx.isPlaying && sx.video && sx.video.readyState >= 2) {
         const nowMs = performance.now();
         if (!sx._lastBounceMs || nowMs - sx._lastBounceMs >= 260) {
@@ -7450,7 +7238,6 @@
     lastSeatBarKey = '';
   }
 
-  let hallLightMix = 0; // 0 = mall, 1 = inside a cinema
   function updateCinemaScreenX() {
     ensureTheaterHudInfra();
     if (camera) {
@@ -7478,11 +7265,10 @@
 
     const activeSx = insideHall2 ? cinema2ScreenXState : (insideHall1 ? cinemaScreenXState : null);
     const curDim = activeSx ? activeSx.dimCur : 0;
-    hallLightMix += ((activeSx ? 1 : 0) - hallLightMix) * 0.05;
     const mult1 = Math.max(0, 1 - Math.min(1, curDim / 0.35));
     const mult3 = Math.max(0, 1 - Math.min(1, curDim / 0.75));
-    if (cinemaScreenXState.globalDir) cinemaScreenXState.globalDir.intensity = 0.85 * mult1 * (1 - 0.65 * hallLightMix);
-    if (cinemaScreenXState.globalAmbient) cinemaScreenXState.globalAmbient.intensity = 0.003 + 0.717 * mult3 * (1 - 0.35 * hallLightMix);
+    if (cinemaScreenXState.globalDir) cinemaScreenXState.globalDir.intensity = 0.85 * mult1;
+    if (cinemaScreenXState.globalAmbient) cinemaScreenXState.globalAmbient.intensity = 0.003 + 0.717 * mult3;
 
     // Auto-hide HUD after 2.6s of inactivity while seated & watching movie
     if (stageElement) {
