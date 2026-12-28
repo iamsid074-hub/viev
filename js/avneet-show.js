@@ -13,7 +13,7 @@
   const WING_W = 1280;
   const WING_H = 512;
   const FONT_FAMILY = '"Space Grotesk", "Outfit", -apple-system, BlinkMacSystemFont, sans-serif';
-  const BGM_SRC = 'assets/audio/avneet_bgm.mp3';
+  const BGM_SRC = 'assets/audio/avneet_bgm.mp4';
   const BGM_START_SEC = 13.0;
 
   if (document.fonts && document.fonts.load) {
