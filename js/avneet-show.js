@@ -1,7 +1,10 @@
 /* =========================================================================
-   AVNEET — VIEV CINEMA 1 SCREENX 270° ORIGINAL SHOW ENGINE
-   - Native 1.85:1 (1920x1040) OLED Cinema Canvas + Space Grotesk 600 Medium-Bold
-   - Frame-Accurate Sync Across Voiceover Parts 1 & 2 + Dramatic Breath Pause
+   AVNEET — VIEV CINEMA 1 SCREENX 270° KATHPUTLI STAGE SHOW ENGINE
+   - Traditional Rajasthani Kathputli Stage Design (NO puppet characters):
+     Velvet Scalloped Toran Curtains, Carved Cusped Jharokha Arch, Hanging
+     Golden Marionette Strings with Brass Ghungroos/Lanterns, Bandhani &
+     Mandala Filigree + Flickering Brass Diyas across Main & 270° Side Wings
+   - Native 1.85:1 (1920x1040) OLED Cinema Canvas + Space Grotesk 600 Typography
    ========================================================================= */
 (function () {
   'use strict';
@@ -22,16 +25,11 @@
   const SCENES = [
     {
       id: 'avneet_p1',
-      heading: null,
       audioSrc: 'assets/audio/avneet_p1.mp3',
       duration: 91.18,
       pauseAfterSec: 2.2,
       beats: [
-        {
-          start: 0.00,
-          end: 2.15,
-          lines: ['Kaisi ho dosto!']
-        },
+        { start: 0.00, end: 2.15, lines: ['Kaisi ho dosto!'] },
         {
           start: 2.15,
           end: 6.85,
@@ -40,11 +38,7 @@
             'hum sabki favourite, sabki manpasand — *Avneet ki!*'
           ]
         },
-        {
-          start: 6.85,
-          end: 10.35,
-          lines: ['Beta, do you know aap sabse alag kyun ho?']
-        },
+        { start: 6.85, end: 10.35, lines: ['Beta, do you know aap sabse alag kyun ho?'] },
         {
           start: 10.35,
           end: 13.65,
@@ -53,11 +47,7 @@
             'maine aapko hi pasand kiya?'
           ]
         },
-        {
-          start: 13.65,
-          end: 16.75,
-          lines: ['Toh chalo, aaj de deta hoon *saare proofs!*']
-        },
+        { start: 13.65, end: 16.75, lines: ['Toh chalo, aaj de deta hoon *saare proofs!*'] },
         {
           start: 16.75,
           end: 20.45,
@@ -106,11 +96,7 @@
             'jo mujhe bolna tha.'
           ]
         },
-        {
-          start: 40.45,
-          end: 42.30,
-          lines: ['Bata rakha hai maine ki,']
-        },
+        { start: 40.45, end: 42.30, lines: ['Bata rakha hai maine ki,'] },
         {
           start: 42.30,
           end: 45.65,
@@ -159,11 +145,7 @@
             'khud ke baare mein bhi socha hai tune?'
           ]
         },
-        {
-          start: 64.85,
-          end: 67.25,
-          lines: ['Jo mere baare mein itna sochti hai.']
-        },
+        { start: 64.85, end: 67.25, lines: ['Jo mere baare mein itna sochti hai.'] },
         {
           start: 67.25,
           end: 72.35,
@@ -204,16 +186,11 @@
             'sudhaarne aur sajaane ke liye.'
           ]
         },
-        {
-          start: 89.05,
-          end: 91.18,
-          lines: ['*I LOVE YOU! ❤️*']
-        }
+        { start: 89.05, end: 91.18, lines: ['*I LOVE YOU! ❤️*'] }
       ]
     },
     {
       id: 'avneet_p2',
-      heading: null,
       audioSrc: 'assets/audio/avneet_p2.mp3',
       duration: 40.14,
       pauseAfterSec: 1.6,
@@ -234,16 +211,8 @@
             'ya phir badi jaldi affect ho rahi hai.'
           ]
         },
-        {
-          start: 9.15,
-          end: 11.65,
-          lines: ['Haan, ye main kya sun raha hoon?']
-        },
-        {
-          start: 11.65,
-          end: 15.15,
-          lines: ['Arey, tu meri *sherni* hai, *SHERNI!*']
-        },
+        { start: 9.15, end: 11.65, lines: ['Haan, ye main kya sun raha hoon?'] },
+        { start: 11.65, end: 15.15, lines: ['Arey, tu meri *sherni* hai, *SHERNI!*'] },
         {
           start: 15.15,
           end: 20.75,
@@ -252,11 +221,7 @@
             'aur kaise jeena hai, ye bhi achhe se jaanti hai.'
           ]
         },
-        {
-          start: 20.75,
-          end: 23.35,
-          lines: ['Toh bas, aakhiri baar kahunga main...']
-        },
+        { start: 20.75, end: 23.35, lines: ['Toh bas, aakhiri baar kahunga main...'] },
         {
           start: 23.35,
           end: 29.45,
@@ -265,26 +230,13 @@
             'toh meri ye do lines yaad rakhna. *Bas do lines!*'
           ]
         },
-        {
-          start: 29.45,
-          end: 33.05,
-          lines: ['*1.*  Same time par react nahi karna hai.']
-        },
-        {
-          start: 33.05,
-          end: 37.35,
-          lines: ['*2.*  Aur kisi ki bhi baat se khud ko affect nahi hone dena hai.']
-        },
-        {
-          start: 37.35,
-          end: 40.14,
-          lines: ['*Bye, boo! Aata hoon. ❤️*']
-        }
+        { start: 29.45, end: 33.05, lines: ['*1.*  Same time par react nahi karna hai.'] },
+        { start: 33.05, end: 37.35, lines: ['*2.*  Aur kisi ki bhi baat se khud ko affect nahi hone dena hai.'] },
+        { start: 37.35, end: 40.14, lines: ['*Bye, boo! Aata hoon. ❤️*'] }
       ]
     }
   ];
 
-  // Parse inline *italic / warm crimson-gold highlight* spans seamlessly
   function parseRuns(str) {
     const parts = String(str || '').split(/(\*[^*]+\*)/g);
     const runs = [];
@@ -303,7 +255,7 @@
   function drawRichLine(ctx, line, cx, cy, fontSize, alpha, boostGold) {
     const runs = parseRuns(line);
     const baseFont = `600 ${fontSize}px ${FONT_FAMILY}`;
-    const emphFont = `italic 600 ${fontSize + 2}px ${FONT_FAMILY}`;
+    const emphFont = `italic 600 ${fontSize + 3}px ${FONT_FAMILY}`;
 
     let totalW = 0;
     const widths = runs.map((r) => {
@@ -322,18 +274,428 @@
     runs.forEach((r, idx) => {
       ctx.font = r.emph ? emphFont : baseFont;
       if (r.emph) {
-        ctx.shadowColor = boostGold ? 'rgba(255, 196, 128, 0.65)' : 'rgba(255, 142, 168, 0.55)';
+        ctx.shadowColor = boostGold ? 'rgba(255, 204, 112, 0.80)' : 'rgba(255, 118, 152, 0.72)';
         ctx.shadowBlur = 24;
         ctx.fillStyle = boostGold ? '#fde68a' : '#ffccd8';
       } else {
-        ctx.shadowColor = 'rgba(0, 0, 0, 0.90)';
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.96)';
         ctx.shadowBlur = 18;
-        ctx.fillStyle = '#f8f5f2';
+        ctx.fillStyle = '#fff9f2';
       }
       ctx.fillText(r.text, curX, cy);
       curX += widths[idx];
     });
     ctx.restore();
+  }
+
+  // Draw traditional Rajasthani Bandhani / Lotus Mandala emblem (subtle behind stage center)
+  function drawKathputliMandala(ctx, cx, cy, rad, rot, goldRgb, roseRgb, alpha) {
+    if (alpha <= 0.005) return;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(rot);
+    ctx.globalAlpha = alpha;
+
+    // Outer dotted bandhani rings
+    for (let ring = 0; ring < 3; ring++) {
+      const r = rad * (0.48 + ring * 0.24);
+      const dots = 16 + ring * 12;
+      ctx.fillStyle = ring % 2 === 0
+        ? `rgba(${goldRgb[0]}, ${goldRgb[1]}, ${goldRgb[2]}, 0.55)`
+        : `rgba(${roseRgb[0]}, ${roseRgb[1]}, ${roseRgb[2]}, 0.45)`;
+      for (let i = 0; i < dots; i++) {
+        const a = (i / dots) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * r, Math.sin(a) * r, 2.2 + (ring === 2 ? 1.0 : 0), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Intricate lotus petals
+    const petals = 16;
+    ctx.strokeStyle = `rgba(${goldRgb[0]}, ${goldRgb[1]}, ${goldRgb[2]}, 0.42)`;
+    ctx.lineWidth = 1.6;
+    for (let i = 0; i < petals; i++) {
+      ctx.save();
+      ctx.rotate((i / petals) * Math.PI * 2);
+      ctx.beginPath();
+      ctx.moveTo(0, -rad * 0.20);
+      ctx.quadraticCurveTo(rad * 0.11, -rad * 0.44, 0, -rad * 0.62);
+      ctx.quadraticCurveTo(-rad * 0.11, -rad * 0.44, 0, -rad * 0.20);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Delicate inner star filigree
+    ctx.strokeStyle = `rgba(${roseRgb[0]}, ${roseRgb[1]}, ${roseRgb[2]}, 0.35)`;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(0, 0, rad * 0.84, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  // Draw Hanging Kathputli Marionette Strings + Brass Ghungroos + Diamond Latkans (NO characters)
+  function drawHangingMotif(ctx, anchorX, topY, len, swayAngle, kind, phase, timeSec, goldRgb, roseRgb, glowAlpha) {
+    ctx.save();
+    ctx.translate(anchorX, topY);
+    ctx.rotate(swayAngle);
+
+    // Fine golden silk suture thread
+    const strG = ctx.createLinearGradient(0, 0, 0, len);
+    strG.addColorStop(0.0, `rgba(${goldRgb[0]}, ${goldRgb[1]}, ${goldRgb[2]}, 0.15)`);
+    strG.addColorStop(0.6, `rgba(${goldRgb[0]}, ${goldRgb[1]}, ${goldRgb[2]}, 0.68)`);
+    strG.addColorStop(1.0, `rgba(255, 240, 195, 0.88)`);
+    ctx.strokeStyle = strG;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, len);
+    ctx.stroke();
+
+    // Small golden beads beaded along the thread
+    for (let k = 0.28; k < 0.86; k += 0.28) {
+      ctx.fillStyle = `rgb(${goldRgb[0]}, ${goldRgb[1]}, ${goldRgb[2]})`;
+      ctx.beginPath();
+      ctx.arc(0, len * k, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Terminal ornament at bottom of string (Rajasthani lantern / brass bell / paisley diamond)
+    ctx.translate(0, len);
+    if (kind === 'lantern') {
+      // Glowing miniature Rajasthani brass & crimson hanging lantern
+      const pulse = 0.78 + 0.22 * Math.sin(timeSec * 3.1 + phase);
+      const aura = ctx.createRadialGradient(0, 26, 2, 0, 26, 56);
+      aura.addColorStop(0.0, `rgba(255, 214, 128, ${(0.52 * pulse * glowAlpha).toFixed(3)})`);
+      aura.addColorStop(0.55, `rgba(${roseRgb[0]}, ${roseRgb[1]}, ${roseRgb[2]}, ${(0.22 * pulse * glowAlpha).toFixed(3)})`);
+      aura.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, 26, 56, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Lantern cap dome
+      ctx.fillStyle = '#d4a24c';
+      ctx.beginPath();
+      ctx.moveTo(-12, 10);
+      ctx.quadraticCurveTo(0, -4, 12, 10);
+      ctx.closePath();
+      ctx.fill();
+
+      // Glowing stained glass hexagonal body
+      const bodyG = ctx.createLinearGradient(0, 10, 0, 44);
+      bodyG.addColorStop(0.0, '#ffefc2');
+      bodyG.addColorStop(0.5, '#f59e0b');
+      bodyG.addColorStop(1.0, '#b91c1c');
+      ctx.fillStyle = bodyG;
+      ctx.beginPath();
+      ctx.moveTo(-11, 10);
+      ctx.lineTo(11, 10);
+      ctx.lineTo(14, 28);
+      ctx.lineTo(8, 44);
+      ctx.lineTo(-8, 44);
+      ctx.lineTo(-14, 28);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#fde68a';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Bottom golden tassel
+      ctx.strokeStyle = '#f5c469';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(0, 44);
+      ctx.lineTo(-4, 58);
+      ctx.moveTo(0, 44);
+      ctx.lineTo(0, 62);
+      ctx.moveTo(0, 44);
+      ctx.lineTo(4, 58);
+      ctx.stroke();
+    } else if (kind === 'bell') {
+      // Rajasthani brass ghungroo bell + crimson silk latkan
+      ctx.fillStyle = '#d97706';
+      ctx.beginPath();
+      ctx.arc(0, 6, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f5c469';
+      ctx.beginPath();
+      ctx.moveTo(-10, 22);
+      ctx.quadraticCurveTo(-8, 8, 0, 8);
+      ctx.quadraticCurveTo(8, 8, 10, 22);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#fef3c7';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      // Red-gold diamond mirror charm + tassel below bell
+      ctx.fillStyle = '#be123c';
+      ctx.beginPath();
+      ctx.moveTo(0, 25);
+      ctx.lineTo(7, 34);
+      ctx.lineTo(0, 43);
+      ctx.lineTo(-7, 34);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#fde68a';
+      ctx.stroke();
+
+      ctx.strokeStyle = '#e11d48';
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(0, 43);
+      ctx.lineTo(-3, 56);
+      ctx.moveTo(0, 43);
+      ctx.lineTo(0, 59);
+      ctx.moveTo(0, 43);
+      ctx.lineTo(3, 56);
+      ctx.stroke();
+    } else {
+      // Ornamental Mirror-work Gotapatti Diamond & Tassel
+      ctx.fillStyle = '#9f1239';
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(10, 14);
+      ctx.lineTo(0, 28);
+      ctx.lineTo(-10, 14);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#fde68a';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      // Shisha mirror center gleam
+      ctx.fillStyle = '#fffbeb';
+      ctx.beginPath();
+      ctx.arc(0, 14, 3.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  // Draw Rich Pleated Rajasthani Velvet Stage Curtains + Scalloped Toran Valance + Cusped Jharokha Arch
+  function drawKathputliTheatreFrame(ctx, w, h, openT, timeSec, goldRgb, roseRgb, glowGain) {
+    // 1. Left & Right Swept Velvet Side Curtains (part smoothly open in first ~1.8s)
+    const curtainBaseW = w * 0.135;
+    const pullFrac = 0.25 + 0.75 * openT; // keeps rich framed pleats on edges when fully open
+    const curW = curtainBaseW * (1.25 - 0.35 * pullFrac);
+
+    [-1, 1].forEach((side) => {
+      ctx.save();
+      const isLeft = side < 0;
+      const edgeX = isLeft ? 0 : w;
+      const innerTopX = isLeft ? curW * 1.15 : w - curW * 1.15;
+      const waistX = isLeft ? curW * 0.56 : w - curW * 0.56;
+      const innerBotX = isLeft ? curW * 0.96 : w - curW * 0.96;
+      const waistY = h * 0.56;
+
+      ctx.beginPath();
+      ctx.moveTo(edgeX, 0);
+      ctx.lineTo(innerTopX, 0);
+      ctx.quadraticCurveTo(waistX + (isLeft ? 32 : -32), waistY * 0.58, waistX, waistY);
+      ctx.quadraticCurveTo(innerBotX + (isLeft ? -14 : 14), waistY + (h - waistY) * 0.45, innerBotX, h);
+      ctx.lineTo(edgeX, h);
+      ctx.closePath();
+
+      const cGrad = ctx.createLinearGradient(edgeX, 0, isLeft ? curW * 1.2 : w - curW * 1.2, 0);
+      cGrad.addColorStop(0.0, '#190309');
+      cGrad.addColorStop(0.42, '#4a0819');
+      cGrad.addColorStop(0.76, '#751029');
+      cGrad.addColorStop(1.0, '#2a040e');
+      ctx.fillStyle = cGrad;
+      ctx.fill();
+
+      // Vertical fabric pleats inside curtain
+      ctx.save();
+      ctx.clip();
+      const folds = 7;
+      for (let f = 0; f < folds; f++) {
+        const fx = isLeft ? (f / folds) * curW * 1.25 : w - (f / folds) * curW * 1.25;
+        ctx.strokeStyle = f % 2 === 0 ? 'rgba(0, 0, 0, 0.42)' : 'rgba(255, 168, 192, 0.10)';
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.moveTo(fx, 0);
+        ctx.quadraticCurveTo(waistX * 0.98, waistY, fx + (isLeft ? 8 : -8), h);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Gold Zari / Gotta-patti embroidered border trim along the inner curtain sweep
+      ctx.strokeStyle = `rgba(${goldRgb[0]}, ${goldRgb[1]}, ${goldRgb[2]}, 0.85)`;
+      ctx.lineWidth = 4.2;
+      ctx.beginPath();
+      ctx.moveTo(innerTopX, 0);
+      ctx.quadraticCurveTo(waistX + (isLeft ? 32 : -32), waistY * 0.58, waistX, waistY);
+      ctx.quadraticCurveTo(innerBotX + (isLeft ? -14 : 14), waistY + (h - waistY) * 0.45, innerBotX, h);
+      ctx.stroke();
+
+      // Gold Silk Tieback Sash (`Dori`) holding curtain waist
+      ctx.strokeStyle = '#fde68a';
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(edgeX, waistY - 16);
+      ctx.quadraticCurveTo(waistX + (isLeft ? -6 : 6), waistY + 6, waistX, waistY);
+      ctx.stroke();
+
+      ctx.restore();
+    });
+
+    // 2. Top Ornate Rajasthani Wooden Crossbar (`Taki`) & Scalloped Velvet Pelmet (`Toran / Jhalar`)
+    const barH = 34;
+    const barG = ctx.createLinearGradient(0, 0, 0, barH);
+    barG.addColorStop(0.0, '#1c0b05');
+    barG.addColorStop(0.5, '#461e0d');
+    barG.addColorStop(1.0, '#160703');
+    ctx.fillStyle = barG;
+    ctx.fillRect(0, 0, w, barH);
+
+    // Carved gold lattice rail line
+    ctx.strokeStyle = `rgba(${goldRgb[0]}, ${goldRgb[1]}, ${goldRgb[2]}, 0.72)`;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(0, barH - 2);
+    ctx.lineTo(w, barH - 2);
+    ctx.stroke();
+
+    // Scalloped Jhalar Swags across top edge
+    const swagCount = 12;
+    const swagW = w / swagCount;
+    for (let s = 0; s < swagCount; s++) {
+      const sx = s * swagW;
+      const midX = sx + swagW * 0.5;
+      const dropY = barH + 54;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(sx, barH);
+      ctx.lineTo(sx + swagW, barH);
+      ctx.quadraticCurveTo(midX, dropY + 26, sx, barH);
+      const swG = ctx.createLinearGradient(0, barH, 0, dropY + 12);
+      swG.addColorStop(0.0, '#5a0920');
+      swG.addColorStop(0.75, '#861334');
+      swG.addColorStop(1.0, '#3e0514');
+      ctx.fillStyle = swG;
+      ctx.fill();
+
+      // Gold Zari trim + tiny hanging fringe dots on each swag
+      ctx.strokeStyle = `rgba(${goldRgb[0]}, ${goldRgb[1]}, ${goldRgb[2]}, 0.85)`;
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.moveTo(sx, barH);
+      ctx.quadraticCurveTo(midX, dropY + 26, sx + swagW, barH);
+      ctx.stroke();
+
+      // Tiny hanging gold bell drops between swags
+      if (s > 0 && s < swagCount) {
+        const juncY = barH + 8;
+        ctx.fillStyle = '#fde68a';
+        ctx.beginPath();
+        ctx.arc(sx, juncY, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // 3. Rajasthani Cusped Jharokha Arch Framing the Main Stage Window
+    const archLeft = w * 0.145;
+    const archRight = w * 0.855;
+    const archSpan = archRight - archLeft;
+    const archSpringY = h * 0.30;
+    const archPeakY = barH + 64;
+    const lobes = 9;
+
+    ctx.save();
+    ctx.strokeStyle = `rgba(${goldRgb[0]}, ${goldRgb[1]}, ${goldRgb[2]}, ${(0.48 + 0.25 * glowGain).toFixed(3)})`;
+    ctx.lineWidth = 3.2;
+    ctx.shadowColor = `rgba(${goldRgb[0]}, ${goldRgb[1]}, ${goldRgb[2]}, 0.45)`;
+    ctx.shadowBlur = 14;
+    ctx.beginPath();
+    ctx.moveTo(archLeft, h - 22);
+    ctx.lineTo(archLeft, archSpringY);
+    for (let l = 0; l < lobes; l++) {
+      const t0 = l / lobes;
+      const t1 = (l + 1) / lobes;
+      const tm = (t0 + t1) * 0.5;
+      const x1 = archLeft + archSpan * t1;
+      const y1 = archSpringY - Math.sin(t1 * Math.PI) * (archSpringY - archPeakY);
+      const xm = archLeft + archSpan * tm;
+      const ym = archSpringY - Math.sin(tm * Math.PI) * (archSpringY - archPeakY) - 22;
+      ctx.quadraticCurveTo(xm, ym, x1, y1);
+    }
+    ctx.lineTo(archRight, h - 22);
+    ctx.stroke();
+
+    // Inner delicate double hairline cusped border
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = `rgba(${roseRgb[0]}, ${roseRgb[1]}, ${roseRgb[2]}, 0.35)`;
+    ctx.beginPath();
+    ctx.moveTo(archLeft + 14, h - 22);
+    ctx.lineTo(archLeft + 14, archSpringY + 4);
+    for (let l = 0; l < lobes; l++) {
+      const t0 = l / lobes;
+      const t1 = (l + 1) / lobes;
+      const tm = (t0 + t1) * 0.5;
+      const x1 = (archLeft + 14) + (archSpan - 28) * t1;
+      const y1 = (archSpringY + 4) - Math.sin(t1 * Math.PI) * (archSpringY - archPeakY - 12);
+      const xm = (archLeft + 14) + (archSpan - 28) * tm;
+      const ym = (archSpringY + 4) - Math.sin(tm * Math.PI) * (archSpringY - archPeakY - 12) - 18;
+      ctx.quadraticCurveTo(xm, ym, x1, y1);
+    }
+    ctx.lineTo(archRight - 14, h - 22);
+    ctx.stroke();
+    ctx.restore();
+
+    // 4. Stage Floor Wooden Plank Sill + Warm Flickering Brass Footlight Diyas
+    const floorH = 38;
+    const flG = ctx.createLinearGradient(0, h - floorH, 0, h);
+    flG.addColorStop(0.0, '#2a1208');
+    flG.addColorStop(0.35, '#1b0b04');
+    flG.addColorStop(1.0, '#070302');
+    ctx.fillStyle = flG;
+    ctx.fillRect(0, h - floorH, w, floorH);
+
+    ctx.strokeStyle = `rgba(${goldRgb[0]}, ${goldRgb[1]}, ${goldRgb[2]}, 0.65)`;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(0, h - floorH);
+    ctx.lineTo(w, h - floorH);
+    ctx.stroke();
+
+    // Glowing Brass Diyas seated symmetrically along the Kathputli stage edge
+    const diyaXs = [w * 0.21, w * 0.34, w * 0.50, w * 0.66, w * 0.79];
+    diyaXs.forEach((dx, di) => {
+      const flick = 0.80 + 0.20 * Math.sin(timeSec * 5.2 + di * 1.9);
+      const dy = h - floorH - 2;
+
+      const dAura = ctx.createRadialGradient(dx, dy - 16, 2, dx, dy - 16, 72);
+      dAura.addColorStop(0.0, `rgba(255, 224, 140, ${(0.48 * flick * glowGain).toFixed(3)})`);
+      dAura.addColorStop(0.55, `rgba(245, 118, 42, ${(0.18 * flick * glowGain).toFixed(3)})`);
+      dAura.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = dAura;
+      ctx.beginPath();
+      ctx.arc(dx, dy - 16, 72, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Brass bowl
+      ctx.fillStyle = '#d49b3b';
+      ctx.beginPath();
+      ctx.ellipse(dx, dy, 18, 6, 0, 0, Math.PI);
+      ctx.fill();
+      ctx.strokeStyle = '#fde68a';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      // Dancing warm diya flame teardrop
+      ctx.fillStyle = '#fff3c4';
+      ctx.beginPath();
+      ctx.moveTo(dx, dy - 22 - 4 * flick);
+      ctx.quadraticCurveTo(dx + 7, dy - 8, dx, dy - 3);
+      ctx.quadraticCurveTo(dx - 7, dy - 8, dx, dy - 22 - 4 * flick);
+      ctx.fill();
+    });
   }
 
   function createHallState(hallNum, featherTex, onEndedCallback) {
@@ -366,22 +728,31 @@
       wingTex.magFilter = THREE.LinearFilter;
     }
 
-    // Center & Wing drifting starlight embers + warm crimson bokeh particles
-    const stars = Array.from({ length: 68 }, () => ({
-      x: Math.random() * SHOW_W,
-      y: Math.random() * SHOW_H,
-      r: 0.7 + Math.random() * 1.9,
+    // Hanging Kathputli marionette threads + ornaments across left & right stage frame (NO characters)
+    const hangingMotifs = [
+      { xFrac: 0.175, len: 185, kind: 'lantern', phase: 0.4 },
+      { xFrac: 0.235, len: 120, kind: 'bell', phase: 1.5 },
+      { xFrac: 0.295, len: 88, kind: 'mirror', phase: 2.3 },
+      { xFrac: 0.705, len: 88, kind: 'mirror', phase: 3.1 },
+      { xFrac: 0.765, len: 120, kind: 'bell', phase: 4.2 },
+      { xFrac: 0.825, len: 185, kind: 'lantern', phase: 5.0 }
+    ];
+
+    const stars = Array.from({ length: 54 }, () => ({
+      x: SHOW_W * 0.15 + Math.random() * SHOW_W * 0.70,
+      y: Math.random() * SHOW_H * 0.90,
+      r: 0.8 + Math.random() * 1.8,
       phase: Math.random() * Math.PI * 2,
-      speed: 0.4 + Math.random() * 0.9,
-      drift: 6 + Math.random() * 14
+      speed: 0.5 + Math.random() * 0.9,
+      drift: 6 + Math.random() * 12
     }));
 
-    const wingEmbers = Array.from({ length: 42 }, () => ({
+    const wingEmbers = Array.from({ length: 36 }, () => ({
       u: Math.random(),
-      yFrac: 0.14 + Math.random() * 0.78,
-      r: 4 + Math.random() * 18,
-      speed: 0.032 + Math.random() * 0.048,
-      alpha: 0.08 + Math.random() * 0.16,
+      yFrac: 0.18 + Math.random() * 0.70,
+      r: 5 + Math.random() * 18,
+      speed: 0.025 + Math.random() * 0.04,
+      alpha: 0.10 + Math.random() * 0.16,
       phase: Math.random() * Math.PI * 2
     }));
 
@@ -412,8 +783,8 @@
       elapsedFallback: 0,
       lastTickMs: 0,
       endedFired: false,
-      bounceColor: [0.95, 0.48, 0.56],
-      bounceIntensity: 0.24,
+      bounceColor: [0.95, 0.52, 0.42],
+      bounceIntensity: 0.28,
       mainMat: THREE ? new THREE.MeshBasicMaterial({ map: tex, color: 0xffffff, fog: false, side: THREE.DoubleSide }) : null,
       leftWingMat: (THREE && featherTex && wingTex) ? new THREE.MeshBasicMaterial({
         map: wingTex, color: 0xffffff, alphaMap: featherTex, transparent: true, opacity: 0, fog: false, side: THREE.DoubleSide
@@ -596,65 +967,48 @@
       const clamp01 = (v) => Math.max(0, Math.min(1, v));
       const lerp = (a, b, k) => a + (b - a) * clamp01(k);
 
-      // Scene-adaptive crimson-rose & royal golden atmosphere across center + ScreenX 270° wings
-      let skyTop = [9, 4, 8];
-      let skyHoriz = [62, 18, 34];
-      let glowCol = [255, 134, 166];
+      // Palette transitions across Kathputli Rajasthani Stage
+      const goldRgb = [245, 198, 108];
+      let roseRgb = [225, 62, 104];
+      let skyHoriz = [78, 16, 34];
       let boostGold = false;
-      let emberWarmth = 0.72;
-      let horizonGain = 0.34;
+      let glowGain = 0.85;
 
       if (state.sceneIdx === 0) {
-        const poetics = clamp01((t - 16.5) / 8.0);
         const deviGlow = clamp01((t - 49.0) / 8.0);
         const loveApex = clamp01((t - 86.0) / 4.8);
-        const gapFade = state.inGap ? clamp01(1 - state.gapElapsed / 1.4) : 1;
-        skyTop = [
-          Math.round(lerp(9, 14, deviGlow)),
-          Math.round(lerp(4, 7, deviGlow)),
-          Math.round(lerp(8, 12, poetics))
-        ];
+        const gapFade = state.inGap ? clamp01(1 - state.gapElapsed / 1.5) : 1;
+        roseRgb = [235, Math.round(lerp(68, 128, deviGlow)), Math.round(lerp(110, 120, loveApex))];
         skyHoriz = [
-          Math.round(lerp(56, 94, Math.max(deviGlow, loveApex)) * gapFade),
-          Math.round(lerp(20, 42, deviGlow + loveApex * 0.4) * gapFade),
-          Math.round(lerp(36, 46, poetics) * gapFade)
-        ];
-        glowCol = [
-          255,
-          Math.round(lerp(132, 198, Math.max(deviGlow * 0.7, loveApex))),
-          Math.round(lerp(168, 142, loveApex))
+          Math.round(lerp(72, 114, Math.max(deviGlow, loveApex)) * gapFade),
+          Math.round(lerp(18, 44, deviGlow + loveApex * 0.4) * gapFade),
+          Math.round(lerp(36, 46, deviGlow) * gapFade)
         ];
         boostGold = t >= 49.0;
-        emberWarmth = lerp(0.5, 1.0, poetics) * gapFade;
-        horizonGain = lerp(0.28, 0.46, Math.max(deviGlow, loveApex)) * gapFade;
+        glowGain = (0.78 + Math.max(deviGlow, loveApex) * 0.36) * Math.max(0.28, gapFade);
       } else {
-        // Part 2 Encore: Warm Lioness Gold + Crimson Ember Glow ("Ruk, ruk, ruk!" -> "Bye, boo!")
         const sherniApex = clamp01((t - 11.0) / 5.0);
         const outroFade = state.inGap ? clamp01(1 - state.gapElapsed / (scene.pauseAfterSec || 1.6)) : 1;
-        skyTop = [12, 7, 8];
+        roseRgb = [245, Math.round(lerp(95, 145, sherniApex)), 108];
         skyHoriz = [
-          Math.round(lerp(74, 108, sherniApex) * outroFade),
-          Math.round(lerp(34, 64, sherniApex) * outroFade),
+          Math.round(lerp(88, 124, sherniApex) * outroFade),
+          Math.round(lerp(32, 62, sherniApex) * outroFade),
           Math.round(lerp(24, 34, sherniApex) * outroFade)
         ];
-        glowCol = [
-          255,
-          Math.round(lerp(178, 212, sherniApex)),
-          Math.round(lerp(122, 148, sherniApex))
-        ];
         boostGold = true;
-        emberWarmth = 0.95 * outroFade;
-        horizonGain = (0.34 + sherniApex * 0.20) * outroFade;
+        glowGain = (0.88 + sherniApex * 0.32) * outroFade;
       }
 
-      state.bounceColor[0] = lerp(state.bounceColor[0], glowCol[0] / 255, 0.08);
-      state.bounceColor[1] = lerp(state.bounceColor[1], glowCol[1] / 255, 0.08);
-      state.bounceColor[2] = lerp(state.bounceColor[2], glowCol[2] / 255, 0.08);
-      state.bounceIntensity = lerp(state.bounceIntensity, 0.18 + horizonGain * 0.36, 0.08);
+      state.bounceColor[0] = lerp(state.bounceColor[0], 0.96, 0.08);
+      state.bounceColor[1] = lerp(state.bounceColor[1], boostGold ? 0.64 : 0.44, 0.08);
+      state.bounceColor[2] = lerp(state.bounceColor[2], boostGold ? 0.36 : 0.48, 0.08);
+      state.bounceIntensity = lerp(state.bounceIntensity, 0.22 + glowGain * 0.16, 0.08);
 
-      // Dedicated ScreenX 270° Parallax Side Wings
+      // ---------------------------------------------------------------------
+      // Dedicated ScreenX 270° Wings: Continuing Kathputli Velvet Arches & Lanterns
+      // ---------------------------------------------------------------------
       if (wingCtx && wingTex) {
-        wingCtx.fillStyle = '#010102';
+        wingCtx.fillStyle = '#040204';
         wingCtx.fillRect(0, 0, WING_W, WING_H);
 
         const wingZones = [
@@ -667,35 +1021,54 @@
           wingCtx.rect(wz.x0, 0, wz.w, WING_H);
           wingCtx.clip();
 
-          const horizY = Math.round(WING_H * 0.74);
-          const skyG = wingCtx.createLinearGradient(0, 0, 0, WING_H);
-          skyG.addColorStop(0.0, `rgb(${skyTop[0]}, ${skyTop[1]}, ${skyTop[2]})`);
-          skyG.addColorStop(0.55, `rgb(${Math.round(skyTop[0] * 0.5 + skyHoriz[0] * 0.5)}, ${Math.round(skyTop[1] * 0.5 + skyHoriz[1] * 0.5)}, ${Math.round(skyTop[2] * 0.5 + skyHoriz[2] * 0.5)})`);
-          skyG.addColorStop(0.75, `rgb(${skyHoriz[0]}, ${skyHoriz[1]}, ${skyHoriz[2]})`);
-          skyG.addColorStop(0.79, 'rgb(8, 5, 9)');
-          skyG.addColorStop(1.0, 'rgb(3, 2, 4)');
-          wingCtx.fillStyle = skyG;
+          // Deep Rajasthani velvet sidewall gradient
+          const wBg = wingCtx.createLinearGradient(0, 0, 0, WING_H);
+          wBg.addColorStop(0.0, '#100308');
+          wBg.addColorStop(0.45, `rgb(${Math.round(skyHoriz[0] * 0.55)}, ${Math.round(skyHoriz[1] * 0.55)}, ${Math.round(skyHoriz[2] * 0.55)})`);
+          wBg.addColorStop(0.76, `rgb(${skyHoriz[0]}, ${skyHoriz[1]}, ${skyHoriz[2]})`);
+          wBg.addColorStop(0.84, '#18060c');
+          wBg.addColorStop(1.0, '#040204');
+          wingCtx.fillStyle = wBg;
           wingCtx.fillRect(wz.x0, 0, wz.w, WING_H);
 
-          // Soft Luminous Horizon Bloom extending from front screen edge backward along side walls
-          const hGrad = wingCtx.createRadialGradient(wz.frontX, horizY, 10, wz.frontX, horizY, 340);
-          hGrad.addColorStop(0.0, `rgba(${glowCol[0]}, ${glowCol[1]}, ${glowCol[2]}, ${(horizonGain * 0.65).toFixed(3)})`);
-          hGrad.addColorStop(0.5, `rgba(${skyHoriz[0]}, ${skyHoriz[1]}, ${skyHoriz[2]}, ${(horizonGain * 0.35).toFixed(3)})`);
-          hGrad.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
-          wingCtx.fillStyle = hGrad;
-          wingCtx.fillRect(wz.x0, 0, wz.w, WING_H);
+          // Scalloped Kathputli pelmet & vertical embroidered curtain columns along sidewalls
+          const cols = 4;
+          const colW = wz.w / cols;
+          for (let c = 0; c < cols; c++) {
+            const cx0 = wz.x0 + c * colW;
+            // Sidewall velvet drape border + gold gotta-patti stripe
+            wingCtx.fillStyle = c % 2 === 0 ? 'rgba(68, 8, 24, 0.55)' : 'rgba(42, 5, 16, 0.45)';
+            wingCtx.fillRect(cx0, 0, colW, WING_H * 0.85);
+            wingCtx.strokeStyle = `rgba(${goldRgb[0]}, ${goldRgb[1]}, ${goldRgb[2]}, ${(0.35 * glowGain).toFixed(3)})`;
+            wingCtx.lineWidth = 2;
+            wingCtx.beginPath();
+            wingCtx.moveTo(cx0, 0);
+            wingCtx.lineTo(cx0, WING_H * 0.86);
+            wingCtx.stroke();
 
-          // Drifting Romantic Warm Rose & Gold Bokeh Embers gliding backward past the seats
+            // Repeating sidewall cusped arch top
+            wingCtx.beginPath();
+            wingCtx.moveTo(cx0 + 6, 78);
+            wingCtx.quadraticCurveTo(cx0 + colW * 0.5, 14, cx0 + colW - 6, 78);
+            wingCtx.stroke();
+
+            // Swaying hanging brass lantern & thread inside every alternating arch
+            const lAnchor = cx0 + colW * 0.5;
+            const lSway = Math.sin(totalClock * 1.15 + c * 1.3) * 0.045;
+            drawHangingMotif(wingCtx, lAnchor, 18, 62 + (c % 2) * 28, lSway, c % 2 === 0 ? 'lantern' : 'bell', c, totalClock, goldRgb, roseRgb, glowGain);
+          }
+
+          // Floating warm golden embers moving slowly backward past the audience
           wingEmbers.forEach((em) => {
             const p = (em.u + totalClock * em.speed) % 1;
             const ex = wz.dir < 0 ? (wz.frontX - p * wz.w) : (wz.frontX + p * wz.w);
-            const ey = em.yFrac * WING_H - Math.sin(totalClock * 0.9 + em.phase) * 14;
+            const ey = em.yFrac * WING_H - Math.sin(totalClock * 0.9 + em.phase) * 12;
             const fadeEdge = Math.sin(p * Math.PI);
-            const a = em.alpha * fadeEdge * emberWarmth;
-            if (a <= 0.006) return;
+            const a = em.alpha * fadeEdge * glowGain;
+            if (a <= 0.008) return;
             const eg = wingCtx.createRadialGradient(ex, ey, 0, ex, ey, em.r);
-            eg.addColorStop(0.0, `rgba(255, 226, 178, ${a.toFixed(3)})`);
-            eg.addColorStop(0.42, `rgba(${glowCol[0]}, ${glowCol[1]}, ${glowCol[2]}, ${(a * 0.55).toFixed(3)})`);
+            eg.addColorStop(0.0, `rgba(255, 224, 165, ${a.toFixed(3)})`);
+            eg.addColorStop(0.45, `rgba(${roseRgb[0]}, ${roseRgb[1]}, ${roseRgb[2]}, ${(a * 0.55).toFixed(3)})`);
             eg.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
             wingCtx.fillStyle = eg;
             wingCtx.beginPath();
@@ -708,36 +1081,60 @@
         wingTex.needsUpdate = true;
       }
 
-      // 1. Center Screen Pure OLED Velvet Background + Radial Romantic Glow
-      ctx.fillStyle = '#030205';
+      // ---------------------------------------------------------------------
+      // Main 1920x1040 Kathputli Royal Stage + Synced Typography
+      // ---------------------------------------------------------------------
+      ctx.fillStyle = '#050205';
       ctx.fillRect(0, 0, SHOW_W, SHOW_H);
 
-      const centerAura = ctx.createRadialGradient(SHOW_W * 0.5, SHOW_H * 0.52, 40, SHOW_W * 0.5, SHOW_H * 0.52, 920);
-      centerAura.addColorStop(0.0, `rgba(${glowCol[0]}, ${glowCol[1]}, ${glowCol[2]}, ${(0.12 * (horizonGain / 0.34)).toFixed(3)})`);
-      centerAura.addColorStop(0.55, `rgba(${skyHoriz[0]}, ${skyHoriz[1]}, ${skyHoriz[2]}, ${(0.18 * (horizonGain / 0.34)).toFixed(3)})`);
-      centerAura.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = centerAura;
+      // Warm stage backdrop glow behind Jharokha arch
+      const stgGlow = ctx.createRadialGradient(SHOW_W * 0.5, SHOW_H * 0.54, 40, SHOW_W * 0.5, SHOW_H * 0.54, 780);
+      stgGlow.addColorStop(0.0, `rgba(${skyHoriz[0]}, ${skyHoriz[1]}, ${skyHoriz[2]}, ${(0.42 * glowGain).toFixed(3)})`);
+      stgGlow.addColorStop(0.58, 'rgba(32, 6, 16, 0.35)');
+      stgGlow.addColorStop(1.0, 'rgba(4, 2, 4, 0.95)');
+      ctx.fillStyle = stgGlow;
       ctx.fillRect(0, 0, SHOW_W, SHOW_H);
 
-      // Soft Starlight Dust across Main Screen
+      // Subtle slowly turning Kathputli Bandhani Mandala behind center stage
+      drawKathputliMandala(ctx, SHOW_W * 0.5, SHOW_H * 0.52, 315, totalClock * 0.045, goldRgb, roseRgb, 0.16 * glowGain);
+
+      // Gentle floating gold dust inside the stage window
       stars.forEach((s) => {
         const sy = (s.y - totalClock * s.drift + SHOW_H * 10) % SHOW_H;
-        const tw = (0.35 + 0.65 * (0.5 + 0.5 * Math.sin(totalClock * s.speed + s.phase))) * Math.max(0.18, emberWarmth);
-        ctx.fillStyle = boostGold
-          ? `rgba(255, 224, 170, ${(tw * 0.36).toFixed(3)})`
-          : `rgba(255, 194, 210, ${(tw * 0.34).toFixed(3)})`;
+        const tw = (0.35 + 0.65 * (0.5 + 0.5 * Math.sin(totalClock * s.speed + s.phase))) * glowGain;
+        ctx.fillStyle = `rgba(255, 224, 164, ${(tw * 0.38).toFixed(3)})`;
         ctx.beginPath();
         ctx.arc(s.x, sy, s.r, 0, Math.PI * 2);
         ctx.fill();
       });
 
-      // Quiet dramatic breathing silence pause between Part 1 & Part 2
+      // Curtain open animation during first 1.8s of show
+      const openT = state.sceneIdx === 0 ? clamp01(totalClock / 1.85) : 1.0;
+
+      // Kathputli Marionette Strings + Ornate Hanging Bells/Lanterns on left & right frame (NO characters)
+      hangingMotifs.forEach((m) => {
+        const sway = Math.sin(totalClock * 1.1 + m.phase) * 0.032;
+        drawHangingMotif(ctx, SHOW_W * m.xFrac, 34, m.len, sway, m.kind, m.phase, totalClock, goldRgb, roseRgb, glowGain);
+      });
+
+      // Velvety Rajasthani Stage Curtains, Scalloped Toran, Cusped Arch, & Flickering Brass Diyas
+      drawKathputliTheatreFrame(ctx, SHOW_W, SHOW_H, openT, totalClock, goldRgb, roseRgb, glowGain);
+
+      // Quiet dramatic breathing intermission between Part 1 & Part 2
       if (state.inGap) {
         tex.needsUpdate = true;
         return;
       }
 
-      // 2. Find & Render Active Beat Lines with Smooth Crossfade & Subtle Rise
+      // Soft dark vignette cushion strictly behind center text so typography pops sharply
+      const textScrim = ctx.createRadialGradient(SHOW_W * 0.5, SHOW_H * 0.51, 30, SHOW_W * 0.5, SHOW_H * 0.51, 560);
+      textScrim.addColorStop(0.0, 'rgba(6, 2, 5, 0.72)');
+      textScrim.addColorStop(0.7, 'rgba(6, 2, 5, 0.32)');
+      textScrim.addColorStop(1.0, 'rgba(6, 2, 5, 0.0)');
+      ctx.fillStyle = textScrim;
+      ctx.fillRect(SHOW_W * 0.16, SHOW_H * 0.22, SHOW_W * 0.68, SHOW_H * 0.58);
+
+      // Synced Speech Lines inside Center Stage
       let curBeat = null;
       for (let i = 0; i < scene.beats.length; i++) {
         const b = scene.beats[i];
@@ -752,17 +1149,16 @@
       }
 
       if (curBeat) {
-        const dur = Math.max(0.4, curBeat.end - curBeat.start);
-        const fadeIn = Math.min(1, (t - curBeat.start) / 0.38);
-        const fadeOut = Math.min(1, (curBeat.end - t) / 0.35);
+        const fadeIn = Math.min(1, (t - curBeat.start) / 0.36);
+        const fadeOut = Math.min(1, (curBeat.end - t) / 0.34);
         const alpha = Math.max(0, Math.min(1, fadeIn * fadeOut));
-        const glideY = (1 - Math.min(1, (t - curBeat.start) / 0.45)) * 12;
+        const glideY = (1 - Math.min(1, (t - curBeat.start) / 0.42)) * 12;
 
         const lines = curBeat.lines || [];
         const isApexBeat = lines.length === 1 && (lines[0].includes('I LOVE YOU') || lines[0].includes('Bye, boo'));
-        const fontSize = isApexBeat ? 76 : (lines.length === 1 ? 58 : 54);
-        const lineGap = lines.length === 1 ? 0 : 88;
-        const startY = SHOW_H * 0.50 - ((lines.length - 1) * lineGap) / 2 + glideY;
+        const fontSize = isApexBeat ? 74 : (lines.length === 1 ? 54 : 48);
+        const lineGap = lines.length === 1 ? 0 : 84;
+        const startY = SHOW_H * 0.51 - ((lines.length - 1) * lineGap) / 2 + glideY;
 
         for (let li = 0; li < lines.length; li++) {
           drawRichLine(ctx, lines[li], SHOW_W / 2, startY + li * lineGap, fontSize, alpha, boostGold || isApexBeat);
