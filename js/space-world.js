@@ -4654,104 +4654,10 @@
       sx.screenWorldPos = { x: scrWorld.x, y: displayY, z: scrWorld.z };
       sx.adsList = CINEMA_PRE_SHOW_ADS;
 
-      // Physical 4D "V" Sculpted Auditorium Rig (3D extruded V monument + 3 V-Portal frames + traveling floodlight)
-      const fourDGroup = new THREE.Group();
-      fourDGroup.visible = false;
-      hallGroup.add(fourDGroup);
-
-      const armH = isDome ? 8.8 : 5.4;
-      const armW = isDome ? 1.15 : 0.72;
-      const armD = isDome ? 0.95 : 0.58;
-      const armAngle = 0.34;
-      const armSpreadX = Math.sin(armAngle) * (armH * 0.44);
-
-      const leftVMat = new THREE.MeshStandardMaterial({
-        color: 0xa8060e,
-        emissive: new THREE.Color(0x520206),
-        emissiveIntensity: 0.95,
-        metalness: 0.72,
-        roughness: 0.24,
-        transparent: true,
-        opacity: 1
-      });
-      const rightVMat = new THREE.MeshStandardMaterial({
-        color: 0xe50914,
-        emissive: new THREE.Color(0xd90916),
-        emissiveIntensity: 1.25,
-        metalness: 0.65,
-        roughness: 0.18,
-        transparent: true,
-        opacity: 1
-      });
-      const goldTrimMat = new THREE.MeshBasicMaterial({
-        color: 0xffd28a,
-        transparent: true,
-        opacity: 0.85,
-        fog: false
-      });
-
-      const vMonolith = new THREE.Group();
-      vMonolith.position.set(hCenterX, displayY, -hallL + 1.0);
-      fourDGroup.add(vMonolith);
-
-      const leftWing3D = new THREE.Mesh(new THREE.BoxGeometry(armW, armH, armD), leftVMat);
-      leftWing3D.position.set(-armSpreadX, 0, -0.08);
-      leftWing3D.rotation.z = armAngle;
-      vMonolith.add(leftWing3D);
-
-      const rightWing3D = new THREE.Mesh(new THREE.BoxGeometry(armW, armH, armD), rightVMat);
-      rightWing3D.position.set(armSpreadX, 0, 0.08);
-      rightWing3D.rotation.z = -armAngle;
-      vMonolith.add(rightWing3D);
-
-      const rimBladeR = new THREE.Mesh(new THREE.BoxGeometry(0.08, armH + 0.04, armD + 0.06), goldTrimMat);
-      rimBladeR.position.set(armW * 0.5, 0, 0);
-      rightWing3D.add(rimBladeR);
-
-      // 3 Nested 3D V-Gate Light Frames rushing past the seats
-      const vGates = [];
-      const gateColors = [0xe50914, 0xff6b35, 0xffdf99];
-      for (let gi = 0; gi < 3; gi++) {
-        const gGroup = new THREE.Group();
-        const gMat = new THREE.MeshBasicMaterial({
-          color: gateColors[gi],
-          transparent: true,
-          opacity: 0,
-          fog: false
-        });
-        const gL = new THREE.Mesh(new THREE.BoxGeometry(0.18, armH * 1.45, 0.22), gMat);
-        gL.position.set(-armSpreadX * 1.55, 0, 0);
-        gL.rotation.z = armAngle;
-        const gR = new THREE.Mesh(new THREE.BoxGeometry(0.18, armH * 1.45, 0.22), gMat);
-        gR.position.set(armSpreadX * 1.55, 0, 0);
-        gR.rotation.z = -armAngle;
-        gGroup.add(gL, gR);
-        fourDGroup.add(gGroup);
-        vGates.push({ group: gGroup, mat: gMat, delay: gi * 0.14 });
-      }
-
-      const fourDPointLight = new THREE.PointLight(0xff2a38, 0, isDome ? 84 : 52, 1.25);
-      fourDPointLight.position.set(hCenterX, displayY, -hallL + 2.0);
-      hallGroup.add(fourDPointLight);
-
-      sx.fourDV = {
-        group: fourDGroup,
-        vMonolith,
-        leftWing3D,
-        rightWing3D,
-        leftVMat,
-        rightVMat,
-        goldTrimMat,
-        vGates,
-        light: fourDPointLight,
-        hCenterX,
-        displayY,
-        hallL,
-        armSpreadX,
-        armAngle,
-        rumbleY: 0,
-        rumblePitch: 0
-      };
+      const introWashLight = new THREE.PointLight(0xffffff, 0, isDome ? 84 : 52, 1.25);
+      introWashLight.position.set(hCenterX, displayY * 0.72, -hallL + 4.5);
+      hallGroup.add(introWashLight);
+      sx.introWashLight = introWashLight;
 
       const sxVideo = document.createElement('video');
       sxVideo.src = DEFAULT_CINEMA_VIDEO_SRC;
@@ -7251,59 +7157,14 @@
       window.vievCinemaTvOs.renderFrame(sx.tvOs);
     }
 
-    // Physical 4D "V" Monument, V-Gate Portals, Traveling Crimson Light & Tactile 4D Seat Rumble
-    if (sx.fourDV) {
-      const fd = sx.fourDV;
-      const in4D = Boolean(insideHall && sx.tvOs && (sx.tvOs.mode === 'v_intro' || sx.tvOs.mode === 'v_outro'));
-      if (!in4D) {
-        fd.group.visible = false;
-        fd.light.intensity = 0;
-        fd.rumbleY = 0;
-        fd.rumblePitch = 0;
+    // Drive hall wash light from VIEV + screen intro (`bootLight` / `showLight`), no 3D V monolith overlap
+    if (sx.introWashLight) {
+      const wash = tvOsActive && sx.tvOs ? (sx.tvOs.showLight || sx.tvOs.bootLight) : null;
+      if (wash && wash.i > 0.005) {
+        sx.introWashLight.color.setRGB(wash.r ?? 1.0, wash.g ?? 0.3, wash.b ?? 0.25);
+        sx.introWashLight.intensity = wash.i * 1.8;
       } else {
-        const t = sx.tvOs.vAnimT || 0;
-        const u = Math.max(0, Math.min(1, (t - 0.36) / 0.64));
-        const uEase = Math.pow(u, 1.35);
-        fd.group.visible = u > 0.01;
-
-        const zStart = -fd.hallL + 0.9;
-        const zEnd = -1.5;
-        const curZ = zStart + (zEnd - zStart) * uEase;
-        const monoFade = Math.sin(Math.min(1, u / 0.85) * Math.PI);
-        const wingSplit = Math.pow(Math.max(0, (u - 0.25) / 0.75), 1.6) * (fd.hallL > 40 ? 9.5 : 5.2);
-
-        fd.vMonolith.position.set(fd.hCenterX, fd.displayY - uEase * (fd.hallL > 40 ? 6.5 : 3.2), curZ);
-        const sc = 0.75 + uEase * 1.45;
-        fd.vMonolith.scale.set(sc, sc, sc);
-        fd.leftWing3D.position.x = -fd.armSpreadX - wingSplit;
-        fd.rightWing3D.position.x = fd.armSpreadX + wingSplit;
-        fd.leftWing3D.rotation.y = wingSplit * 0.06;
-        fd.rightWing3D.rotation.y = -wingSplit * 0.06;
-        fd.leftVMat.opacity = Math.min(1, monoFade * 1.15);
-        fd.rightVMat.opacity = Math.min(1, monoFade * 1.15);
-        fd.goldTrimMat.opacity = Math.min(0.9, monoFade);
-
-        fd.vGates.forEach((g) => {
-          const gu = Math.max(0, Math.min(1, (u - g.delay) / Math.max(0.25, 1 - g.delay)));
-          const guEase = Math.pow(gu, 1.15);
-          const gz = zStart + (zEnd + 3.0 - zStart) * guEase;
-          const gs = 0.9 + guEase * 2.2;
-          g.group.position.set(fd.hCenterX, fd.displayY - guEase * (fd.hallL > 40 ? 5.5 : 2.8), gz);
-          g.group.scale.set(gs, gs, 1);
-          g.mat.opacity = gu > 0.01 && gu < 0.98 ? Math.sin(gu * Math.PI) * 0.72 : 0;
-        });
-
-        // 4D Theater Crimson-Gold Light Wave sweeping across the seats
-        const glowColorMix = Math.min(1, u * 1.3);
-        fd.light.color.setRGB(1.0, 0.14 + glowColorMix * 0.56, 0.18 + glowColorMix * 0.25);
-        fd.light.position.set(fd.hCenterX, fd.displayY - uEase * 3.0 + 1.5, curZ + 2.5);
-        fd.light.intensity = u > 0.01 ? (Math.sin(Math.min(1, u) * Math.PI) * (fd.hallL > 40 ? 6.5 : 4.2)) : 0;
-
-        // Subtle 4DX tactile sub-bass tremor on Ta-Dum launch impact
-        const pulseAmt = t > 0.20 && t < 0.68 ? Math.sin(((t - 0.20) / 0.48) * Math.PI) : 0;
-        const osc = Math.sin(performance.now() * 0.055);
-        fd.rumbleY = pulseAmt * osc * 0.012;
-        fd.rumblePitch = pulseAmt * Math.cos(performance.now() * 0.042) * 0.0038;
+        sx.introWashLight.intensity = 0;
       }
     }
 
@@ -8215,13 +8076,7 @@
     currentYaw += (targetYaw - currentYaw) * 0.09;
     currentPitch += (targetPitch - currentPitch) * 0.09;
 
-    const hall4DSx = (camera && camera.position.x > 6.2)
-      ? cinema2ScreenXState
-      : ((camera && camera.position.z < -76.2 && camera.position.x <= 6.0) ? cinemaScreenXState : null);
-    const rumblePitch = (hall4DSx && hall4DSx.fourDV) ? (hall4DSx.fourDV.rumblePitch || 0) : 0;
-    const rumbleY = (hall4DSx && hall4DSx.fourDV) ? (hall4DSx.fourDV.rumbleY || 0) : 0;
-
-    camera.rotation.set(currentPitch + rumblePitch, currentYaw, 0, 'YXZ');
+    camera.rotation.set(currentPitch, currentYaw, 0, 'YXZ');
 
     updatePlayerMovement();
     if (window.vievSpaceMultiplayer && typeof window.vievSpaceMultiplayer.updateFrame === 'function') {
@@ -8243,10 +8098,7 @@
     updateCornerTicketBadge();
     updateSiteClockTexture(false);
 
-    const baseCamY = camera ? camera.position.y : 0;
-    if (rumbleY !== 0 && camera) camera.position.y = baseCamY + rumbleY;
     renderer.render(scene, camera);
-    if (rumbleY !== 0 && camera) camera.position.y = baseCamY;
     animFrameId = requestAnimationFrame(animate);
   }
 
