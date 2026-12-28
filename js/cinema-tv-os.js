@@ -24,6 +24,22 @@
 
   const BASE_CATALOG = [
     {
+      id: 'avneet_show',
+      title: 'Avneet · The Proofs',
+      subtitle: 'VIEV + Special · ScreenX 270°',
+      duration: '02:14',
+      customShowId: 'avneet_show',
+      src: 'assets/audio/avneet_p1.mp3',
+      fallbackSrc: 'video/WhatsApp%20Video%202026-12-15%20at%203.29.08%20AM.mp4',
+      posterFallback: 'assets/avneet-thumb.jpg',
+      skipFrameExtract: true,
+      addedAt: '29 Dec 2026 · 12:15 AM',
+      addedAtMs: Date.parse('2026-12-29T00:15:00+05:30'),
+      defaultLastPlayedMs: Date.now() - 1000 * 60 * 1,
+      defaultPlays: 18,
+      glow: [[255, 118, 152], [255, 204, 138]] // Velvet Crimson-Rose & Champagne Gold
+    },
+    {
       id: 'did_great_do_again',
       title: 'Did Great, Do Again',
       subtitle: 'A Booklet by Anshu · ScreenX 270°',
@@ -1457,289 +1473,233 @@
   }
 
   // -------------------------------------------------------------------------
-  // VIEV + per-show intro
-  // 0.0  anamorphic streak snaps on -> 0.55 the "+" of light appears ->
-  // 1.45 it collapses, hits, and a red horizon is torn open -> 2.35 the torn
-  // slit becomes the V, the wordmark flies up and the whole screen expands
-  // into the show. Honours prefers-reduced-motion with a calm cross-fade.
+  // VIEV + per-show intro  -  "PLUS becomes + , VIEV takes the centre"
+  // The click fades the OS to black. On black the word PLUS is typed into the
+  // centre, then folds down into a single "+" and slides to the right, while
+  // V I E V arrives from the left into the space it left. The lockup passes
+  // through its own glow into the show.
+  // Colour is Apple's dynamic ramp: pink -> orange -> purple -> blue, cycling.
   // -------------------------------------------------------------------------
-  const SHOW_DUR = 3.0;
-  const SHOW_HIT = 1.45;
-  const SHOW_WORD = 2.35;
+  const SHOW_DUR = 3.5;
+  const SHOW_FADE_IN = 0.22;
+  const APPLE_CYCLE = [
+    [255, 45, 85],    // apple rose
+    [255, 45, 85],    // hold the red a beat
+    [255, 255, 255],  // white flash in the ramp
+    [255, 105, 180],  // hot pink
+    [191, 90, 242],   // light purple
+    [175, 82, 222]    // deep violet
+  ];
 
-  function showIntroReduced(st, p, out) {
-    const black = clamp01(1 - p * 2.6);
-    const glow = Math.sin(p * Math.PI);
-    ctx_glow(st.ctx, SCREEN_W / 2, SCREEN_H / 2, 620, '229,20,40', glow * 0.5 * (1 - out));
-    const logo = smooth01((p - 0.22) / 0.5) * (1 - smooth01((p - 0.78) / 0.22));
-    ctx_lockup_red(st.ctx, 0, 0, 1.5, logo);
-    if (black > 0.01) {
-      st.ctx.fillStyle = `rgba(0,0,0,${black.toFixed(3)})`;
-      st.ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
-    }
+  const easeInOutA = (x) => {
+    const t = Math.max(0, Math.min(1, x));
+    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  };
+  const easeOutA = (x) => 1 - Math.pow(1 - Math.max(0, Math.min(1, x)), 3);
+  const easeOutBackA = (x) => {
+    const c1 = 1.32;
+    const t = Math.max(0, Math.min(1, x));
+    return 1 + (c1 + 1) * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+  };
+
+  // Where the ramp sits at a given moment, blended smoothly between stops
+  function appleTint(phase) {
+    const p = ((phase % 1) + 1) % 1;
+    const n = APPLE_CYCLE.length;
+    const f = p * n;
+    const i = Math.floor(f);
+    const k = f - i;
+    const a = APPLE_CYCLE[i % n];
+    const b = APPLE_CYCLE[(i + 1) % n];
+    return [
+      Math.round(a[0] + (b[0] - a[0]) * k),
+      Math.round(a[1] + (b[1] - a[1]) * k),
+      Math.round(a[2] + (b[2] - a[2]) * k)
+    ];
   }
+  const rgbOf = (c) => `${c[0]},${c[1]},${c[2]}`;
 
-  function ctx_glow(c, x, y, r, rgb, a) {
-    if (a <= 0.004) return;
+  function appleAura(c, x, y, r, tint, a) {
+    if (a <= 0.003 || r <= 1) return;
     const g = c.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, `rgba(${rgb},${a.toFixed(3)})`);
-    g.addColorStop(0.4, `rgba(${rgb},${(a * 0.32).toFixed(3)})`);
-    g.addColorStop(1, `rgba(${rgb},0)`);
+    g.addColorStop(0, `rgba(${rgbOf(tint)},${a.toFixed(3)})`);
+    g.addColorStop(0.36, `rgba(${rgbOf(appleTint(0.25))},${(a * 0.28).toFixed(3)})`);
+    g.addColorStop(0.7, `rgba(${rgbOf(appleTint(0.6))},${(a * 0.1).toFixed(3)})`);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
     c.fillStyle = g;
     c.fillRect(x - r, y - r, r * 2, r * 2);
   }
 
-  function ctx_lockup_red(c, x, y, s, a) {
-    if (a <= 0.004) return;
+  // Filled letterforms sized to the lockup, in the current tint
+  function appleGlyph(c, ch, size, alpha, tint, weight) {
+    if (alpha <= 0.004) return;
     c.save();
-    c.globalAlpha = a;
-    c.translate(x, y);
-    c.scale(s, s);
-    c.font = `600 118px ${DISPLAY_FONT_FAMILY}`;
+    c.globalAlpha = alpha;
+    c.font = `${weight} ${Math.round(size)}px ${DISPLAY_FONT_FAMILY}`;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    const word = 'VIEV';
-    let w = 0;
-    const offs = [];
-    for (let i = 0; i < word.length; i++) { offs.push(w); w += c.measureText(word[i]).width + 6; }
-    const total = w - 6 + 96;
-    let px = -total / 2 + w / 2;
-    const grad = c.createLinearGradient(0, -60, 0, 60);
-    grad.addColorStop(0, '#ffffff');
-    grad.addColorStop(0.5, '#ffd9d2');
-    grad.addColorStop(1, '#ff5a45');
-    for (let i = 0; i < word.length; i++) {
-      c.fillStyle = grad;
-      c.fillText(word[i], px + offs[i] - w / 2 + c.measureText(word[i]).width / 2, 0);
+    const g = c.createLinearGradient(0, -size * 0.62, 0, size * 0.62);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(0.32, `rgba(${rgbOf(tint)},1)`);
+    g.addColorStop(1, `rgba(${rgbOf(appleTint(0.22))},1)`);
+    c.fillStyle = g;
+    c.fillText(ch, 0, 0);
+    c.restore();
+  }
+
+  function appleWord(c, text, size, spacing, alpha, tint, weight) {
+    if (alpha <= 0.004) return;
+    c.save();
+    c.font = `${weight} ${Math.round(size)}px ${DISPLAY_FONT_FAMILY}`;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    const widths = [];
+    let total = 0;
+    for (let i = 0; i < text.length; i++) {
+      const w = c.measureText(text[i]).width;
+      widths.push(w);
+      total += w + (i < text.length - 1 ? spacing : 0);
     }
-    c.fillStyle = '#e50914';
-    c.fillRect(px + w / 2 + 26, -6, 74, 12);
-    c.fillRect(px + w / 2 + 57, -37, 12, 74);
+    let x = -total / 2;
+    for (let i = 0; i < text.length; i++) {
+      const cx = x + widths[i] / 2;
+      c.save();
+      c.translate(cx, 0);
+      c.globalAlpha = alpha;
+      const g = c.createLinearGradient(0, -size * 0.62, 0, size * 0.62);
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(0.34, `rgba(${rgbOf(tint)},1)`);
+      g.addColorStop(1, `rgba(${rgbOf(appleTint(0.22))},1)`);
+      c.fillStyle = g;
+      c.fillText(text[i], 0, 0);
+      c.restore();
+      x += widths[i] + spacing;
+    }
+    c.restore();
+    return total;
+  }
+
+  // The "+" that the word PLUS folds into
+  function appleCross(c, arm, thick, alpha, tint) {
+    if (alpha <= 0.004) return;
+    c.save();
+    c.globalAlpha = alpha;
+    const g = c.createLinearGradient(-arm, -arm, arm, arm);
+    g.addColorStop(0, `rgba(${rgbOf(tint)},1)`);
+    g.addColorStop(0.5, '#ffffff');
+    g.addColorStop(1, `rgba(${rgbOf(appleTint(0.3))},1)`);
+    c.fillStyle = g;
+    c.beginPath();
+    c.moveTo(-thick / 2, -arm);
+    c.lineTo(thick / 2, -arm);
+    c.lineTo(thick / 2, -thick / 2);
+    c.lineTo(arm, -thick / 2);
+    c.lineTo(arm, thick / 2);
+    c.lineTo(thick / 2, thick / 2);
+    c.lineTo(thick / 2, arm);
+    c.lineTo(-thick / 2, arm);
+    c.lineTo(-thick / 2, thick / 2);
+    c.lineTo(-arm, thick / 2);
+    c.lineTo(-arm, -thick / 2);
+    c.lineTo(-thick / 2, -thick / 2);
+    c.closePath();
+    c.fill();
     c.restore();
   }
 
   function drawVievShowIntro(ctx, t, st, reduced) {
-    const open = outExpo(t / 0.7);
-    const collapse = inCubic((t - 0.45) / (SHOW_HIT - 0.45));
-    const since = t - SHOW_HIT;
-    const hit = since >= 0 ? Math.exp(-since * 4.0) : 0;
-    const torn = smooth01((t - SHOW_HIT) / 0.8);
-    const wordT = smooth01((t - SHOW_WORD) / 1.0);
-    const exit = smooth01((t - SHOW_WORD - 0.7) / (SHOW_DUR - SHOW_WORD - 0.7));
-    const fade = 1 - smooth01((t - 2.72) / 0.28);
+    const black = easeInOutA(t / SHOW_FADE_IN);
+    const s0 = Math.max(0, t - SHOW_FADE_IN);
+
+    const typeIn = easeOutA(s0 / 0.7);              // PLUS is written
+    const fold = easeInOutA((s0 - 0.95) / 0.55);    // the word folds into a "+"
+    const slide = easeInOutA((s0 - 1.5) / 0.6);     // the "+" steps aside
+    const since = s0 - 1.5;
+    const flash = since >= 0 ? Math.exp(-since * 3.4) : 0;
+    const wordT = easeOutA((s0 - 1.62) / 0.9);      // VIEV fills the centre
+    const exit = easeOutA((s0 - 2.72) / 0.55);
+    const end = easeInOutA((t - 3.24) / 0.26);
+    const tint = appleTint(s0 * 0.34);
+
+    const hold = wordT * (1 - exit);
+    st.showLight = {
+      i: (0.20 * typeIn + 0.4 * fold + 2.5 * flash + 0.95 * hold + 1.6 * exit) * (1 - end),
+      r: tint[0] / 255, g: tint[1] / 255, b: tint[2] / 255
+    };
 
     if (reduced) {
-      showIntroReduced(st, clamp01(t / SHOW_DUR), 0);
-      st.showLight = { i: 0.35 + 2.2 * hit, r: 1.0, g: 0.22, b: 0.18 };
+      st.showLight = { i: (0.8 * hold) * (1 - end), r: tint[0] / 255, g: tint[1] / 255, b: tint[2] / 255 };
+      ctx.save();
+      ctx.fillStyle = `rgba(0,0,0,${Math.max(0, 1 - black * 0.85).toFixed(3)})`;
+      ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+      ctx.translate(SCREEN_W / 2, SCREEN_H / 2);
+      appleAura(ctx, 0, 0, 520, tint, 0.3 * fold * (1 - end));
+      appleWord(ctx, 'VIEV', 190, 16, hold * (1 - end), tint, 600);
+      appleCross(ctx, 52, 17, slide * (1 - end), tint);
+      ctx.restore();
       return;
     }
 
-    // Red light thrown into the real hall, and a slow drift while the wordmark holds
-    st.showLight = {
-      i: (0.30 * open * (1 - collapse) + 3.2 * hit + (0.55 + 0.35 * Math.sin(t * 2.0)) * wordT * (1 - exit)) * fade,
-      r: 1.0, g: 0.20 + 0.3 * hit, b: 0.17
-    };
-
     ctx.save();
+    ctx.fillStyle = `rgba(0,0,0,${(0.4 + 0.6 * black).toFixed(3)})`;
+    ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+
     ctx.translate(SCREEN_W / 2, SCREEN_H / 2);
-    ctx.scale(1 + 0.04 * Math.sin(t * 2.4), 1 + 0.04 * Math.sin(t * 2.4));
     ctx.globalCompositeOperation = 'lighter';
+    const vis = 1 - end;
 
-    ctx_glow(ctx, 0, 40, 700 + 600 * torn, '229,9,20', (0.10 + 0.34 * torn) * fade * (0.6 + 0.4 * open));
-    ctx_glow(ctx, 0, 0, 260 * open, '255,90,70', 0.35 * open * (1 - collapse) * fade);
+    // Aura behind the lockup, shifting colour as it lives
+    appleAura(ctx, 0, 0, 460 + 320 * fold + 460 * flash, tint, (0.22 * typeIn + 0.5 * flash + 0.16 * hold) * vis);
+    appleAura(ctx, 250 * slide, 0, 190, appleTint(s0 * 0.34 + 0.5), 0.25 * slide * vis);
 
-    // The tear in the screen
-    const slitW = 1500 * torn * (1 - 0.55 * wordT);
-    const slitH = 7 + 34 * torn + 42 * hit;
-    if (torn > 0.01) {
+    // 1. PLUS appears centred, then letters converge and fold into the "+"
+    if (fold < 0.999) {
+      const remain = 1 - fold;
+      const plusSize = 118 * (1 - 0.5 * fold);
+      const wordAlpha = Math.min(1, typeIn * 1.2) * remain * vis;
       ctx.save();
-      if (wordT > 0.001) {
-        // Two halves hinge apart into the V as the wordmark rises
-        const hinge = wordT * 190;
-        [-1, 1].forEach((sd) => {
-          ctx.save();
-          ctx.translate(0, hinge);
-          ctx.rotate(sd * wordT * 0.40);
-          ctx.translate(0, -hinge);
-          const g = ctx.createLinearGradient(-slitW / 2, 0, slitW / 2, 0);
-          g.addColorStop(0, 'rgba(255,120,90,0)');
-          g.addColorStop(0.5, 'rgba(255,255,255,1)');
-          g.addColorStop(1, 'rgba(255,120,90,0)');
-          ctx.fillStyle = g;
-          ctx.beginPath();
-          ctx.moveTo(-slitW / 2, 0);
-          ctx.lineTo(0, 0);
-          ctx.lineTo(0, sd * slitH);
-          ctx.lineTo(-slitW / 2 + sd * 60, sd * slitH);
-          ctx.closePath();
-          ctx.fill();
-          ctx.restore();
-        });
-      } else {
-        const g = ctx.createLinearGradient(-slitW / 2, 0, slitW / 2, 0);
-        g.addColorStop(0, 'rgba(255,120,90,0)');
-        g.addColorStop(0.5, 'rgba(255,255,255,1)');
-        g.addColorStop(1, 'rgba(255,120,90,0)');
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.moveTo(-slitW / 2, 0); ctx.lineTo(-slitW / 2, -slitH);
-        ctx.lineTo(slitW / 2, slitH); ctx.lineTo(slitW / 2, 0);
-        ctx.closePath();
-        ctx.fill();
-      }
+      // the word squeezes toward the centre as it collapses
+      ctx.scale(1.12 - 0.22 * fold, 1.12 - 0.22 * fold);
+      appleWord(ctx, 'PLUS', plusSize, 22 * (1 + fold * 3), wordAlpha, tint, 600);
       ctx.restore();
-    }
-
-    // Anamorphic streak: a thin flare first, then a wide one on the hit
-    const streak = 1500 * (0.35 * open * (1 - collapse) + outExpo(since / 0.45) * (since > 0 ? 1 : 0));
-    const streakA = (0.5 * open * (1 - collapse) + 0.95 * hit) * fade;
-    if (streak > 1 && streakA > 0.004) {
-      const sg = ctx.createLinearGradient(-streak, 0, streak, 0);
-      sg.addColorStop(0, 'rgba(229,9,20,0)');
-      sg.addColorStop(0.42, `rgba(229,20,32,${(0.55 * streakA).toFixed(3)})`);
-      sg.addColorStop(0.5, `rgba(255,236,200,${streakA.toFixed(3)})`);
-      sg.addColorStop(0.58, `rgba(229,20,32,${(0.55 * streakA).toFixed(3)})`);
-      sg.addColorStop(1, 'rgba(229,9,20,0)');
-      ctx.fillStyle = sg;
-      ctx.fillRect(-streak / 2, -2 - 3 * hit, streak, 4 + 8 * hit);
     }
     ctx.globalCompositeOperation = 'source-over';
-    ctx.restore();
 
-    // Wordmark lockup
-    if (t > SHOW_WORD) {
-      ctx.save();
-      ctx.translate(SCREEN_W / 2, SCREEN_H / 2 + (1 - wordT) * 26);
-      ctx.scale(Math.pow(1.9, exit), Math.pow(1.9, exit));
-      ctx.globalAlpha = fade;
-      if (exit <= 0) {
-        ctx.save();
-        ctx.translate(0, 96);
-        ctx.scale(1, -0.7);
-        ctx_lockup_red(ctx, 0, 0, 1.5, 0.10 * wordT);
-        ctx.restore();
-      }
-      ctx_lockup_red(ctx, 0, 0, 1.5, 1);
-      ctx.restore();
-    }
-    if (fade <= 0.01 || t >= SHOW_DUR) {
-      ctx.save();
-      ctx.fillStyle = `rgba(0,0,0,${(1 - fade).toFixed(3)})`;
-      ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
-      ctx.restore();
-    }
-  }
-
-  function drawVievShowIntro(ctx, t, st, reduced) {
-    const open = outExpo(t / 0.7);
-    const collapse = inCubic((t - 0.45) / (SHOW_HIT - 0.45));
-    const since = t - SHOW_HIT;
-    const hit = since >= 0 ? Math.exp(-since * 4.0) : 0;
-    const torn = smooth01((t - SHOW_HIT) / 0.8);
-    const wordT = smooth01((t - SHOW_WORD) / 1.0);
-    const exit = smooth01((t - SHOW_WORD - 0.7) / (SHOW_DUR - SHOW_WORD - 0.7));
-    const fade = 1 - smooth01((t - 2.72) / 0.28);
-
-    if (reduced) {
-      showIntroReduced(st, clamp01(t / SHOW_DUR), 0);
-      st.showLight = { i: 0.35 + 2.2 * hit, r: 1.0, g: 0.22, b: 0.18 };
-      return;
-    }
-
-    // Red light thrown into the real hall, and a slow drift while the wordmark holds
-    st.showLight = {
-      i: (0.30 * open * (1 - collapse) + 3.2 * hit + (0.55 + 0.35 * Math.sin(t * 2.0)) * wordT * (1 - exit)) * fade,
-      r: 1.0, g: 0.20 + 0.3 * hit, b: 0.17
-    };
-
+    // 2. The "+" it became, sliding right out of the centre
+    const plusX = 322 * slide;
+    const plusScale = 1 + 0.22 * easeOutBackA(Math.min(1, fold)) - 0.06 * wordT;
+    // the centre cross fades out exactly as the sliding one arrives, so never two
+    const handoff = Math.max(0, 1 - slide * 1.9);
     ctx.save();
-    ctx.translate(SCREEN_W / 2, SCREEN_H / 2);
-    ctx.scale(1 + 0.04 * Math.sin(t * 2.4), 1 + 0.04 * Math.sin(t * 2.4));
-    ctx.globalCompositeOperation = 'lighter';
-
-    ctx_glow(ctx, 0, 40, 700 + 600 * torn, '229,9,20', (0.10 + 0.34 * torn) * fade * (0.6 + 0.4 * open));
-    ctx_glow(ctx, 0, 0, 260 * open, '255,90,70', 0.35 * open * (1 - collapse) * fade);
-
-    // The tear in the screen
-    const slitW = 1500 * torn * (1 - 0.55 * wordT);
-    const slitH = 7 + 34 * torn + 42 * hit;
-    if (torn > 0.01) {
-      ctx.save();
-      if (wordT > 0.001) {
-        // Two halves hinge apart into the V as the wordmark rises
-        const hinge = wordT * 190;
-        [-1, 1].forEach((sd) => {
-          ctx.save();
-          ctx.translate(0, hinge);
-          ctx.rotate(sd * wordT * 0.40);
-          ctx.translate(0, -hinge);
-          const g = ctx.createLinearGradient(-slitW / 2, 0, slitW / 2, 0);
-          g.addColorStop(0, 'rgba(255,120,90,0)');
-          g.addColorStop(0.5, 'rgba(255,255,255,1)');
-          g.addColorStop(1, 'rgba(255,120,90,0)');
-          ctx.fillStyle = g;
-          ctx.beginPath();
-          ctx.moveTo(-slitW / 2, 0);
-          ctx.lineTo(0, 0);
-          ctx.lineTo(0, sd * slitH);
-          ctx.lineTo(-slitW / 2 + sd * 60, sd * slitH);
-          ctx.closePath();
-          ctx.fill();
-          ctx.restore();
-        });
-      } else {
-        const g = ctx.createLinearGradient(-slitW / 2, 0, slitW / 2, 0);
-        g.addColorStop(0, 'rgba(255,120,90,0)');
-        g.addColorStop(0.5, 'rgba(255,255,255,1)');
-        g.addColorStop(1, 'rgba(255,120,90,0)');
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.moveTo(-slitW / 2, 0); ctx.lineTo(-slitW / 2, -slitH);
-        ctx.lineTo(slitW / 2, slitH); ctx.lineTo(slitW / 2, 0);
-        ctx.closePath();
-        ctx.fill();
-      }
-      ctx.restore();
-    }
-
-    // Anamorphic streak: a thin flare first, then a wide one on the hit
-    const streak = 1500 * (0.35 * open * (1 - collapse) + outExpo(since / 0.45) * (since > 0 ? 1 : 0));
-    const streakA = (0.5 * open * (1 - collapse) + 0.95 * hit) * fade;
-    if (streak > 1 && streakA > 0.004) {
-      const sg = ctx.createLinearGradient(-streak, 0, streak, 0);
-      sg.addColorStop(0, 'rgba(229,9,20,0)');
-      sg.addColorStop(0.42, `rgba(229,20,32,${(0.55 * streakA).toFixed(3)})`);
-      sg.addColorStop(0.5, `rgba(255,236,200,${streakA.toFixed(3)})`);
-      sg.addColorStop(0.58, `rgba(229,20,32,${(0.55 * streakA).toFixed(3)})`);
-      sg.addColorStop(1, 'rgba(229,9,20,0)');
-      ctx.fillStyle = sg;
-      ctx.fillRect(-streak / 2, -2 - 3 * hit, streak, 4 + 8 * hit);
-    }
-    ctx.globalCompositeOperation = 'source-over';
+    appleCross(ctx, 60 * plusScale, 20 * plusScale, fold * handoff * (1 - 0.2 * exit) * vis, tint);
+    ctx.restore();
+    ctx.save();
+    ctx.translate(plusX, 0);
+    appleAura(ctx, 0, 0, 108 + 70 * flash, appleTint(s0 * 0.34 + 0.25), (0.3 * fold + 0.7 * flash) * vis);
+    appleCross(ctx, 60 * plusScale, 20 * plusScale, fold * (1 - 0.2 * exit) * vis, tint);
     ctx.restore();
 
-    // Wordmark lockup
-    if (t > SHOW_WORD) {
+    // 3. V I E V arrives from the left into the space PLUS left behind
+    if (wordT > 0.004) {
+      const letters = 'VIEV';
+      const gap = 126;
+      const startX = 30 - 126 - 186;
       ctx.save();
-      ctx.translate(SCREEN_W / 2, SCREEN_H / 2 + (1 - wordT) * 26);
-      ctx.scale(Math.pow(1.9, exit), Math.pow(1.9, exit));
-      ctx.globalAlpha = fade;
-      if (exit <= 0) {
+      for (let i = 0; i < letters.length; i++) {
+        const lt = Math.max(0, Math.min(1, (wordT - i * 0.11) / 0.55));
+        if (lt <= 0.004) continue;
+        const x = startX + i * gap - (1 - lt) * 84;
+        const y = (1 - lt) * 22 - exit * 20;
         ctx.save();
-        ctx.translate(0, 96);
-        ctx.scale(1, -0.7);
-        ctx_lockup_red(ctx, 0, 0, 1.5, 0.10 * wordT);
+        ctx.translate(x, y);
+        ctx.scale(1 + (1 - lt) * 0.08, 1 + (1 - lt) * 0.08);
+        appleAura(ctx, 0, 0, 126, appleTint(s0 * 0.34 + i * 0.12), 0.28 * lt * vis);
+        appleGlyph(ctx, letters[i], 196, lt * (1 - end), appleTint(s0 * 0.34 + i * 0.12), 600);
         ctx.restore();
       }
-      ctx_lockup_red(ctx, 0, 0, 1.5, 1);
       ctx.restore();
     }
-    if (fade <= 0.01 || t >= SHOW_DUR) {
-      ctx.save();
-      ctx.fillStyle = `rgba(0,0,0,${(1 - fade).toFixed(3)})`;
-      ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
-      ctx.restore();
-    }
+    ctx.restore();
   }
 
   function renderFrame(st) {
