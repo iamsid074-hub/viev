@@ -1666,6 +1666,7 @@
     ctx.globalCompositeOperation = 'source-over';
 
     // 2. The "+" it became, sliding right out of the centre
+    const BASELINE = 6; // letters and the sliding cross share this line
     const plusX = 322 * slide;
     const plusScale = 1 + 0.22 * easeOutBackA(Math.min(1, fold)) - 0.06 * wordT;
     // the centre cross fades out exactly as the sliding one arrives, so never two
@@ -1674,7 +1675,7 @@
     appleCross(ctx, 60 * plusScale, 20 * plusScale, fold * handoff * (1 - 0.2 * exit) * vis, tint);
     ctx.restore();
     ctx.save();
-    ctx.translate(plusX, 0);
+    ctx.translate(plusX, BASELINE);
     appleAura(ctx, 0, 0, 108 + 70 * flash, appleTint(s0 * 0.34 + 0.25), (0.3 * fold + 0.7 * flash) * vis);
     appleCross(ctx, 60 * plusScale, 20 * plusScale, fold * (1 - 0.2 * exit) * vis, tint);
     ctx.restore();
@@ -1689,7 +1690,7 @@
         const lt = Math.max(0, Math.min(1, (wordT - i * 0.11) / 0.55));
         if (lt <= 0.004) continue;
         const x = startX + i * gap - (1 - lt) * 84;
-        const y = (1 - lt) * 22 - exit * 20;
+        const y = BASELINE + (1 - lt) * 22;
         ctx.save();
         ctx.translate(x, y);
         ctx.scale(1 + (1 - lt) * 0.08, 1 + (1 - lt) * 0.08);
